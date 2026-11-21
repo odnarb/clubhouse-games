@@ -4,13 +4,13 @@ Updated November 21, 2026. This tracker distinguishes source implementation, loc
 
 ## Current delivery
 
-Version **0.2.2-mvp** is installed on the S10e, including the refined emerald/brass icon and eight recorded sound cues. The new guided-hints/local-MVP source changes are newer than that APK; the phone is disconnected and no new install is requested. The connected React application and Express/Firestore backend run alongside offline practice. The server controls cards, scoring, seats, permissions and tournament progression.
+Version **0.2.3-mvp (code 5)** is installed on the S10e, packaging the guided hints, latest client layouts, refined emerald/brass icon and eight recorded sound cues. Installation in place, cold launch and welcome-screen rendering were verified on November 21. Native connected login remains unconfigured; the local Wi-Fi clubhouse uses a browser. The connected React application and Express/Firestore backend run alongside offline practice. The server controls cards, scoring, seats, permissions and tournament progression.
 
 The local launcher serves the connected game to private-network browsers without Auth0, Stripe or GCP configuration. It keeps the API/emulator on loopback and saves Firestore on controlled shutdown. See [docs/LOCAL-TESTING.md](docs/LOCAL-TESTING.md). Local test identities are separate from production authentication. The final guided-hints visual review is 9.2/10; 10/10 is an ambition, not a verified claim.
 
 ## Reimagined screen integration — November 21
 
-The supplied seven-screen pack is incorporated into the connected app. Design source, assumptions and verification are tracked in [docs/REIMAGINED-IMPLEMENTATION.md](docs/REIMAGINED-IMPLEMENTATION.md). These source changes are newer than the installed APK.
+The supplied seven-screen pack is incorporated into the connected app and bundled in APK 0.2.3. Design source, assumptions and verification are tracked in [docs/REIMAGINED-IMPLEMENTATION.md](docs/REIMAGINED-IMPLEMENTATION.md). These connected surfaces are browser-verified; native account access awaits configuration.
 
 | ID | Status | Delivered behavior / remaining gate |
 |---|---|---|
@@ -64,7 +64,7 @@ The supplied seven-screen pack is incorporated into the connected app. Design so
 | POC-05 | Implemented; migration verified | New practice records start at zero. Old saves subtract the known illustrative baseline once, remove sample history rows, and preserve accumulated real results and active games. Connected account statistics remain separate. |
 | POC-06 | Implemented; rendered in checked hands | Illustrated J/Q/K atlas covers twelve court cards with code-rendered rank/suit corners. Inspect all courts and compact hands; provenance is recorded in `design/app-logo/COURT-ART.md`. |
 | POC-07 | Open device polish | Inspect launcher/splash masks, peg positions, physical haptics/speech and startup responsiveness. |
-| POC-08 | Version 4 installed; newer source not packaged | Version 0.2.2 retains the local development key, updates the S10e in place, and bundles the new sounds. Cold launch, icon and sound playback mechanics were checked; this hints/LAN pass has no new APK or phone install. See ANDROID.md. |
+| POC-08 | Version 5 installed; launch verified | Version 0.2.3 retains the local development key and updates the S10e in place with the latest client source. Installed version, cold launch, resumed activity and welcome rendering were checked. Full device gameplay/rotation/accessibility acceptance and native connected setup remain open. See ANDROID.md. |
 | SFX-01 | Integrated; listening acceptance pending | Eight ElevenLabs cues replace synthesized effects in the app runtime: shuffle, deal, flip, peg, turn, idle reminder, win and message/invitation. Trimmed/leveled WAVs are in src/assets/audio/classic-v1; audition player/ZIP retain alternatives. Independent technical critique: 9.2/10, no clipping and good mono compatibility. Subjective realism and repetition comfort still require listening. See design/audio/classic-v1/README.md. |
 | SFX-02 | Runtime implemented; device acceptance pending | The existing shared sound toggle controls table effects and alerts. Playback is gesture-unlocked, capped at three voices, and stopped on mute/background; initial history and the first recovered online snapshot stay quiet. One idle nudge follows 30 seconds on the same local action; it is not an enforced turn deadline. Separate table/alert controls and phone-speaker/headphone acceptance remain future work. |
 

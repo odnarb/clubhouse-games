@@ -2,11 +2,21 @@
 
 Package ID: `com.table121.cribbage`. App name: **Table121**. Minimum Android version: **Android 12 / API 31**. Compile and target SDK: **36**.
 
-The November 21 guided-hints and local Wi-Fi MVP source changes have not been packaged into a new APK or installed; the phone is disconnected. The local connected app is available through [the browser testing workflow](docs/LOCAL-TESTING.md). Version 0.2.2 below remains the last installed APK.
+Version 0.2.3 now packages the November 21 guided-hints, local-MVP client and reimagined-screen source changes. It is installed on the S10e. The connected local clubhouse remains available through [the browser testing workflow](docs/LOCAL-TESTING.md): development login is deliberately unavailable in the native production bundle, and Auth0/cloud configuration is still TBD.
 
 The app bundles its web assets inside the APK. Version 0.2.0 adds the Auth0-connected clubhouse and a server-backed multiplayer client alongside offline bot practice. The current project and tenant settings are TBD, so the unconfigured APK provides offline practice and a clear online-setup state. See docs/DEPLOYMENT.md and docs/AUTH0.md before building a configured APK.
 
-## Current MVP APK — 0.2.2, November 20, 2026
+## Current MVP APK — 0.2.3, November 21, 2026
+
+Version **0.2.3-mvp (code 5)** is installed on the Samsung Galaxy S10e (SM-G970U), Android 12/API 31. ADB returned `Success` for `install -r` using the existing development signing key. The app was updated in place without uninstalling or clearing its data. Cold launch returned `Status: ok`; the running process and resumed activity were verified, and the welcome/setup-unavailable screen was visually inspected. The app was left open.
+
+Artifact: `artifacts/Table121-MVP-debug.apk`, **19,851,136 bytes**. SHA-256: `89a3c754f1f5a9db6e89b7646b7065ee00312e21cc2d8621e86594aa6564195c`. TypeScript, Vite, Capacitor sync, Gradle assembleDebug and APK signature verification passed. Manifest and installed-package inspection confirm version code 5, minimum SDK 31 and target SDK 36.
+
+The build includes the latest guided hints, reimagined community/tournament/membership components and native Back dispatch fix. Offline practice is available; connected native login remains unconfigured. Use the PC's local Wi-Fi browser URL to exercise the connected clubhouse without Auth0. This installation check does not establish physical-device acceptance of the new connected screens, a complete game, rotation, keyboard, accessibility or saved-game recovery.
+
+Sampled process logs showed no fatal/uncaught startup exception. They included a Capacitor warning, `Unable to read file at path public/plugins`, while the app rendered successfully. Evidence: `artifacts/android-v023-build.log`, `artifacts/android-v023-install.json` and `artifacts/native-review/s10e-v023-running.png`. The latest source's 68 client and 41 server tests passed before packaging; no source behavior changed during this version bump/install.
+
+## Historical MVP APK — 0.2.2, November 20, 2026
 
 Version **0.2.2-mvp (code 4)** is installed on the Samsung Galaxy S10e (SM-G970U), Android 12/API 31. ADB returned `Success` for `install -r`, retaining the app's installation identity and local data. Cold launch and the resumed activity were confirmed. The app was left open at a new offline practice table against Rosa.
 
