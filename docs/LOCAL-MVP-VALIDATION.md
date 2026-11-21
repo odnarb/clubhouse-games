@@ -37,6 +37,8 @@ Fresh practice statistics/history are empty. Older saves retain completed real r
 
 `scripts/dev/lan.ps1` starts hidden, owned processes and checks readiness. Only Vite binds the selected private LAN address on port 5173; API, Firestore and emulator support ports remain loopback. Controlled stop/export/restart/import preserved member identity, profile and hint settings. A missing emulator parent with surviving listeners retains the process manifest and reports the problem instead of claiming a successful stop.
 
+Process identity comparison uses exact UTC creation ticks together with PID and executable path. This handles Windows PowerShell's JSON date strings and newer PowerShell's parsed DateTime values without weakening ownership checks. Cross-version status and controlled stop/start checks passed. QA fixture records remain in the local database; no fixture cleanup was executed.
+
 The current PC URL is `http://192.168.1.243:5173`; the launcher prints the current address on every start. Existing enabled Public-profile Node inbound rules were observed and left unchanged. No firewall/network profile change was made. Actual phone-to-PC Wi-Fi connectivity is not verified while the phone is disconnected.
 
 Local identities are test members, not password-protected production accounts. Keep the PC awake and use `-Stop` before shutting it down so Firestore exports its latest state. Auth0 email/password login, GCP deployment, Stripe, release signing, native TalkBack/keyboard/touch acceptance and a production load test remain separate gates. No CI/CD was introduced.

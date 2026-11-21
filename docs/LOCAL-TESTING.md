@@ -25,6 +25,8 @@ The launcher starts hidden background processes and returns after its readiness 
 
 Free tournaments require four or eight local members. For testing with fewer physical phones, use separate browser profiles or private windows with different local player names to fill the other seats. Connected tournaments do not fill empty seats with simulated people. The host can cancel registration before a tournament starts.
 
+The current local database retains the QA accounts and games created during verification. Choose your own member name for personal testing. Fixture ownership and counts are recorded locally in `artifacts/lan-review/fixture-cleanup.json`; those records have been retained.
+
 ## Choose installed runtimes
 
 If your PC has multiple network adapters, choose its private Wi-Fi or Ethernet IPv4 address explicitly:

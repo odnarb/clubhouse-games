@@ -35,7 +35,12 @@ function Process-Identity([int]$ProcessId) {
 }
 
 function Matches-Process($Recorded, $Current) {
-  return $Current -and $Current.pid -eq $Recorded.pid -and $Current.created -eq $Recorded.created -and $Current.executable -eq $Recorded.executable
+  if (-not $Current) { return $false }
+  # PowerShell 7 may parse JSON ISO dates into DateTime, while Windows PowerShell
+  # preserves strings. Compare exact UTC ticks, never their display formatting.
+  return $Current.pid -eq $Recorded.pid -and
+    ([datetime]$Current.created).ToUniversalTime().Ticks -eq ([datetime]$Recorded.created).ToUniversalTime().Ticks -and
+    $Current.executable -eq $Recorded.executable
 }
 
 function Assert-Owned($Recorded) {
@@ -72,7 +77,7 @@ function Stop-OwnedProcess($Recorded) {
         created = $child.CreationDate.ToUniversalTime().ToString('o')
         executable = $child.ExecutablePath
       }
-      if ($identity.created -ge $parent.created) { $queue.Add($identity) }
+      if (([datetime]$identity.created).ToUniversalTime().Ticks -ge ([datetime]$parent.created).ToUniversalTime().Ticks) { $queue.Add($identity) }
     }
   }
   # Stop the verified parent first so a watcher cannot respawn children during cleanup.
