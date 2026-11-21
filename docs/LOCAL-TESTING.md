@@ -10,9 +10,22 @@ From the project folder in PowerShell:
 powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1
 ```
 
-The script prints a phone URL such as `http://192.168.1.20:5173`. Open that URL in the phone's browser while it is on the same Wi-Fi. Use a different local member name for each player, then create/join a table. Use those same names later to return to the same local accounts. Local test identities are not password-protected Auth0 accounts; only run this mode on a network you trust.
+The script prints a phone URL such as `http://192.168.1.20:5173`. Open that URL in the phone's browser while it is on the same Wi-Fi. Use a different local member name for each player, then create/join a table. Reuse the exact same names, including capitalization, to return to the same local accounts. Local test identities are not password-protected Auth0 accounts; only run this mode on a network you trust.
 
 The launcher starts hidden background processes and returns after its readiness checks pass. Keep the PC awake. Closing PowerShell does not stop the stack. Do not run the separate Vite/API/emulator launchers at the same time: occupied ports cause a clear error, and the launcher never kills a process just because it owns a port.
+
+## Try a game together
+
+1. On each phone, enter a different local player name. In **You**, set a recognizable display name and member handle. The local sign-in name and the searchable member handle are separate.
+2. In **Friends**, search the other player's handle, send a request, and accept it on their phone.
+3. Open **Tables → New table**, choose a short game to 61, and select invited players only if you want a private table.
+4. In **Table options**, invite your friend. They can join from their invitations. Use **Table chat** to check messages travel between the phones.
+5. Complete the hand together. Both players confirm the count before continuing. **Guided hints** in **You** controls the brass highlights; turn it off and return to the same game through **Your tables** to check the preference.
+6. Try reloading one phone or briefly disconnecting it from Wi-Fi. The server retains the game and the browser resumes its latest permitted view when reconnected.
+
+Free tournaments require four or eight local members. For testing with fewer physical phones, use separate browser profiles or private windows with different local player names to fill the other seats. Connected tournaments do not fill empty seats with simulated people. The host can cancel registration before a tournament starts.
+
+## Choose installed runtimes
 
 If your PC has multiple network adapters, choose its private Wi-Fi or Ethernet IPv4 address explicitly:
 
