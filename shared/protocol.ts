@@ -20,6 +20,7 @@ export type Member = {
 };
 export type MemberSettings = {
   felt: "green" | "red" | "blue";
+  hints: boolean;
   sound: boolean;
   haptics: boolean;
   voice: boolean;
@@ -57,6 +58,7 @@ export type SocialSnapshot = {
   incoming: FriendRequest[];
   outgoing: FriendRequest[];
   invites: TableInvite[];
+  tournamentInvites: Tournament[];
 };
 export type TableSummary = {
   id: string;
@@ -123,6 +125,7 @@ export type MatchRecord = {
   completedAt: string;
 };
 export type CreateTableInput = {
+  requestId?: string;
   name: string;
   target: 61 | 121;
   visibility: Visibility;
@@ -159,7 +162,7 @@ export type Tournament = {
   target: 61 | 121;
   spectators: boolean;
   entryFee: 0;
-  status: "registering" | "running" | "complete";
+  status: "registering" | "running" | "complete" | "cancelled";
   entrants: Member[];
   invitedMemberIds: string[];
   rounds: TournamentMatch[][];
@@ -171,6 +174,7 @@ export type Tournament = {
   canStart: boolean;
 };
 export type CreateTournamentInput = {
+  requestId?: string;
   name: string;
   visibility: Visibility;
   size: 4 | 8;

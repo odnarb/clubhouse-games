@@ -77,6 +77,7 @@ export type Notice = { id: number; title: string; body?: string; person?: string
 
 export type Settings = {
   felt: FeltTheme
+  hints: boolean
   sound: boolean
   haptics: boolean
   voice: boolean
@@ -96,6 +97,8 @@ export type GameRecord = {
 }
 
 export type World = {
+  /** Personal practice counters no longer include the original illustrative record. */
+  practiceProgressVersion: 1
   people: Record<string, Person>
   friends: string[]
   incoming: string[]
@@ -962,6 +965,7 @@ function seedWorld(): World {
   ]
 
   return {
+    practiceProgressVersion: 1,
     people,
     friends: ['margaret', 'hazel', 'walt', 'june', 'theo', 'ruth'],
     incoming: ['priya'],
@@ -970,14 +974,9 @@ function seedWorld(): World {
     tournaments: Object.fromEntries(tournaments.map((t) => [t.id, t])),
     invites: [],
     notices: [],
-    settings: { felt: 'green', sound: true, haptics: true, voice: false, allowWatch: true, showOnline: true },
-    stats: { played: 27, won: 15, skunks: 3 },
-    history: [
-      { id: 'r1', opponent: 'margaret', you: 121, them: 104, won: true, skunk: false, when: 'Last night' },
-      { id: 'r2', opponent: 'walt', you: 96, them: 121, won: false, skunk: false, when: 'Last night' },
-      { id: 'r3', opponent: 'june', you: 121, them: 82, won: true, skunk: true, when: 'Tuesday' },
-      { id: 'r4', opponent: 'theo', you: 61, them: 47, won: true, skunk: false, when: 'Sunday', event: 'Sit & Go 61' },
-    ],
+    settings: { felt: 'green', hints: true, sound: true, haptics: true, voice: false, allowWatch: true, showOnline: true },
+    stats: { played: 0, won: 0, skunks: 0 },
+    history: [],
     nav: { tab: 'lodge', stack: [] },
   }
 }

@@ -2,7 +2,7 @@ import { cardValue, type Card } from '../game/cards'
 import type { GameState, Player } from '../game/engine'
 import type { World } from './world'
 
-/** A local, offline demo snapshot. Bump the version when the stored shape changes. */
+/** A local, offline demo snapshot. Additive settings migrate below; incompatible shapes need a new version. */
 export const WORLD_STORAGE_KEY = 'table121.world'
 export const WORLD_STORAGE_VERSION = 1
 export type SnapshotStorage = Pick<Storage, 'getItem' | 'setItem'>
@@ -76,7 +76,8 @@ function validGame(value: unknown): value is GameState {
 }
 
 function validWorld(value: unknown): value is World {
-  if (!record(value) || !record(value.people) || !record(value.people.me)
+  if (!record(value) || !(value.practiceProgressVersion === undefined || value.practiceProgressVersion === 1)
+    || !record(value.people) || !record(value.people.me)
     || !Object.entries(value.people).every(([id, p]) => record(p) && p.id === id
       && ['name', 'first', 'handle', 'place'].every((key) => text(p[key]))
       && (p.avatar === undefined || text(p.avatar)) && integer(p.rating)
@@ -87,7 +88,7 @@ function validWorld(value: unknown): value is World {
   if (!people(value.friends) || !people(value.incoming) || !people(value.outgoing)
     || !record(value.tables) || !record(value.tournaments)
     || !record(value.settings) || !oneOf(value.settings.felt, ['green', 'red', 'blue'])
-    || !['sound', 'haptics', 'voice', 'allowWatch', 'showOnline'].every((key) => bool(value.settings[key]))
+    || !['hints', 'sound', 'haptics', 'voice', 'allowWatch', 'showOnline'].every((key) => bool(value.settings[key]))
     || !record(value.stats) || !['played', 'won', 'skunks'].every((key) => integer(value.stats[key]))
     || value.stats.won > value.stats.played || value.stats.skunks > value.stats.won
     || !list(value.history, (h) => record(h) && text(h.id) && person(h.opponent) && integer(h.you, 0, 121)
@@ -138,8 +139,21 @@ export function loadWorld(fresh: () => World, storage: SnapshotStorage | null = 
     const raw = storage?.getItem(WORLD_STORAGE_KEY)
     if (raw) {
       const data: unknown = JSON.parse(raw)
+      // Earlier v1 saves predate guided hints. Preserve their game and preferences;
+      // only an absent setting gets the default, never a malformed existing value.
+      if (record(data) && data.version === WORLD_STORAGE_VERSION && record(data.world)
+        && record(data.world.settings) && !has(data.world.settings, 'hints')) data.world.settings.hints = true
       if (record(data) && data.version === WORLD_STORAGE_VERSION && integer(data.savedAt) && validWorld(data.world)) {
         const restored = data.world
+        if (restored.practiceProgressVersion === undefined) {
+          // Every pre-personal-progress build started at 27 games / 15 wins / 3 skunks.
+          // Remove that known sample baseline once, preserving accumulated real results.
+          const played = Math.max(0, restored.stats.played - 27)
+          const won = Math.min(played, Math.max(0, restored.stats.won - 15))
+          restored.stats = { played, won, skunks: Math.min(won, Math.max(0, restored.stats.skunks - 3)) }
+          restored.history = restored.history.filter(record => !['r1', 'r2', 'r3', 'r4'].includes(record.id))
+          restored.practiceProgressVersion = 1
+        }
         // Toasts belong to the previous session; navigation may point at a table since removed.
         restored.notices = []
         restored.nav.stack = restored.nav.stack.filter((screen) =>

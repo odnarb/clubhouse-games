@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import test, { type TestContext } from "node:test";
 import { GameService } from "../../server/service";
 import type { Store } from "../../server/store";
-import type { TableSnapshot } from "../../shared/protocol";
-import type { TableDoc } from "../../server/model";
+import type { CreateTableInput, CreateTournamentInput, TableSnapshot } from "../../shared/protocol";
+import type { InviteDoc, MemberDoc, TableDoc } from "../../server/model";
 import { chooseDiscard, choosePlay } from "../../src/game/ai";
 import { runMaintenance } from "../../server/maintenance";
 import { OperatorService } from "../../server/operator-service";
@@ -76,6 +76,79 @@ export function registerConformance(
     assert.notEqual((await f.service.me(next)).member.handle, reserved);
     assert.equal((await f.service.me(b)).member.handle, reserved);
     assert.equal((await f.service.searchMembers(a, reserved))[0].id, b);
+  });
+
+  test(`${label}: guided hints default on, upgrade older members and persist explicit choices`, async (t) => {
+    const f = await fixture(t, 1), [id] = f.ids;
+    assert.equal((await f.service.me(id)).settings.hints, true);
+    await f.service.updateMe(id, { settings: { hints: false, sound: false, felt: "blue" } });
+    assert.equal((await f.service.me(id)).settings.hints, false);
+    assert.equal((await f.store.get<MemberDoc>("members", id))!.settings.hints, false);
+    for (const hints of ["false", 0, null, {}]) {
+      await assert.rejects(f.service.updateMe(id, { settings: { hints } }), isCode("INVALID_INPUT"));
+      assert.equal((await f.service.me(id)).settings.hints, false);
+    }
+    await f.store.transact(async (tx) => {
+      const member = (await tx.get<MemberDoc>("members", id))!;
+      const { hints: _oldHints, ...legacySettings } = member.settings;
+      tx.set("members", id, { ...member, settings: legacySettings });
+    });
+    const restored = await f.service.me(id);
+    assert.equal(restored.settings.hints, true);
+    assert.equal(restored.settings.sound, false);
+    assert.equal(restored.settings.felt, "blue");
+    await f.service.updateMe(id, { settings: { hints: false } });
+    assert.equal((await f.store.get<MemberDoc>("members", id))!.settings.hints, false);
+  });
+
+  test(`${label}: table creation retries are normalized, concurrent, actor-scoped and charged once`, async (t) => {
+    const f = await fixture(t, 2), [host, guest] = f.ids;
+    const input: CreateTableInput = { requestId: rid(), name: "  One evening  ", target: 61, visibility: "public", spectators: true };
+    const created = await Promise.all([
+      f.service.createTable(host, input),
+      f.service.createTable(host, { ...input, name: "One evening" }),
+      f.service.createTable(host, input),
+    ]);
+    assert.equal(new Set(created.map(value => value.id)).size, 1);
+    assert.equal((await f.store.list("tables")).length, 1);
+    assert.equal(created[0].name, "One evening");
+    assert(!Object.hasOwn(created[0], "creationFingerprint"));
+    await assert.rejects(f.service.createTable(host, { ...input, target: 121 }), isCode("IDEMPOTENCY_CONFLICT"));
+    const rate = (await f.store.list<{ id: string; count: number }>("rateLimits")).find(value => value.id.startsWith(`${host}_create_`));
+    assert.equal(rate!.count, 1);
+    await f.service.join(guest, created[0].id, { requestId: rid() });
+    const resumed = await f.service.createTable(host, input);
+    assert.equal(resumed.id, created[0].id);
+    assert.equal(resumed.status, "playing");
+    assert.equal(resumed.game!.ownHand.length, 6);
+    const otherActor = await f.service.createTable(guest, input);
+    assert.notEqual(otherActor.id, created[0].id);
+    const { requestId: _key, ...legacy } = input;
+    const firstLegacy = await f.service.createTable(host, legacy);
+    const secondLegacy = await f.service.createTable(host, legacy);
+    assert.notEqual(firstLegacy.id, secondLegacy.id, "clients without a key retain legacy creation behavior");
+  });
+
+  test(`${label}: tournament creation retries retain identity and final state without charging twice`, async (t) => {
+    const f = await fixture(t, 2), [host, other] = f.ids;
+    const input: CreateTournamentInput = { requestId: rid(), name: "  One club cup  ", target: 61, visibility: "private", spectators: true, size: 4 };
+    const created = await Promise.all([
+      f.service.createTournament(host, input),
+      f.service.createTournament(host, { ...input, name: "One club cup", entryFee: 0 }),
+    ]);
+    assert.equal(created[0].id, created[1].id);
+    assert.equal((await f.store.list("tournaments")).length, 1);
+    assert(!Object.hasOwn(created[0], "creationFingerprint"));
+    await assert.rejects(f.service.createTournament(host, { ...input, size: 8 }), isCode("IDEMPOTENCY_CONFLICT"));
+    const rate = (await f.store.list<{ id: string; count: number }>("rateLimits")).find(value => value.id.startsWith(`${host}_tournament_`));
+    assert.equal(rate!.count, 1);
+    await f.service.cancelTournament(host, created[0].id);
+    const replay = await f.service.createTournament(host, input);
+    assert.equal(replay.id, created[0].id);
+    assert.equal(replay.status, "cancelled", "a retry must not recreate a cancelled registration");
+    assert.notEqual((await f.service.createTournament(other, input)).id, created[0].id);
+    const { requestId: _key, ...legacy } = input;
+    assert.notEqual((await f.service.createTournament(host, legacy)).id, (await f.service.createTournament(host, legacy)).id);
   });
 
   test(`${label}: private tables, invitations and hidden hands are protected`, async (t) => {
@@ -308,6 +381,82 @@ export function registerConformance(
     assert.equal((await f.service.me(a)).stats.played, 1);
   });
 
+  test(`${label}: unavailable table invitations disappear and recipients can still decline safely`, async (t) => {
+    const f = await fixture(t, 3), [host, guest, other] = f.ids;
+    const closed = await f.service.createTable(host, { name: "Cancelled evening", target: 61, visibility: "private", spectators: false });
+    const closedInvite = await f.service.invite(host, closed.id, guest);
+    await f.service.leave(host, closed.id, { requestId: rid() });
+    assert.equal((await f.service.social(guest)).invites.length, 0);
+    await assert.rejects(f.service.respondInvite(guest, closedInvite.id, true), isCode("NOT_FOUND"));
+    await assert.rejects(f.service.respondInvite(other, closedInvite.id, false), isCode("FORBIDDEN"));
+    assert.equal(await f.service.respondInvite(guest, closedInvite.id, false), null);
+    assert.equal(await f.service.respondInvite(guest, closedInvite.id, false), null);
+    assert.equal((await f.store.get<InviteDoc>("invites", closedInvite.id))!.status, "declined");
+    assert.equal((await f.service.table(host, closed.id)).status, "closed");
+
+    const full = await f.service.createTable(host, { name: "Last seat taken", target: 61, visibility: "public", spectators: false });
+    const fullInvite = await f.service.invite(host, full.id, guest);
+    await f.service.join(other, full.id, { requestId: rid() });
+    assert.equal((await f.service.social(guest)).invites.length, 0);
+    await assert.rejects(f.service.respondInvite(guest, fullInvite.id, true), isCode("NOT_FOUND"));
+    assert.equal(await f.service.respondInvite(guest, fullInvite.id, false), null);
+    const stillPlaying = await f.service.table(other, full.id);
+    assert.equal(stillPlaying.status, "playing");
+    assert.equal(stillPlaying.players.opp!.id, other);
+    assert.equal(stillPlaying.gameNo, 1);
+
+    const available = await f.service.createTable(host, { name: "A seat remains", target: 61, visibility: "private", spectators: false });
+    const availableInvite = await f.service.invite(host, available.id, guest);
+    assert.equal((await f.service.social(guest)).invites[0].id, availableInvite.id);
+    assert.equal((await f.service.respondInvite(guest, availableInvite.id, true))!.seat, "opp");
+  });
+
+  test(`${label}: tournament invitations are discoverable and cancelled registration stays final`, async (t) => {
+    const f = await fixture(t), [host, joined, invited, stranger] = f.ids;
+    const event = await f.service.createTournament(host, { name: "An evening cup", visibility: "private", size: 4, target: 61, spectators: true });
+    await f.service.tournamentInvite(host, event.id, joined);
+    await f.service.tournamentInvite(host, event.id, invited);
+    const inbox = (await f.service.social(invited)).tournamentInvites;
+    assert.deepEqual(inbox.map(value => value.id), [event.id]);
+    assert.equal(inbox[0].name, event.name);
+    assert.equal(inbox[0].status, "registering");
+    assert.deepEqual(inbox[0].rounds, []);
+    assert.equal((await f.service.social(stranger)).tournamentInvites.length, 0);
+    await f.service.tournamentRegistration(joined, event.id, true);
+    assert.equal((await f.service.social(joined)).tournamentInvites.length, 0);
+    await assert.rejects(f.service.cancelTournament(joined, event.id), isCode("FORBIDDEN"));
+    await f.service.block(invited, host, true);
+    assert.equal((await f.service.social(invited)).tournamentInvites.length, 0);
+    await f.service.block(invited, host, false);
+    assert.equal((await f.service.social(invited)).tournamentInvites.length, 1);
+    const cancelled = await f.service.cancelTournament(host, event.id);
+    assert.equal(cancelled.status, "cancelled");
+    assert.equal(cancelled.canStart, false);
+    assert.equal(cancelled.canRegister, false);
+    assert.deepEqual(cancelled.entrants.map(value => value.id), [host, joined]);
+    assert.equal((await f.service.tournament(joined, event.id)).status, "cancelled");
+    assert.equal((await f.service.tournament(invited, event.id)).status, "cancelled");
+    assert.equal((await f.service.social(invited)).tournamentInvites.length, 0);
+    assert.equal((await f.service.cancelTournament(host, event.id)).revision, cancelled.revision);
+    await assert.rejects(f.service.startTournament(host, event.id), isCode("REGISTRATION_CLOSED"));
+    await assert.rejects(f.service.tournamentRegistration(invited, event.id, true), isCode("REGISTRATION_CLOSED"));
+    await assert.rejects(f.service.tournamentInvite(host, event.id, stranger), isCode("FORBIDDEN"));
+  });
+
+  test(`${label}: tournament start and cancellation cannot both win`, async (t) => {
+    const f = await fixture(t), [host, ...guests] = f.ids;
+    const event = await f.service.createTournament(host, { name: "One final decision", visibility: "public", size: 4, target: 61, spectators: true });
+    for (const guest of guests) await f.service.tournamentRegistration(guest, event.id, true);
+    const results = await Promise.allSettled([
+      f.service.startTournament(host, event.id), f.service.cancelTournament(host, event.id),
+    ]);
+    assert.equal(results.filter(value => value.status === "fulfilled").length, 1);
+    const final = await f.service.tournament(host, event.id);
+    assert.ok(final.status === "running" || final.status === "cancelled");
+    assert.equal(final.rounds.length, final.status === "running" ? 1 : 0);
+    assert.equal((await f.store.list<TableDoc>("tables")).length, final.status === "running" ? 2 : 0);
+  });
+
   test(`${label}: free tournament permissions, paid-entry rejection and transactional bracket advancement`, async (t) => {
     const f = await fixture(t, 5),
       [a, b, c, d, stranger] = f.ids;
@@ -338,6 +487,7 @@ export function registerConformance(
     const started = await f.service.startTournament(a, tournament.id);
     assert.equal(started.rounds[0].length, 2);
     assert.equal(started.entryFee, 0);
+    await assert.rejects(f.service.cancelTournament(a, tournament.id), isCode("TOURNAMENT_STARTED"));
     await f.service.startTournament(a, tournament.id);
     assert.equal((await f.service.tournament(a, tournament.id)).rounds[0].length, 2);
     await Promise.all(
@@ -352,6 +502,7 @@ export function registerConformance(
     await f.service.leave(match.players[0].id, match.tableId, { requestId: rid() });
     const done = await f.service.tournament(a, tournament.id);
     assert.equal(done.status, "complete");
+    await assert.rejects(f.service.cancelTournament(a, tournament.id), isCode("TOURNAMENT_STARTED"));
     assert.equal(done.champion!.id, match.players[1].id);
     await assert.rejects(
       f.service.rematch(match.players[1].id, match.tableId, { requestId: rid() }),

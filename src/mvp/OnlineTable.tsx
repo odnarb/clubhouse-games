@@ -4,7 +4,10 @@ import type { Player } from "../game/engine";
 import { cardName } from "../game/cards";
 import { Board } from "../fireside/Board";
 import { PlayingCard } from "../fireside/cards";
-import { buzz, sounds, speak } from "../fireside/audio";
+import { buzz, speak } from "../fireside/audio";
+import { turnActionKey } from "../fireside/gameSoundEvents";
+import { useGameSounds, useIncomingMessageSounds } from "../fireside/useGameSounds";
+import { HintSpotlight } from "../fireside/hints/HintSpotlight";
 import {
   IconChevronLeft as IconBack,
   IconChat,
@@ -31,6 +34,7 @@ export function OnlineTable({
   onBack: () => void;
   onProfileChange: () => void;
 }) {
+  const rootRef = useRef<HTMLElement>(null);
   const load = useCallback(
     (signal: AbortSignal) =>
       api.request<TableSnapshot>(`/api/tables/${encodeURIComponent(id)}`, { signal }),
@@ -38,6 +42,11 @@ export function OnlineTable({
   );
   const remote = useRemote(load, 1500, newerTable);
   const table = remote.data;
+  const loadChat = useCallback(
+    (signal: AbortSignal) => api.request<{ messages: ChatMessage[] }>(`/api/tables/${encodeURIComponent(id)}/chat`, { signal }),
+    [api, id],
+  );
+  const chat = useRemote(loadChat, 2500);
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -46,20 +55,37 @@ export function OnlineTable({
   const [inviteId, setInviteId] = useState("");
   const [friends, setFriends] = useState<Member[]>([]);
   const game = table?.game;
-  const lastEvent = useRef<{ game: number; id: number } | null>(null);
+  useGameSounds(table ? {
+    scope: `online:${table.id}:${me.member.id}`,
+    gameNo: table.gameNo,
+    seat: table.seat,
+    phase: game?.phase ?? null,
+    hand: game?.hand ?? 0,
+    starterId: game?.starter?.id ?? null,
+    winner: game?.winner ?? null,
+    events: game?.events ?? [],
+    actionKey: game ? turnActionKey(
+      game.hand, game.phase, table.seat,
+      table.availableActions.includes("discard"),
+      table.availableActions.includes("play") || table.availableActions.includes("go"),
+      game.events.at(-1)?.id ?? -1,
+    ) : null,
+  } : null, { enabled: me.settings.sound && !remote.error, source: table, remote: true });
+  useIncomingMessageSounds(`online:${id}:${me.member.id}`,
+    chat.data?.messages.filter(message => message.from.id !== me.member.id).map(message => message.id) ?? null,
+    { enabled: me.settings.sound && !chat.error && !remote.error, source: chat.data, remote: true });
+  const lastEvent = useRef<{ table: string; game: number; id: number } | null>(null);
   useEffect(() => {
     if (!game || !table) return;
     const newest = game.events.at(-1)?.id ?? -1;
     const previous = lastEvent.current;
-    lastEvent.current = { game: table.gameNo, id: newest };
-    if (!previous || previous.game !== table.gameNo) return;
+    lastEvent.current = { table: table.id, game: table.gameNo, id: newest };
+    if (!previous || previous.table !== table.id || previous.game !== table.gameNo) return;
     const events = game.events.filter((event) => event.id > previous.id);
     if (!events.length) return;
     if (events.some((event) => event.points > 0)) {
-      sounds.peg();
       buzz(28);
     } else if (events.some((event) => event.kind === "card")) {
-      sounds.card();
       buzz(12);
     }
     const spoken = events.filter((event) => event.kind !== "info").at(-1);
@@ -145,7 +171,9 @@ export function OnlineTable({
     ? "Invite a friend to take the other seat."
     : game.phase === "discard"
       ? can("discard")
-        ? `Choose two cards for ${game.dealer === seat ? "your" : `${name(game.dealer)}’s`} crib.`
+        ? selected.length === 2
+          ? "Two cards selected. Tap Lay away."
+          : `Choose ${selected.length === 1 ? "one more card" : "two cards"} for ${game.dealer === seat ? "your" : `${name(game.dealer)}’s`} crib.`
         : "Waiting for the other player to lay away."
       : game.phase === "cut"
         ? "Cutting the starter…"
@@ -158,8 +186,21 @@ export function OnlineTable({
           : game.phase === "show"
             ? "Count the hand together."
             : `${name(game.winner ?? own)} wins.`;
+  const hintTarget = !seat || !game || table.status === "closed"
+    ? null
+    : game.phase === "discard" && can("discard")
+      ? selected.length === 2 ? "action" : "cards"
+      : game.phase === "pegging" && can("go")
+        ? "action"
+        : game.phase === "pegging" && can("play") && table.legalCardIds.length > 0
+          ? "play"
+          : game.phase === "show" && can("continue")
+            ? "continue"
+            : game.phase === "game-over" && !table.tournamentId && can("rematch")
+              ? "rematch"
+              : null;
   return (
-    <section className="club-game" data-felt={me.settings.felt}>
+    <section ref={rootRef} className="club-game" data-felt={me.settings.felt}>
       <header className="club-game-header fs-walnut">
         <button className="club-icon-button" aria-label="Back to tables" onClick={onBack}>
           <IconBack />
@@ -237,7 +278,7 @@ export function OnlineTable({
                   <span>Starter</span>
                 </div>
               </div>
-              <p className="club-game-status" aria-live="polite">
+              <p className="club-game-status" aria-live="polite" data-hint-context>
                 {pending ? "Sending your move…" : status}
                 {game.phase === "pegging" &&
                   game.events.filter((event) => event.kind !== "info").at(-1) && (
@@ -246,7 +287,7 @@ export function OnlineTable({
                     </small>
                   )}
               </p>
-              <div className="club-hand" aria-label={seat ? "Your hand" : "Hidden hand"}>
+              <div className="club-hand" aria-label={seat ? "Your hand" : "Hidden hand"} data-hint-target="cards">
                 {seat
                   ? game.ownHand.map((card) => (
                       <button
@@ -254,6 +295,7 @@ export function OnlineTable({
                         className={`club-card-button ${selected.includes(card.id) ? "is-selected" : ""}`}
                         aria-label={cardName(card)}
                         aria-pressed={selected.includes(card.id)}
+                        data-hint-target={can("play") && table.legalCardIds.includes(card.id) ? "play" : undefined}
                         disabled={
                           !(can("discard") || (can("play") && table.legalCardIds.includes(card.id)))
                         }
@@ -286,6 +328,7 @@ export function OnlineTable({
                   {table.availableActions.includes("discard") && (
                     <button
                       className="fs-btn"
+                      data-hint-target="action"
                       disabled={!can("discard") || selected.length !== 2}
                       onClick={() => action({ type: "discard", cardIds: selected })}
                     >
@@ -297,6 +340,7 @@ export function OnlineTable({
                   {table.availableActions.includes("go") && (
                     <button
                       className="fs-btn"
+                      data-hint-target="action"
                       disabled={!can("go")}
                       onClick={() => action({ type: "go" })}
                     >
@@ -328,6 +372,7 @@ export function OnlineTable({
                     {seat ? (
                       <button
                         className="fs-btn"
+                        data-hint-target="continue"
                         disabled={!can("continue")}
                         onClick={() => action({ type: "continue" })}
                       >
@@ -362,6 +407,7 @@ export function OnlineTable({
                   {seat && !table.tournamentId && (
                     <button
                       className="fs-btn"
+                      data-hint-target="rematch"
                       disabled={!can("rematch")}
                       onClick={() => mutation("rematch")}
                     >
@@ -394,8 +440,14 @@ export function OnlineTable({
           )}
         </div>
       </div>
+      <HintSpotlight
+        scopeRef={rootRef}
+        enabled={me.settings.hints !== false && !sheet && !pending && !failure && !remote.error && Boolean(seat)}
+        target={hintTarget}
+        refreshKey={`${table.id}:${table.revision}:${selected.join(",")}`}
+      />
       {sheet === "chat" && (
-        <TableChat api={api} table={table} me={me} onClose={() => setSheet(null)} />
+        <TableChat api={api} table={table} me={me} remote={chat} onClose={() => setSheet(null)} />
       )}
       {sheet === "menu" && (
         <ClubDialog title="At this table" onClose={() => setSheet(null)}>
@@ -501,19 +553,15 @@ function TableChat({
   api,
   table,
   me,
+  remote,
   onClose,
 }: {
   api: ClubApi;
   table: TableSnapshot;
   me: Me;
+  remote: { data: { messages: ChatMessage[] } | null; error: string | null; refresh: () => void };
   onClose: () => void;
 }) {
-  const load = useCallback(
-    (signal: AbortSignal) =>
-      api.request<{ messages: ChatMessage[] }>(`/api/tables/${table.id}/chat`, { signal }),
-    [api, table.id],
-  );
-  const remote = useRemote(load, 2500);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);

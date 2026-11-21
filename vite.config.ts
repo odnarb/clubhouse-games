@@ -1,16 +1,28 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  const localAuth = env.VITE_DEV_AUTH === 'true'
+  const localLan = localAuth && env.VITE_DEV_LAN === 'true'
+  const apiPort = Number(env.TABLE121_API_PORT || 8080)
+  if (!Number.isInteger(apiPort) || apiPort < 1 || apiPort > 65535) {
+    throw new Error('TABLE121_API_PORT must be between 1 and 65535.')
+  }
+  const localApi = { target: `http://127.0.0.1:${apiPort}`, changeOrigin: false }
+  return {
   base: './',
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   build: { target: 'chrome111' },
   server: {
-    host: '127.0.0.1', port: 5173, strictPort: true,
+    host: localLan ? '0.0.0.0' : '127.0.0.1', port: 5173, strictPort: true,
+    // Keep the API and Firestore emulator on loopback; phones reach only this web origin.
+    proxy: localAuth ? { '/api': localApi, '/healthz': localApi } : undefined,
     watch: { ignored: ['**/.cache/**', '**/android/**', '**/artifacts/**', '**/.npm-cache/**'] },
   },
   preview: { host: '127.0.0.1', port: 5173, strictPort: true },
+  }
 })

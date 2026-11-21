@@ -1,8 +1,12 @@
 # Table121 logo concept v1
 
-Created November 20, 2026 with the built-in image-generation tool. This direction is now used for the Android launcher and splash artwork in the APK installed on the user's S10e.
+Created November 20, 2026 with the built-in image-generation tool. This direction was used for the original Android launcher and splash artwork; the installed 0.2.1 APK now uses the emerald/brass refinement below.
 
 Asset: `table121-logo-v1.png`.
+
+## Emerald/brass refinement
+
+The later user-supplied emblem and card refinement are preserved alongside v1. See [EMERALD-CARDS.md](EMERALD-CARDS.md) for the adopted `table121-emerald-cards-v3.png`, generation prompts and 18% Android inset. Open [icon-refinement.html](icon-refinement.html) for the design-stage before/after artwork and launcher-mask previews. Version 0.2.1 is installed on the S10e with the new artwork.
 
 The concept uses walnut, ivory numerals, green felt, card suits and red/brass cribbage pegs. The PNG is preserved unchanged in Android drawable-nodpi. Native XML applies 15% insets on each side of the adaptive foreground, with forest green `#003820` around the artwork. The generator rendered the emblem larger than the requested safe area, so Android handles scaling. See ANDROID.md for build and device evidence.
 

@@ -44,6 +44,7 @@ import { exportMemberData } from "./data-export";
 const seats: Player[] = ["you", "opp"];
 const defaults: MemberSettings = {
   felt: "green",
+  hints: true,
   sound: true,
   haptics: true,
   voice: false,
@@ -120,7 +121,8 @@ export class GameService {
   private async member(reader: Reader, id: string): Promise<MemberDoc> {
     const m = await reader.get<MemberDoc>("members", validateId(id));
     if (!m) throw notFound();
-    return m;
+    // Existing memberships gain new preferences without changing their saved choices.
+    return { ...m, settings: { ...defaults, ...m.settings } };
   }
   private async active(reader: Reader, id: string) {
     const m = await this.member(reader, id);
@@ -269,7 +271,7 @@ export class GameService {
           );
           m.settings.felt = settings.felt as MemberSettings["felt"];
         }
-        for (const key of ["sound", "haptics", "voice", "allowWatch", "showOnline"] as const)
+        for (const key of ["hints", "sound", "haptics", "voice", "allowWatch", "showOnline"] as const)
           if (settings[key] !== undefined) m.settings[key] = bool(settings[key], key);
       }
       tx.set("members", id, m);
@@ -367,14 +369,32 @@ export class GameService {
       orderBy: "expiresAt",
       limit: 200,
     })) {
+      const table = await this.store.get<TableDoc>("tables", invite.tableId);
       if (
         invite.status === "pending" &&
         invite.expiresAt > this.now() &&
-        !(await this.blocked(this.store, actor, invite.fromId))
+        table && table.status !== "closed" && !table.memberIds.includes(actor) &&
+        ((table.status === "waiting" && !table.seats.opp) || table.spectators) &&
+        !(await this.blocked(this.store, actor, invite.fromId)) &&
+        (await this.canView(this.store, table, actor))
       )
         invites.push(await this.publicInvite(invite));
     }
-    return { friends, incoming, outgoing, invites };
+    const tournamentInvites: Tournament[] = [];
+    for (const event of await this.store.list<TournamentDoc>("tournaments", {
+      filters: [
+        { field: "invitedMemberIds", op: "array-contains", value: actor },
+        { field: "status", op: "==", value: "registering" },
+      ],
+      orderBy: "updatedAt",
+      direction: "desc",
+      limit: 200,
+    })) {
+      if (event.hostId !== actor && !event.entrantIds.includes(actor)
+        && !(await this.blocked(this.store, actor, event.hostId)))
+        tournamentInvites.push(await this.tournament(actor, event.id));
+    }
+    return { friends, incoming, outgoing, invites, tournamentInvites };
   }
   async requestFriend(actor: string, otherId: string): Promise<FriendRequest> {
     requireThat(actor !== otherId, 400, "INVALID_INPUT", "You cannot add yourself.");
@@ -615,9 +635,23 @@ export class GameService {
     };
   }
   async createTable(actor: string, input: CreateTableInput) {
-    const id = `t_${randomUUID()}`;
+    const creationRequest = input.requestId === undefined ? null : requestId(input.requestId);
+    const id = creationRequest ? `t_${hash(`table:${actor}:${creationRequest}`).slice(0, 40)}` : `t_${randomUUID()}`;
     await this.store.transact(async (tx) => {
       const me = await this.active(tx, actor);
+      const table = this.makeTable(id, me, input, this.now());
+      if (creationRequest) {
+        const fingerprint = hash(JSON.stringify({
+          name: table.name, target: table.target, visibility: table.visibility, spectators: table.spectators,
+        }));
+        const existing = await tx.get<TableDoc>("tables", id);
+        if (existing) {
+          requireThat(existing.hostId === actor && existing.creationFingerprint === fingerprint,
+            409, "IDEMPOTENCY_CONFLICT", "That creation request has already been used with different table options.");
+          return;
+        }
+        table.creationFingerprint = fingerprint;
+      }
       await this.rate(tx, actor, "create", 10);
       const active = (
         await Promise.all(
@@ -638,7 +672,7 @@ export class GameService {
         "TABLE_LIMIT",
         "Finish or leave another table first.",
       );
-      tx.set("tables", id, this.makeTable(id, me, input, this.now()));
+      tx.set("tables", id, table);
     });
     return this.table(actor, id);
   }
@@ -925,6 +959,20 @@ export class GameService {
       const i = await tx.get<InviteDoc>("invites", validateId(id));
       if (!i) throw notFound();
       requireThat(i.toId === actor, 403, "FORBIDDEN", "Only the recipient can respond.");
+      if (!accept) {
+        requireThat(i.status !== "accepted", 409, "INVITE_EXPIRED", "This invitation was already answered.");
+        if (i.status !== "pending") return i.tableId;
+        // Declining only removes the recipient's invitation. A closed/full table,
+        // block, or expiry must not trap a stale invitation in their inbox.
+        const table = await tx.get<TableDoc>("tables", i.tableId);
+        if (table && !table.memberIds.includes(actor) && table.invitedMemberIds.includes(actor)) {
+          table.invitedMemberIds = table.invitedMemberIds.filter((memberId) => memberId !== actor);
+          this.touch(table);
+          tx.set("tables", table.id, table);
+        }
+        tx.set("invites", id, { ...i, status: "declined" });
+        return i.tableId;
+      }
       requireThat(
         i.status === "pending" || (i.status === "accepted" && accept),
         409,
@@ -957,7 +1005,7 @@ export class GameService {
             "SEAT_TAKEN",
             "The seat is no longer available.",
           );
-      } else t.invitedMemberIds = t.invitedMemberIds.filter((x) => x !== actor);
+      }
       this.touch(t);
       tx.set("tables", t.id, t);
       tx.set("invites", id, { ...i, status: accept ? "accepted" : "declined" });
@@ -1162,11 +1210,11 @@ export class GameService {
       "INVALID_INPUT",
       "Choose 61 or 121 points.",
     );
-    const id = `tr_${randomUUID()}`,
+    const creationRequest = input.requestId === undefined ? null : requestId(input.requestId);
+    const id = creationRequest ? `tr_${hash(`tournament:${actor}:${creationRequest}`).slice(0, 40)}` : `tr_${randomUUID()}`,
       at = this.now();
     await this.store.transact(async (tx) => {
       await this.active(tx, actor);
-      await this.rate(tx, actor, "tournament", 3);
       const t: TournamentDoc = {
         id,
         name: text(input.name, "Tournament name", 3, 40),
@@ -1185,6 +1233,19 @@ export class GameService {
         updatedAt: at,
         revision: 1,
       };
+      if (creationRequest) {
+        const fingerprint = hash(JSON.stringify({
+          name: t.name, size: t.size, target: t.target, visibility: t.visibility, spectators: t.spectators, entryFee: 0,
+        }));
+        const existing = await tx.get<TournamentDoc>("tournaments", id);
+        if (existing) {
+          requireThat(existing.hostId === actor && existing.creationFingerprint === fingerprint,
+            409, "IDEMPOTENCY_CONFLICT", "That creation request has already been used with different tournament options.");
+          return;
+        }
+        t.creationFingerprint = fingerprint;
+      }
+      await this.rate(tx, actor, "tournament", 3);
       tx.set("tournaments", id, t);
     });
     return this.tournament(actor, id);
@@ -1284,12 +1345,27 @@ export class GameService {
       const t = await this.getTournament(tx, actor, id);
       requireThat(t.hostId === actor, 403, "FORBIDDEN", "Only the host can start.");
       if (t.status === "running" || t.status === "complete") return;
+      requireThat(t.status === "registering", 409, "REGISTRATION_CLOSED", "This tournament was cancelled.");
       requireThat(t.entrantIds.length === t.size, 409, "NOT_FULL", "Wait for every seat to fill.");
       t.rounds = [{ matches: await this.createRound(tx, t, secureShuffle(t.entrantIds)) }];
       t.status = "running";
       t.revision++;
       t.updatedAt = this.now();
       tx.set("tournaments", id, t);
+    });
+    return this.tournament(actor, id);
+  }
+  async cancelTournament(actor: string, id: string) {
+    await this.store.transact(async (tx) => {
+      const event = await this.getTournament(tx, actor, id);
+      requireThat(event.hostId === actor, 403, "FORBIDDEN", "Only the host can cancel registration.");
+      if (event.status === "cancelled") return;
+      requireThat(event.status === "registering", 409, "TOURNAMENT_STARTED", "A tournament can only be cancelled before it starts.");
+      event.status = "cancelled";
+      event.revision++;
+      event.updatedAt = this.now();
+      // Retain entrants and invitations so everyone affected can read the final state.
+      tx.set("tournaments", id, event);
     });
     return this.tournament(actor, id);
   }

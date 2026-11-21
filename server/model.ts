@@ -35,6 +35,7 @@ export type InviteDoc = {
 export type Processed = { actorId: string; fingerprint: string };
 export type TableDoc = {
   id: string;
+  creationFingerprint?: string;
   name: string;
   hostId: string;
   visibility: Visibility;
@@ -97,6 +98,7 @@ export type TournamentMatchDoc = {
 };
 export type TournamentDoc = {
   id: string;
+  creationFingerprint?: string;
   name: string;
   hostId: string;
   visibility: Visibility;
@@ -104,7 +106,7 @@ export type TournamentDoc = {
   target: 61 | 121;
   spectators: boolean;
   entryFee: 0;
-  status: "registering" | "running" | "complete";
+  status: "registering" | "running" | "complete" | "cancelled";
   entrantIds: string[];
   invitedMemberIds: string[];
   // Firestore cannot store arrays directly inside arrays.

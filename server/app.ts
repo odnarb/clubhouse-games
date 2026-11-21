@@ -233,6 +233,10 @@ export function createApp(
     wrap(async (req, res) => service.tournamentRegistration(actor(res), id(req), false)),
   );
   app.post(
+    "/api/tournaments/:id/cancel",
+    wrap(async (req, res) => service.cancelTournament(actor(res), id(req))),
+  );
+  app.post(
     "/api/tournaments/:id/start",
     wrap(async (req, res) => service.startTournament(actor(res), id(req))),
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Me, SocialSnapshot, TableSummary } from "../../shared/protocol";
 import {
   IconLodge,
@@ -9,6 +9,7 @@ import {
   IconChevronRight,
 } from "../fireside/icons";
 import { configureFeedback, sounds } from "../fireside/audio";
+import { useNotificationSound } from "../fireside/useNotificationSound";
 import cabin from "../assets/fireside/cabin.webp";
 import { ClubApi, failureMessage } from "./api";
 import { onlineConfig, useSession } from "./session";
@@ -36,6 +37,17 @@ function savedTable() {
 export function MvpApp({ onPractice }: { onPractice: () => void }) {
   return <Clubhouse onPractice={onPractice} />;
 }
+function InvitationSounds({ api, memberId }: { api: ClubApi; memberId: string }) {
+  const load = useCallback((signal: AbortSignal) => api.request<SocialSnapshot>("/api/social", { signal }), [api]);
+  const remote = useRemote(load, 15000);
+  const ids = useMemo(() => remote.data ? [
+    ...remote.data.invites.map(invite => `invite:${invite.id}`),
+    ...remote.data.incoming.map(request => `friend:${request.id}`),
+    ...(remote.data.tournamentInvites ?? []).map(invite => `tournament:${invite.id}`),
+  ] : undefined, [remote.data]);
+  useNotificationSound(`online-invites:${memberId}`, ids, !remote.error);
+  return null;
+}
 function Clubhouse({ onPractice }: { onPractice: () => void }) {
   const session = useSession();
   const [expired, setExpired] = useState(false);
@@ -50,10 +62,13 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
   );
   const remote = useRemote(loadMe, 20000);
   const [tab, setTab] = useState<Tab>("lodge");
+  const [tournamentId, setTournamentId] = useState<string | null>(null);
   const [table, setTable] = useState<string | null>(savedTable);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [devName, setDevName] = useState("");
+  const navigate = (next: Tab) => { setTournamentId(null); setTab(next); };
+  const openTournament = (id: string) => { setTournamentId(id); setTab("tournaments"); };
   useEffect(() => {
     setExpired(false);
   }, [session.token]);
@@ -87,7 +102,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
       setError(failureMessage(failure));
     }
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (remote.data) configureFeedback(remote.data.settings);
   }, [remote.data?.settings.sound, remote.data?.settings.haptics]);
   useEffect(() => {
@@ -106,7 +121,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
   }, [table, tab]);
   if (!session.authenticated)
     return (
-      <main className="club-app club-welcome" onPointerDown={sounds.unlock}>
+      <main className="club-app club-welcome" onPointerDown={sounds.unlock} onKeyDown={sounds.unlock}>
         <div className="club-welcome-picture" style={{ backgroundImage: `url(${cabin})` }}>
           <div>
             <span className="club-eyebrow">The fireside lodge</span>
@@ -144,12 +159,16 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
                   placeholder="alice"
                   pattern="[a-zA-Z0-9_-]{1,40}"
                   maxLength={40}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   required
                 />
               </label>
               <button className="fs-btn">Enter local clubhouse</button>
               <p className="club-muted">
-                Development only. Uses the local API; this is not an Auth0 account.
+                For this local test only. Choose a different name on each phone. Reuse your name to
+                return to your saved games.
               </p>
             </form>
           ) : onlineConfig.ready ? (
@@ -217,7 +236,8 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
     );
   const me = remote.data;
   return (
-    <main className="club-app" onPointerDown={sounds.unlock} data-felt={me.settings.felt}>
+    <main className="club-app" onPointerDown={sounds.unlock} onKeyDown={sounds.unlock} data-felt={me.settings.felt}>
+      <InvitationSounds key={me.member.id} api={api} memberId={me.member.id} />
       <div className={`club-content ${table ? "has-table" : ""}`}>
         {expired && (
           <div className="club-session-expired" role="alert">
@@ -246,7 +266,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
         ) : tab === "tables" ? (
           <TableList api={api} defaultSpectators={me.settings.allowWatch} onOpen={openTable} />
         ) : tab === "friends" ? (
-          <Friends api={api} me={me} onOpen={openTable} onProfileChange={remote.refresh} />
+          <Friends api={api} me={me} onOpen={openTable} onProfileChange={remote.refresh} onOpenTournament={openTournament} />
         ) : tab === "profile" ? (
           <Profile
             key={me.member.id}
@@ -258,9 +278,9 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
             }}
           />
         ) : tab === "tournaments" ? (
-          <Tournaments api={api} me={me} onOpenTable={openTable} />
+          <Tournaments key={tournamentId ?? "list"} api={api} me={me} onOpenTable={openTable} initialTournamentId={tournamentId} />
         ) : (
-          <Lodge api={api} me={me} onOpen={openTable} onTab={setTab} onPractice={onPractice} />
+          <Lodge api={api} me={me} onOpen={openTable} onTab={navigate} onPractice={onPractice} onOpenTournament={openTournament} />
         )}
       </div>
       {!table && (
@@ -269,7 +289,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
             <button
               key={id}
               aria-current={tab === id ? "page" : undefined}
-              onClick={() => setTab(id)}
+              onClick={() => navigate(id)}
             >
               <Icon />
               <span>{label}</span>
@@ -288,12 +308,14 @@ function Lodge({
   onOpen,
   onTab,
   onPractice,
+  onOpenTournament,
 }: {
   api: ClubApi;
   me: Me;
   onOpen: (id: string) => void;
   onTab: (tab: Tab) => void;
   onPractice: () => void;
+  onOpenTournament: (id: string) => void;
 }) {
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -310,6 +332,9 @@ function Lodge({
     remote.data?.tables.filter(
       (table) => table.status === "playing" || table.status === "waiting",
     ) ?? [];
+  const invitationCount = remote.data
+    ? remote.data.social.incoming.length + remote.data.social.invites.length + (remote.data.social.tournamentInvites?.length ?? 0)
+    : 0;
   return (
     <section className="club-lodge">
       <header className="club-lodge-header">
@@ -342,17 +367,29 @@ function Lodge({
       </div>
       <div className="club-lodge-body">
         <ErrorNotice message={remote.error} onRetry={remote.refresh} />
-        {!!remote.data &&
-          remote.data.social.incoming.length + remote.data.social.invites.length > 0 && (
+        {invitationCount > 0 && (
             <button className="club-invitation" onClick={() => onTab("friends")}>
-              You have {remote.data.social.incoming.length + remote.data.social.invites.length}{" "}
+              You have {invitationCount}{" "}
               invitation
-              {remote.data.social.incoming.length + remote.data.social.invites.length === 1
+              {invitationCount === 1
                 ? ""
                 : "s"}{" "}
               waiting <IconChevronRight />
             </button>
           )}
+        {!!remote.data?.social.tournamentInvites?.length && (
+          <>
+            <h2>Tournament invitations</h2>
+            <div className="club-list">
+              {remote.data.social.tournamentInvites.map((event) => (
+                <button className="club-table-row" key={event.id} onClick={() => onOpenTournament(event.id)}>
+                  <div><h3>{event.name}</h3><p>{event.entrants.length} of {event.size} players · Free entry</p></div>
+                  <IconChevronRight />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <div className="club-section-title">
           <h2>Your tables</h2>
           <button className="club-text-button" onClick={() => onTab("tables")}>

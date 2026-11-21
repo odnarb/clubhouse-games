@@ -87,7 +87,7 @@ export function ShowPanel({ game, seated, onContinue }: { game: GameState; seate
   return (
     <div className="fs-show-overlay fs-fade absolute inset-0 z-30 flex flex-col justify-end bg-black/45 p-3 backdrop-blur-[2px]">
       <div role="dialog" aria-label={`The show: ${title}`} className="fs-show-panel fs-sheet fs-rise relative flex max-h-full min-h-0 flex-col rounded-[22px] p-4">
-        <div className="fs-show-heading flex items-start justify-between gap-3">
+        <div data-hint-context className="fs-show-heading flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
               <p className="fs-label">The show</p>
@@ -146,7 +146,7 @@ export function ShowPanel({ game, seated, onContinue }: { game: GameState; seate
           )}
         </ol>
         {seated ? (
-          <button type="button" className="fs-btn mt-3 w-full" onClick={onContinue}>
+          <button type="button" data-hint-target="continue" className="fs-btn mt-3 w-full" onClick={onContinue}>
             {show.index < 2 ? 'Continue' : 'Next hand'}
           </button>
         ) : (
@@ -190,7 +190,7 @@ export function GameOverPanel({
           {youLost ? <IconFlag className="size-7" /> : <IconTrophy className="size-8" />}
         </span>
         <p className="fs-label mt-4">{table.tournamentId ? table.name : 'Game over'}</p>
-        <h2 className="fs-gilt mt-1.5 font-garamond text-[44px] font-bold leading-none">{title}</h2>
+        <h2 data-hint-context className="fs-gilt mt-1.5 font-garamond text-[44px] font-bold leading-none">{title}</h2>
         {skunk && (
           <div className="mt-3 flex justify-center">
             <Chip icon={IconFlame} tone="live">
@@ -210,12 +210,12 @@ export function GameOverPanel({
         </div>
         <div className="mt-6 flex flex-col gap-2.5">
           {table.tournamentId ? (
-            <button type="button" className="fs-btn w-full" onClick={onBracket}>
+            <button type="button" data-hint-target="rematch" className="fs-btn w-full" onClick={onBracket}>
               <IconBracket className="size-4" />
               Back to the bracket
             </button>
           ) : seat ? (
-            <button type="button" className="fs-btn w-full" onClick={onRematch}>
+            <button type="button" data-hint-target="rematch" className="fs-btn w-full" onClick={onRematch}>
               <IconRefresh className="size-4" />
               Rematch
             </button>
@@ -382,6 +382,7 @@ export function TableMenu({
             onChange={() => toggleSpectators(table.id)}
           />
         )}
+        <ToggleRow icon={IconHand} label="Guided hints" hint="Brass highlights show where to tap next." checked={world.settings.hints} onChange={(hints) => updateSettings({ hints })} />
         <ToggleRow icon={IconVolume} label="Sound effects" checked={world.settings.sound} onChange={(sound) => updateSettings({ sound })} />
         <ToggleRow
           icon={IconVoice}

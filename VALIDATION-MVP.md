@@ -1,5 +1,7 @@
 # MVP validation — November 20, 2026
 
+For the newer November 21 guided-hints and local Wi-Fi MVP pass, see [LOCAL-MVP-VALIDATION.md](docs/LOCAL-MVP-VALIDATION.md). The evidence below is the historical initial connected-MVP baseline.
+
 Version 0.2.0-mvp, Android version code 2. This record describes local evidence. It does not claim a live GCP deployment or Auth0 tenant test.
 
 ## Automated checks

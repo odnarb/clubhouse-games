@@ -50,6 +50,23 @@ test("web uses same-origin API while Android requires its deployed API address",
   );
 });
 
+test("LAN test identities require explicit development opt-in on a private IPv4 browser origin", () => {
+  const env = { DEV: true, VITE_DEV_AUTH: "true", VITE_DEV_LAN: "true" };
+  for (const hostname of ["10.1.2.3", "172.16.0.2", "172.31.255.254", "192.168.1.42"]) {
+    const location = { hostname, origin: `http://${hostname}:5173` };
+    const config = clientConfig({ ...env, VITE_API_URL: "https://old-deployment.example" }, location, false);
+    assert.equal(config.development, true, hostname);
+    assert.equal(config.apiUrl, location.origin, "LAN identities must stay on the same-origin proxy");
+    assert.equal(clientConfig({ ...env, VITE_DEV_LAN: "false" }, location, false).development, false);
+    assert.equal(clientConfig({ ...env, VITE_DEV_AUTH: "false" }, location, false).development, false);
+    assert.equal(clientConfig({ ...env, DEV: false }, location, false).development, false);
+    assert.equal(clientConfig(env, location, true).development, false);
+  }
+  for (const hostname of ["8.8.8.8", "172.15.1.2", "172.32.1.2", "192.169.1.2", "192.168.999.2", "10.1.2.3.example", "club.example", "0.0.0.0", "169.254.1.2", "[fd00::1]"]) {
+    assert.equal(clientConfig(env, { hostname, origin: `http://${hostname}:5173` }, false).development, false, hostname);
+  }
+});
+
 test("native callbacks reject other hosts, schemes, paths, ports and userinfo", () => {
   const callback = clientConfig(auth, localhost, true).redirectUri;
   assert.equal(isAuthCallback(`${callback}?code=abc&state=def`, callback), true);

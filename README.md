@@ -6,7 +6,11 @@ A smartphone cribbage clubhouse built with React, Capacitor, Auth0, Express and 
 
 **Clubhouse** is the connected application: free registered memberships, profiles, friends, invitations, public/friends/private tables, two-player cribbage, table chat, match history and free tournament brackets. The server owns the shuffle, hidden hands, legal actions and scores. Clients receive only their permitted view and recover the latest game through polling and revision checks.
 
-**Offline practice** remains playable without an account or network. Its friends/chat/tables are explicitly a local demo; its sample profiles are separate from real accounts. The original Figma export on the Desktop is preserved.
+**Offline practice** remains playable without an account or network. Friends and social activity are simulated; your practice statistics and history count only your completed games. The original Figma export on the Desktop is preserved.
+
+**Local Wi-Fi clubhouse** runs the connected game against the Firestore emulator on this PC, with separate test members and no Auth0, GCP or Stripe setup. Start it from PowerShell with `./scripts/dev/lan.ps1`, then open the printed address on each phone. Use `-Status` to check it and `-Stop` to save the database and shut it down. See [the local testing guide](docs/LOCAL-TESTING.md).
+
+**Guided hints** highlight available game controls in brass and gently dim their surroundings. They are enabled by default and can be disabled in Profile; offline play also exposes the setting in Table menu. See [hint behavior and verification](docs/GUIDED-HINTS.md).
 
 Cloud project and Auth0 tenant settings are intentionally unconfigured. A production build shows an honest setup-unavailable state with access to offline practice until these values are supplied. No cloud service or paid billing has been activated. Tournament entries are free; paid entries and Stripe checkout are not enabled.
 
@@ -32,7 +36,7 @@ For a connected local test with two separate browser profiles:
 ./scripts/dev/web.ps1
 ```
 
-Open the URL printed by Vite and use different local names in separate browser profiles. Local development identities are deliberately restricted to development builds on localhost; the API rejects dev authentication, memory storage and emulator settings in production. Use `-Storage memory` for a temporary API without persistence. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for emulator tests, configuration and manual deployment.
+Open the URL printed by Vite and use different local names in separate browser profiles. These three-terminal scripts use localhost. The one-command LAN launcher explicitly enables private-network browsers, proxies API calls through the same address, and saves Firestore between controlled restarts. Local identities remain development-only; production rejects dev authentication, memory storage and emulator settings. Use `-Storage memory` for a temporary API without persistence. See [docs/LOCAL-TESTING.md](docs/LOCAL-TESTING.md) for phones or [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for cloud configuration.
 
 ## Build and deploy
 

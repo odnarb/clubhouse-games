@@ -2,13 +2,37 @@
 
 Package ID: `com.table121.cribbage`. App name: **Table121**. Minimum Android version: **Android 12 / API 31**. Compile and target SDK: **36**.
 
+The November 21 guided-hints and local Wi-Fi MVP source changes have not been packaged into a new APK or installed; the phone is disconnected. The local connected app is available through [the browser testing workflow](docs/LOCAL-TESTING.md). Version 0.2.2 below remains the last installed APK.
+
 The app bundles its web assets inside the APK. Version 0.2.0 adds the Auth0-connected clubhouse and a server-backed multiplayer client alongside offline bot practice. The current project and tenant settings are TBD, so the unconfigured APK provides offline practice and a clear online-setup state. See docs/DEPLOYMENT.md and docs/AUTH0.md before building a configured APK.
 
-## Current MVP APK — November 20, 2026
+## Current MVP APK — 0.2.2, November 20, 2026
+
+Version **0.2.2-mvp (code 4)** is installed on the Samsung Galaxy S10e (SM-G970U), Android 12/API 31. ADB returned `Success` for `install -r`, retaining the app's installation identity and local data. Cold launch and the resumed activity were confirmed. The app was left open at a new offline practice table against Rosa.
+
+Artifact: `artifacts/Table121-MVP-debug.apk`, **19,824,232 bytes**. SHA-256: `0707c154cbf319bd5d54210f331a5c2023ee031d8b3f4fe84897f22a4ee3b95c`. TypeScript, Vite, Capacitor sync, Gradle assembleDebug and APK signature verification passed with the existing local development key. Manifest inspection confirms minimum SDK 31, target SDK 36 and version code 4. All eight packaged WAVs match their reviewed source files byte for byte.
+
+The Classic Card Room pack replaces synthesized effects: shuffle, deal, flip, peg, turn, idle reminder, victory and incoming message/invitation. The shared Sound effects setting controls the pack. Playback is capped at three simultaneous voices, stops on mute/background, and suppresses mounted history and recovered remote snapshots. The reminder is one gentle nudge after 30 seconds of an unchanged local action; there is no enforced turn deadline.
+
+Validation: all **58 client tests** passed. A real browser decoded and started all eight cues, automatically played shuffle/turn when a bot joined, and passed mute, background and resume checks without page errors. On the S10e, all eight files decoded and the shuffle and turn buffers started automatically at the opening deal in WebView 158.0.8127.46. No page errors or matching startup exceptions appeared in sampled logs. This establishes playback mechanics; speaker/headphone listening quality remains user acceptance work. Online end-to-end behavior still requires GCP/Auth0 configuration.
+
+Evidence: `artifacts/audio-browser-smoke.json`, `artifacts/audio-native-smoke.json`, `artifacts/native-review/s10e-v022-running.png`, and `artifacts/android-v022-build.log`. This sound-focused check does not repeat the complete gameplay/rotation suite. The refined emerald/brass icon is retained. Historical artifact paths below now contain this build.
+
+## Historical MVP APK — 0.2.1, November 20, 2026
+
+Version **0.2.1-mvp (code 3)** is installed on the user's Samsung Galaxy S10e (SM-G970U), Android 12/API 31. ADB updated the existing app successfully with `install -r`, preserving its original installation identity, and confirmed a successful cold launch and resumed activity. The app was left open. No matching startup exceptions appeared in the sampled app-process log.
+
+Artifact: `artifacts/Table121-MVP-debug.apk`, **18,990,764 bytes**. SHA-256: `9bc9088b5ed1b6392957af63bfd3340e08bfd21f309bdbd91650a17081110e08`. TypeScript, Vite, Capacitor sync, Gradle assembleDebug and APK signature verification passed using the existing local development key. Manifest verification confirms minimum SDK 31, target SDK 36 and the updated version.
+
+The refined emerald/brass icon with heart/spade cards now supplies both adaptive launcher variants and Android 12 splash artwork, with an 18% native foreground inset. The bitmap packaged in the APK exactly matches `design/app-logo/table121-emerald-cards-v3.png` (SHA-256 `59a63835582d3396df5674aab8d8453b47f87383ed15e7107a2303f8cd13c46f`). Its appearance was verified in Samsung's App info screen. Splash animation and every launcher mask were not separately captured.
+
+Evidence: `artifacts/native-review/s10e-v021-running.png` and `artifacts/native-review/s10e-v021-icon.png`. This installation smoke check does not repeat the complete gameplay/rotation suite. Live accounts and multiplayer still require GCP/Auth0 configuration; offline practice is available.
+
+## Historical MVP APK — 0.2.0, November 20, 2026
 
 Version **0.2.0-mvp (code 2)** built and signature-verified. The final APK is `artifacts/Table121-MVP-debug.apk`, 17243464 bytes; SHA-256 `a1b2c666b6bacd96d2cc849be001dca7bf698a55aae761eb9054d87a904aacb9`. All 57 bundled web assets match the production build. The original local development key is retained. See [VALIDATION-MVP.md](VALIDATION-MVP.md) for current tests, connected-browser evidence and configuration limits.
 
-No phone was attached at the final ADB check, so this version has **not** been installed or tested on the S10e. The current APK provides offline practice; live account/game flows require the GCP/Auth0 values and a configured rebuild. The records below headed historical describe v0.1 only.
+No phone was attached at that build's final ADB check, so version 0.2.0 was not installed on the S10e. The artifact path now contains the newer 0.2.1 build described above. The remaining historical records describe v0.1.
 ## Build on Windows
 
 Install the JavaScript dependencies with Node 22 or newer using `npm ci`. Use JDK 21 and an Android SDK containing platform 36 and Build Tools 36.0.0. Then run:
@@ -32,13 +56,13 @@ The SDK is selected per project in `android/local.properties`; no system environ
 
 ## Install on the Samsung phone
 
-Copy `Table121-POC-debug.apk` to the phone and open it from the Files app. If Android asks, allow that Files app to install unknown apps, then install **Table121**. No Play Console account is needed for this local test APK.
+Copy `Table121-MVP-debug.apk` to the phone and open it from the Files app. If Android asks, allow that Files app to install unknown apps, then install **Table121**. No Play Console account is needed for this local test APK.
 
 Alternatively, enable USB debugging, connect the phone, accept its USB authorization prompt, and run the Android SDK's `adb` with the phone's serial:
 
 ```powershell
 adb devices
-adb -s PHONE_SERIAL install -r artifacts/Table121-POC-debug.apk
+adb -s PHONE_SERIAL install -r artifacts/Table121-MVP-debug.apk
 ```
 
 Use a device serial when more than one phone or emulator is connected. Updates signed with a different debug key require uninstalling the previous build, which removes its locally saved POC state.

@@ -1,0 +1,73 @@
+# Test Table121 together on your local network
+
+The local stack runs the connected React app, API and Firestore emulator on your PC. Phones and other computers on the same trusted Wi-Fi can join real local tables, chat and keep separate member profiles. It needs no GCP project, Auth0 tenant, payment account or API key. This browser test is separate from the installed APK and its offline practice save.
+
+## Start
+
+From the project folder in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1
+```
+
+The script prints a phone URL such as `http://192.168.1.20:5173`. Open that URL in the phone's browser while it is on the same Wi-Fi. Use a different local member name for each player, then create/join a table. Use those same names later to return to the same local accounts. Local test identities are not password-protected Auth0 accounts; only run this mode on a network you trust.
+
+The launcher starts hidden background processes and returns after its readiness checks pass. Keep the PC awake. Closing PowerShell does not stop the stack. Do not run the separate Vite/API/emulator launchers at the same time: occupied ports cause a clear error, and the launcher never kills a process just because it owns a port.
+
+If your PC has multiple network adapters, choose its private Wi-Fi or Ethernet IPv4 address explicitly:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 -LanAddress 192.168.1.20
+```
+
+Node 22+ and Java 21+ are required, plus installed project dependencies (`npm ci`). The script checks PATH and the installed Codex Node/Eclipse Adoptium locations. To choose other installations:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 `
+  -NodeDirectory 'C:/Program Files/nodejs' `
+  -JavaHome 'C:/Program Files/Eclipse Adoptium/jdk-21'
+```
+
+## Check or stop
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 -Status
+powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 -Stop
+```
+
+`-Stop` first stops the app/API so no new moves arrive, exports local accounts/games/chat from Firestore to `.cache/lan/firestore-data`, then stops the emulator. The next start imports that saved data. If export fails, the database process stays alive and the command reports the error; fix it and retry `-Stop`. This avoids intentionally throwing away its in-memory data.
+
+Use `-Stop` before shutting down or restarting the PC. Abrupt shutdown, terminating Java, or losing power can lose changes since the last successful export. This local setup is for testing and is not a hosted production service or durable backup system.
+
+Logs are in `.cache/lan/{firestore,api,web}.{stdout,stderr}.log`. The process manifest records each service's PID, creation time and executable path; shutdown validates those identities and only stops those owned process trees. Do not delete the manifest while its services are running.
+
+If the Firebase hub exits but an emulator listener survives, `-Stop` retains the manifest and refuses to kill that unverified listener. Inspect the logs before recovery; a process using the same port is not enough evidence that it belongs to this launcher.
+
+Firebase's working directory is `.cache/lan`, so its temporary export folders stay outside Vite's watched source tree. This avoids Windows file-lock conflicts while Firebase renames an export into place.
+
+## If the phone cannot connect
+
+- Confirm the phone uses the same Wi-Fi/LAN, the PC is awake, and the printed URL is correct. Guest Wi-Fi/client isolation can prevent devices talking to each other.
+- Run `-Status`. All readiness checks should be `True`.
+- Check Windows network settings. The narrow optional firewall rule defaults to the **Private** network profile and the local subnet. It does not alter the network profile.
+- If Windows Firewall blocks the phone, stop the stack, open PowerShell as Administrator, and start with `-OpenFirewall`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 -OpenFirewall
+```
+
+This adds an inbound rule for the selected private IP, Node executable and TCP port 5173, limited to `Private`/`LocalSubnet`. If this is your trusted home LAN but Windows labels its profile **Public**, the explicit alternative is `-OpenFirewall -FirewallProfile Public`. It retains the private local-address and local-subnet restrictions and does not change the Windows network profile. Do not enable this on an untrusted shared network.
+
+`-Stop` removes the rule it created, and must also run with Administrator rights for that cleanup. No firewall rule is added without `-OpenFirewall`. Existing firewall rules are not modified.
+
+## What is exposed
+
+Only Vite listens on the chosen private LAN IP at port 5173. Its `/api` and `/healthz` proxy connects to the API on `127.0.0.1:8080`. Firestore (`127.0.0.1:8085`) and the emulator hub (`127.0.0.1:4400`) remain local to the PC. The launcher also reserves the emulator's logging/WebSocket ports (4500/9150) to detect conflicts before starting.
+
+Development login requires the explicit local development flags and a private/loopback browser hostname. It is unavailable in production builds and the native APK. Production rejects development authentication and emulator configuration; GCP/Auth0 setup remains a separate deployment step. Do not port-forward this local testing server to the internet.
+
+## Verified locally — November 21, 2026
+
+The launcher started successfully through Windows PowerShell with automatic Node/JDK discovery. Firestore, API and browser-proxy readiness checks passed. Listener inspection confirmed that only `192.168.1.243:5173` was bound to the LAN; ports 8080, 8085, 4400, 4500 and 9150 remained on `127.0.0.1`.
+
+A disposable member's ID, profile text, felt choice and disabled Guided hints preference survived a full `-Stop` export and restart/import. The test member, its handle and its profile-rate records were then removed, followed by another successful save/restart. Evidence is in `artifacts/lan-persistence-before.json` and `artifacts/lan-persistence-after.json`. No firewall rule was added during this verification. Browser access from a separate physical phone has not been established by these server checks.

@@ -1,0 +1,44 @@
+.fs-hint-spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none !important;
+  overflow: hidden;
+  contain: strict;
+}
+
+.fs-hint-spotlight * { pointer-events: none !important; }
+
+.fs-hint-shade { fill: rgb(16 10 4 / 0.25); }
+
+.fs-hint-halo rect {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.fs-hint-glow {
+  stroke: rgb(207 164 79 / 0.58);
+  stroke-width: 6;
+  filter: blur(3px);
+}
+
+.fs-hint-ring {
+  stroke: #efd08b;
+  stroke-width: 1.8;
+}
+
+/* A card's own transform and stacking order keep the halo on its real edges. */
+button[data-guided-hint-active="play"]::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1.8px solid #efd08b;
+  border-radius: 8px;
+  box-shadow: 0 0 7px 2px rgb(207 164 79 / 0.58);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fs-hint-spotlight,
+  .fs-hint-spotlight * { animation: none; transition: none; }
+}

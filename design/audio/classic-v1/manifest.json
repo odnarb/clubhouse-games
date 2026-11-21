@@ -1,0 +1,642 @@
+{
+  "name": "Table121 · Classic Card Room",
+  "created": "2026-11-20",
+  "model": "eleven_text_to_sound_v2",
+  "flow_url": "https://elevenlabs.io/app/flows/qUzqWVgSjpyOpk8V85WB",
+  "review": "Independent technical critique; listening acceptance pending.",
+  "format": "44.1 kHz 16-bit PCM WAV",
+  "cues": [
+    {
+      "id": "shuffle",
+      "label": "Shuffle",
+      "description": "A short paper riffle for a fresh deal.",
+      "take": 2,
+      "file": "audio/shuffle.wav",
+      "duration": 0.82,
+      "sourceGenerationId": "TNECUk0x26SQTT4ytLkI",
+      "originalSha256": "12f67ceb720bd30046656aeb7bad4f24eeea831f961668a9bbed0eff400f5a2c",
+      "sha256": "1006d1567bb11fb4df62c1d9bed67dd35db2ce96f56d614dd4358c388f17896f",
+      "prompt": "One quick gentle riffle shuffle of paper playing cards, dry close-miked papery flutter and soft settling, quiet room, isolated sound, no speech or music.",
+      "processing": {
+        "trimStartSeconds": 0,
+        "trimEndSeconds": 0.82,
+        "gainDb": -1,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.015
+      },
+      "alternates": [
+        {
+          "take": 1,
+          "file": "alternates/shuffle-1.wav",
+          "duration": 0.43,
+          "sourceGenerationId": "S4NkqzQazHE0FZKoTdIl",
+          "original": "originals/shuffle-1.mp3",
+          "originalSha256": "19a5a4d1203497415a000ab84d37d8a3d5ed01ec1d2a57f4272917ad2ce822d2",
+          "processing": {
+            "start": 0,
+            "end": 0.43,
+            "gainDb": -4.5070000000000014,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 2,
+          "file": "alternates/shuffle-2.wav",
+          "duration": 0.82,
+          "sourceGenerationId": "TNECUk0x26SQTT4ytLkI",
+          "original": "originals/shuffle-2.mp3",
+          "originalSha256": "12f67ceb720bd30046656aeb7bad4f24eeea831f961668a9bbed0eff400f5a2c",
+          "processing": {
+            "take": 2,
+            "start": 0,
+            "end": 0.82,
+            "gainDb": -1,
+            "description": "A short paper riffle for a fresh deal.",
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 3,
+          "file": "alternates/shuffle-3.wav",
+          "duration": 0.65,
+          "sourceGenerationId": "iYZV5x49ejQIuKBIM2uF",
+          "original": "originals/shuffle-3.mp3",
+          "originalSha256": "8727f2f2b94cf20998672f756a647aa259f6b375ef478876488d25eed8937a0e",
+          "processing": {
+            "start": 0.09,
+            "end": 0.7400000000000001,
+            "gainDb": 6.91,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 4,
+          "file": "alternates/shuffle-4.wav",
+          "duration": 0.56,
+          "sourceGenerationId": "5SK6I6mSU0ISjP26Lgs0",
+          "original": "originals/shuffle-4.mp3",
+          "originalSha256": "ceaec41f4180f7922d20599c7a7eb9de74be436ba64c48b528fd66d25c710941",
+          "processing": {
+            "start": 0,
+            "end": 0.56,
+            "gainDb": 0.1869999999999976,
+            "fadeOut": 0.015
+          }
+        }
+      ]
+    },
+    {
+      "id": "deal",
+      "label": "Card deal",
+      "description": "A soft slide and landing on felt.",
+      "take": 4,
+      "file": "audio/deal.wav",
+      "duration": 0.32,
+      "sourceGenerationId": "10e6w8aMcGqvZHYvSWWs",
+      "originalSha256": "921409317f846f7aafc51421613e3615a3dbf6783808a61620e38049c9f25360",
+      "sha256": "9a43f8ca3f8791ad0ef78dfcce0020477cf69b9a3335fd349ab12f1f42c9b3d7",
+      "prompt": "One paper playing card slid onto a felt-covered wooden card table, short soft papery whisk ending in a muted tap, close-miked, isolated, no speech or music.",
+      "processing": {
+        "trimStartSeconds": 0,
+        "trimEndSeconds": 0.32,
+        "gainDb": -3,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.015
+      },
+      "alternates": [
+        {
+          "take": 1,
+          "file": "alternates/deal-1.wav",
+          "duration": 0.32,
+          "sourceGenerationId": "qfCsTx3m0ECfqjBlrdXG",
+          "original": "originals/deal-1.mp3",
+          "originalSha256": "d17cb6f5ee6ab453399ccdf4bb976338884f3b654e819d2b8ea19e4d90c4a9e5",
+          "processing": {
+            "start": 0,
+            "end": 0.32,
+            "gainDb": 0.8520000000000003,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 2,
+          "file": "alternates/deal-2.wav",
+          "duration": 0.37,
+          "sourceGenerationId": "0VSOYXs8LVk5Sr81Mvku",
+          "original": "originals/deal-2.mp3",
+          "originalSha256": "6584a6b9ddb57c8cfbd42a1e128fec2e342a414c7875c49eab0d2366937cfb09",
+          "processing": {
+            "start": 0,
+            "end": 0.37,
+            "gainDb": 4.120000000000001,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 3,
+          "file": "alternates/deal-3.wav",
+          "duration": 0.38,
+          "sourceGenerationId": "R9A7Mj4dFgBOhU8SDv3q",
+          "original": "originals/deal-3.mp3",
+          "originalSha256": "8c892455a78558cd433fafc5338e64b7c048e7464665b77547341ba6bb4e3eb0",
+          "processing": {
+            "start": 0,
+            "end": 0.38,
+            "gainDb": 2.326999999999998,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 4,
+          "file": "alternates/deal-4.wav",
+          "duration": 0.32,
+          "sourceGenerationId": "10e6w8aMcGqvZHYvSWWs",
+          "original": "originals/deal-4.mp3",
+          "originalSha256": "921409317f846f7aafc51421613e3615a3dbf6783808a61620e38049c9f25360",
+          "processing": {
+            "take": 4,
+            "start": 0,
+            "end": 0.32,
+            "gainDb": -3,
+            "description": "A soft slide and landing on felt.",
+            "fadeOut": 0.015
+          }
+        }
+      ]
+    },
+    {
+      "id": "flip",
+      "label": "Card flip",
+      "description": "A delicate flick for turning a card face up.",
+      "take": 4,
+      "file": "audio/flip.wav",
+      "duration": 0.34,
+      "sourceGenerationId": "Hi9FEEy3pFvJgjPOZcd1",
+      "originalSha256": "ac30750dbb4b708cd1a49fbe04cff148c902b945d072ded22ab9dfeb4bd5239f",
+      "sha256": "bec24f50486119b728bc4f4c3c0dc2f44aa52e97281e1a359815cbc64ef1ad59",
+      "prompt": "One stiff paper playing card turned face-up, crisp delicate paper flick and soft felt landing, dry close-miked, isolated, no speech or music.",
+      "processing": {
+        "trimStartSeconds": 0,
+        "trimEndSeconds": 0.34,
+        "gainDb": 0,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.015
+      },
+      "alternates": [
+        {
+          "take": 1,
+          "file": "alternates/flip-1.wav",
+          "duration": 0.41,
+          "sourceGenerationId": "3L8byBkxhjfxKv5OUyTW",
+          "original": "originals/flip-1.mp3",
+          "originalSha256": "25d03cd49fe7ab739b40092b33b33fb88528eab7e35d1074df922f96d02b534d",
+          "processing": {
+            "start": 0,
+            "end": 0.41,
+            "gainDb": -9.623999999999999,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 2,
+          "file": "alternates/flip-2.wav",
+          "duration": 0.28,
+          "sourceGenerationId": "GstUME5JSOxD9x6hF2aR",
+          "original": "originals/flip-2.mp3",
+          "originalSha256": "4f53662e40fe11bca573a455a2d5f2c365f4f81e9ddd8b765d4edb6bac43efc5",
+          "processing": {
+            "start": 0,
+            "end": 0.28,
+            "gainDb": -4.324999999999999,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 3,
+          "file": "alternates/flip-3.wav",
+          "duration": 0.33,
+          "sourceGenerationId": "1bCShN1JZSB3GibBAh0R",
+          "original": "originals/flip-3.mp3",
+          "originalSha256": "aa56b85b1ccd26e9763c6982e36a848507d6acf7f4fb567d50dc2cbb5ad3604c",
+          "processing": {
+            "start": 0,
+            "end": 0.33,
+            "gainDb": -11.000999999999998,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 4,
+          "file": "alternates/flip-4.wav",
+          "duration": 0.34,
+          "sourceGenerationId": "Hi9FEEy3pFvJgjPOZcd1",
+          "original": "originals/flip-4.mp3",
+          "originalSha256": "ac30750dbb4b708cd1a49fbe04cff148c902b945d072ded22ab9dfeb4bd5239f",
+          "processing": {
+            "take": 4,
+            "start": 0,
+            "end": 0.34,
+            "gainDb": 0,
+            "description": "A delicate flick for turning a card face up.",
+            "fadeOut": 0.015
+          }
+        }
+      ]
+    },
+    {
+      "id": "peg",
+      "label": "Peg placement",
+      "description": "A small wooden click for moving a peg.",
+      "take": 1,
+      "file": "audio/peg.wav",
+      "duration": 0.13,
+      "sourceGenerationId": "ZLv02Eap7JtrQuQ4eJjZ",
+      "originalSha256": "e8426e55bd727fd9b9cb6acbabd1059a07b4172d6ccdb87b90b61cc19c99cf1c",
+      "sha256": "889029128f49a159616a9b62c360ae199fedb3dc6ea9a60712c4f5034a680ae4",
+      "prompt": "One small wooden cribbage peg seated gently into a walnut board, tiny rounded woody click, dry close-miked, isolated, no metallic ring, no speech or music.",
+      "processing": {
+        "trimStartSeconds": 0,
+        "trimEndSeconds": 0.13,
+        "gainDb": -6,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.015
+      },
+      "alternates": [
+        {
+          "take": 1,
+          "file": "alternates/peg-1.wav",
+          "duration": 0.13,
+          "sourceGenerationId": "ZLv02Eap7JtrQuQ4eJjZ",
+          "original": "originals/peg-1.mp3",
+          "originalSha256": "e8426e55bd727fd9b9cb6acbabd1059a07b4172d6ccdb87b90b61cc19c99cf1c",
+          "processing": {
+            "take": 1,
+            "start": 0,
+            "end": 0.13,
+            "gainDb": -6,
+            "description": "A small wooden click for moving a peg.",
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 2,
+          "file": "alternates/peg-2.wav",
+          "duration": 0.32,
+          "sourceGenerationId": "69BMul0X9LYOAPGtYi0E",
+          "original": "originals/peg-2.mp3",
+          "originalSha256": "a8d623915e3badda6abdd80dce5e296bd00bba162cefd1a7060383ccc82847ad",
+          "processing": {
+            "start": 0.05,
+            "end": 0.37,
+            "gainDb": -15.385,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 3,
+          "file": "alternates/peg-3.wav",
+          "duration": 0.16,
+          "sourceGenerationId": "xNNVOZfxme2XYrbvpmUd",
+          "original": "originals/peg-3.mp3",
+          "originalSha256": "610e395e673a251f2021e39d363d3e020ee146780e8f19678fdd6e5a682eb36d",
+          "processing": {
+            "start": 0,
+            "end": 0.16,
+            "gainDb": 11.937999999999999,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 4,
+          "file": "alternates/peg-4.wav",
+          "duration": 0.3,
+          "sourceGenerationId": "lDKIMA2TIHchGZVX66yy",
+          "original": "originals/peg-4.mp3",
+          "originalSha256": "814c718a41107c10a0a1b7069c0e5f487b1e3ad6ceaf86a368f1a191e5962840",
+          "processing": {
+            "start": 0.11,
+            "end": 0.41,
+            "gainDb": -15.634,
+            "fadeOut": 0.015
+          }
+        }
+      ]
+    },
+    {
+      "id": "turn",
+      "label": "Your turn",
+      "description": "A warm, damped brass-bell cue for your turn.",
+      "take": 2,
+      "file": "audio/turn.wav",
+      "duration": 0.66,
+      "sourceGenerationId": "oktgz5QVXE0k3aep2lX9",
+      "originalSha256": "ac8308de62563e8349e1b613c0d8181c63a8ad036670c91f2171e1c452a4dcdd",
+      "sha256": "f73851ba0804c9eec4242e177e7522994ef81c39cf2d6d1cdc8e931b03fc0468",
+      "prompt": "One softly struck small brass bell, warm low mellow note with a short damped decay, discreet acoustic notification, dry isolated recording, no speech or accompaniment.",
+      "processing": {
+        "trimStartSeconds": 0,
+        "trimEndSeconds": 0.66,
+        "gainDb": 7,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.035
+      },
+      "alternates": [
+        {
+          "take": 1,
+          "file": "alternates/turn-1.wav",
+          "duration": 0.8,
+          "sourceGenerationId": "sDWvlddogkApT4eaHU26",
+          "original": "originals/turn-1.mp3",
+          "originalSha256": "9deb0f7b7601750efb184e9029f53852080cbf24bbd9ee6bcb873da8afce2e3d",
+          "processing": {
+            "start": 0,
+            "end": 0.8,
+            "gainDb": -1.413999999999998,
+            "fadeOut": 0.035
+          }
+        },
+        {
+          "take": 2,
+          "file": "alternates/turn-2.wav",
+          "duration": 0.66,
+          "sourceGenerationId": "oktgz5QVXE0k3aep2lX9",
+          "original": "originals/turn-2.mp3",
+          "originalSha256": "ac8308de62563e8349e1b613c0d8181c63a8ad036670c91f2171e1c452a4dcdd",
+          "processing": {
+            "take": 2,
+            "start": 0,
+            "end": 0.66,
+            "gainDb": 7,
+            "description": "A warm, damped brass-bell cue for your turn.",
+            "fadeOut": 0.035
+          }
+        },
+        {
+          "take": 3,
+          "file": "alternates/turn-3.wav",
+          "duration": 0.79,
+          "sourceGenerationId": "y0kdaUxI07dWJmCAGefm",
+          "original": "originals/turn-3.mp3",
+          "originalSha256": "4c0d3c7983f212fb4cb6b5b7a35ccc5df4dbfdb1fab43e4cfcaca991c95b92ce",
+          "processing": {
+            "start": 0,
+            "end": 0.79,
+            "gainDb": 5.7429999999999986,
+            "fadeOut": 0.035
+          }
+        },
+        {
+          "take": 4,
+          "file": "alternates/turn-4.wav",
+          "duration": 0.66,
+          "sourceGenerationId": "pEETwNEPGQNSTcTEDGfb",
+          "original": "originals/turn-4.mp3",
+          "originalSha256": "0d66f2905949f54875b34f8ee564bb3b0814bb4610c48d283a38be799a832f37",
+          "processing": {
+            "start": 0,
+            "end": 0.66,
+            "gainDb": 6.158999999999999,
+            "fadeOut": 0.035
+          }
+        }
+      ]
+    },
+    {
+      "id": "reminder",
+      "label": "Turn reminder",
+      "description": "Two polite wooden taps for a turn reminder.",
+      "take": 1,
+      "file": "audio/reminder.wav",
+      "duration": 0.43,
+      "sourceGenerationId": "kNdz0gCddtY5Ii8jrnS6",
+      "originalSha256": "fc538b6426e9a943a1aa51d6860ea29718843dff4b90773de141dba8bc39ae54",
+      "sha256": "e1998ed12bd638e0960fb2deeeb9e7c3cac908aca54579795a840df41f3c50fe",
+      "prompt": "Exactly two soft knocks on a small wooden block, evenly spaced a quarter second apart, rounded warm tone, polite quiet reminder, dry isolated recording, no speech or music.",
+      "processing": {
+        "trimStartSeconds": 0.03,
+        "trimEndSeconds": 0.46,
+        "gainDb": -12,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.015
+      },
+      "alternates": [
+        {
+          "take": 1,
+          "file": "alternates/reminder-1.wav",
+          "duration": 0.43,
+          "sourceGenerationId": "kNdz0gCddtY5Ii8jrnS6",
+          "original": "originals/reminder-1.mp3",
+          "originalSha256": "fc538b6426e9a943a1aa51d6860ea29718843dff4b90773de141dba8bc39ae54",
+          "processing": {
+            "take": 1,
+            "start": 0.03,
+            "end": 0.46,
+            "gainDb": -12,
+            "description": "Two polite wooden taps for a turn reminder.",
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 2,
+          "file": "alternates/reminder-2.wav",
+          "duration": 0.31,
+          "sourceGenerationId": "hVrMTEgEranVCm3PAaB6",
+          "original": "originals/reminder-2.mp3",
+          "originalSha256": "2ba1770422225bba6ed0971ca3c3ccc68b0bc7cbb13407c57cd9fb008fa4c558",
+          "processing": {
+            "start": 0.09,
+            "end": 0.4,
+            "gainDb": -10.545000000000002,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 3,
+          "file": "alternates/reminder-3.wav",
+          "duration": 0.8,
+          "sourceGenerationId": "v3WQFEj3pbenmduUvHMX",
+          "original": "originals/reminder-3.mp3",
+          "originalSha256": "c04122769346c2c256d185f94ef973feb70fdebbceaf69e4c0330cf0d94c3023",
+          "processing": {
+            "start": 0,
+            "end": 0.8,
+            "gainDb": -9.837000000000002,
+            "fadeOut": 0.015
+          }
+        },
+        {
+          "take": 4,
+          "file": "alternates/reminder-4.wav",
+          "duration": 0.21,
+          "sourceGenerationId": "j6lf8Rglw4UWmb29pTiP",
+          "original": "originals/reminder-4.mp3",
+          "originalSha256": "470ea269d4a0a66e5e89872528b3acaf29db39fe0dc6e6c9cf0b8f3ef2f66b4a",
+          "processing": {
+            "start": 0.030000000000000002,
+            "end": 0.24,
+            "gainDb": -11.797,
+            "fadeOut": 0.015
+          }
+        }
+      ]
+    },
+    {
+      "id": "win",
+      "label": "Win",
+      "description": "A brief felt-piano cadence for winning.",
+      "take": 1,
+      "file": "audio/win.wav",
+      "duration": 1.48,
+      "sourceGenerationId": "fOgp8aZpJm37BK8Eak0Z",
+      "originalSha256": "893e7e378ba3fb5351373047a51a7f637fcfcf7fbfe75f82befcb366068fcf1e",
+      "sha256": "f70d7419cd23936d0e70208fb907061d2c1354d8462f1d296aa238e65545ccfa",
+      "prompt": "A very short three-note rising major-key cadence on a softly played felt piano, warm understated resolution with a brief natural decay, isolated, no accompaniment, applause or speech.",
+      "processing": {
+        "trimStartSeconds": 0,
+        "trimEndSeconds": 1.48,
+        "gainDb": 10,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.035
+      },
+      "alternates": [
+        {
+          "take": 1,
+          "file": "alternates/win-1.wav",
+          "duration": 1.48,
+          "sourceGenerationId": "fOgp8aZpJm37BK8Eak0Z",
+          "original": "originals/win-1.mp3",
+          "originalSha256": "893e7e378ba3fb5351373047a51a7f637fcfcf7fbfe75f82befcb366068fcf1e",
+          "processing": {
+            "take": 1,
+            "start": 0,
+            "end": 1.48,
+            "gainDb": 10,
+            "description": "A brief felt-piano cadence for winning.",
+            "fadeOut": 0.035
+          }
+        },
+        {
+          "take": 2,
+          "file": "alternates/win-2.wav",
+          "duration": 1.74,
+          "sourceGenerationId": "wnXprDwNXdIHSurXguZW",
+          "original": "originals/win-2.mp3",
+          "originalSha256": "a4d800e89521d8d3bbd4abdddc409beed40174d9afc11f1dbe909ea618f5e634",
+          "processing": {
+            "start": 0,
+            "end": 1.74,
+            "gainDb": 4.165999999999997,
+            "fadeOut": 0.035
+          }
+        },
+        {
+          "take": 3,
+          "file": "alternates/win-3.wav",
+          "duration": 1.58,
+          "sourceGenerationId": "xNVeaEcSK7rF03tK1Am8",
+          "original": "originals/win-3.mp3",
+          "originalSha256": "384e248b72a1945ce7d62fbd350bfc5c381a55eee24c4861f3471d4522ef5c14",
+          "processing": {
+            "start": 0,
+            "end": 1.58,
+            "gainDb": -0.9130000000000038,
+            "fadeOut": 0.035
+          }
+        },
+        {
+          "take": 4,
+          "file": "alternates/win-4.wav",
+          "duration": 1.27,
+          "sourceGenerationId": "btJ4HrV5rXKBk0FkGW3T",
+          "original": "originals/win-4.mp3",
+          "originalSha256": "45095d4d530c41844e57d8ca461fcd88699fdc87657c7bd0717e68b080c2d0f3",
+          "processing": {
+            "start": 0,
+            "end": 1.27,
+            "gainDb": 12,
+            "fadeOut": 0.035
+          }
+        }
+      ]
+    },
+    {
+      "id": "message",
+      "label": "Message or invitation",
+      "description": "A soft plucked note for a message or invitation.",
+      "take": 3,
+      "file": "audio/message.wav",
+      "duration": 0.52,
+      "sourceGenerationId": "7eZQCyi32MXKmhajgb8j",
+      "originalSha256": "c8577a860cd90c75c1833a1e2d58b8641f33341ace0d0a8d5b84777305c70fc3",
+      "sha256": "0b399ce66a136105fa3b23d8b0e4a7e74abb41ab0832c72ef717c2626b04b9e3",
+      "prompt": "One softly plucked low nylon guitar string harmonic, warm rounded little note with a short muted decay, discreet message notification, dry isolated recording, no speech or accompaniment.",
+      "processing": {
+        "trimStartSeconds": 0,
+        "trimEndSeconds": 0.52,
+        "gainDb": -2,
+        "fadeInSeconds": 0.002,
+        "fadeOutSeconds": 0.035
+      },
+      "alternates": [
+        {
+          "take": 1,
+          "file": "alternates/message-1.wav",
+          "duration": 0.66,
+          "sourceGenerationId": "X3Mh874PULrInW2I4BqW",
+          "original": "originals/message-1.mp3",
+          "originalSha256": "66813b07f87b1d94e849d225a2c222543406f5244a99e6cfb20d2951fd35b115",
+          "processing": {
+            "start": 0,
+            "end": 0.66,
+            "gainDb": 9.016000000000002,
+            "fadeOut": 0.035
+          }
+        },
+        {
+          "take": 2,
+          "file": "alternates/message-2.wav",
+          "duration": 0.6802494331065759,
+          "sourceGenerationId": "vZ9YqaPEpdpOxpY3aGfq",
+          "original": "originals/message-2.mp3",
+          "originalSha256": "c71bd92834cef926b841732b24123d5d71f1cc7b6f8747b8a217c17aca9e41a4",
+          "processing": {
+            "start": 0,
+            "end": 0.6802494331065759,
+            "gainDb": -6.071999999999999,
+            "fadeOut": 0.035
+          }
+        },
+        {
+          "take": 3,
+          "file": "alternates/message-3.wav",
+          "duration": 0.52,
+          "sourceGenerationId": "7eZQCyi32MXKmhajgb8j",
+          "original": "originals/message-3.mp3",
+          "originalSha256": "c8577a860cd90c75c1833a1e2d58b8641f33341ace0d0a8d5b84777305c70fc3",
+          "processing": {
+            "take": 3,
+            "start": 0,
+            "end": 0.52,
+            "gainDb": -2,
+            "description": "A soft plucked note for a message or invitation.",
+            "fadeOut": 0.035
+          }
+        },
+        {
+          "take": 4,
+          "file": "alternates/message-4.wav",
+          "duration": 0.63,
+          "sourceGenerationId": "VQ1AbRhmsRB1zzI3Nf84",
+          "original": "originals/message-4.mp3",
+          "originalSha256": "8ecf91b8770ff8823e990aef9ab3eba69d77c0288e461bd5a965447517c8f6e9",
+          "processing": {
+            "start": 0,
+            "end": 0.63,
+            "gainDb": 2.562000000000001,
+            "fadeOut": 0.035
+          }
+        }
+      ]
+    }
+  ]
+}

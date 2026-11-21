@@ -1,0 +1,114 @@
+{
+  "created": "2026-11-20",
+  "name": "Table121 Classic Card Room",
+  "model": "eleven_text_to_sound_v2",
+  "flow_id": "qUzqWVgSjpyOpk8V85WB",
+  "flow_url": "https://elevenlabs.io/app/flows/qUzqWVgSjpyOpk8V85WB",
+  "cues": [
+    {
+      "id": "shuffle",
+      "label": "Shuffle",
+      "duration": 1.4,
+      "prompt": "One quick gentle riffle shuffle of paper playing cards, dry close-miked papery flutter and soft settling, quiet room, isolated sound, no speech or music.",
+      "node": "fIqaV6qhcfs3tlIoPPPh"
+    },
+    {
+      "id": "deal",
+      "label": "Card deal",
+      "duration": 0.5,
+      "prompt": "One paper playing card slid onto a felt-covered wooden card table, short soft papery whisk ending in a muted tap, close-miked, isolated, no speech or music.",
+      "node": "y3Rra5RUfawT6Z1qaalu"
+    },
+    {
+      "id": "flip",
+      "label": "Card flip",
+      "duration": 0.5,
+      "prompt": "One stiff paper playing card turned face-up, crisp delicate paper flick and soft felt landing, dry close-miked, isolated, no speech or music.",
+      "node": "vtaC7biTzPCuFZ1BGcWh"
+    },
+    {
+      "id": "peg",
+      "label": "Peg placement",
+      "duration": 0.5,
+      "prompt": "One small wooden cribbage peg seated gently into a walnut board, tiny rounded woody click, dry close-miked, isolated, no metallic ring, no speech or music.",
+      "node": "XZSvQJm57Kaf7ljzswgD"
+    },
+    {
+      "id": "turn",
+      "label": "Your turn",
+      "duration": 0.8,
+      "prompt": "One softly struck small brass bell, warm low mellow note with a short damped decay, discreet acoustic notification, dry isolated recording, no speech or accompaniment.",
+      "node": "eV1EEg1dKBdubpSzf1vi"
+    },
+    {
+      "id": "reminder",
+      "label": "Turn reminder",
+      "duration": 0.8,
+      "prompt": "Exactly two soft knocks on a small wooden block, evenly spaced a quarter second apart, rounded warm tone, polite quiet reminder, dry isolated recording, no speech or music.",
+      "node": "eA5RQKUwMZqybKOPB1A7"
+    },
+    {
+      "id": "win",
+      "label": "Win",
+      "duration": 1.8,
+      "prompt": "A very short three-note rising major-key cadence on a softly played felt piano, warm understated resolution with a brief natural decay, isolated, no accompaniment, applause or speech.",
+      "node": "2ZDgoBrCwAQr94fyYKaS"
+    },
+    {
+      "id": "message",
+      "label": "Message or invitation",
+      "duration": 0.7,
+      "prompt": "One softly plucked low nylon guitar string harmonic, warm rounded little note with a short muted decay, discreet message notification, dry isolated recording, no speech or accompaniment.",
+      "node": "f7z6l7IOSFD2aQiaBMF4"
+    }
+  ],
+  "run": {
+    "nodes_run": 8,
+    "generations_started": 32,
+    "failed": 0,
+    "generations_by_node": {
+      "fIqaV6qhcfs3tlIoPPPh": 4,
+      "y3Rra5RUfawT6Z1qaalu": 4,
+      "vtaC7biTzPCuFZ1BGcWh": 4,
+      "XZSvQJm57Kaf7ljzswgD": 4,
+      "eV1EEg1dKBdubpSzf1vi": 4,
+      "eA5RQKUwMZqybKOPB1A7": 4,
+      "2ZDgoBrCwAQr94fyYKaS": 4,
+      "f7z6l7IOSFD2aQiaBMF4": 4
+    }
+  },
+  "sessions": [
+    "ECMiCc16fGLxvzPHbowK",
+    "0sSRRVUaYvGXbh8iX5iR",
+    "CPcN3H3co4gSf9cXmOMt",
+    "rR7MWTo0nwhHqE7SQlH9",
+    "wDwFNFDFbNN0O74AYuO4",
+    "KaYfXDGnljGKcyFSq2Au",
+    "d5Hz8FOToRn2icrBzVEp",
+    "soF7uLduZYmhRwVw5oix",
+    "M23jS7b38wJEKFzMOBbj",
+    "QR5H2dowL92wE9kaziz2",
+    "ke0kxgFUvGWE6y3Tp343",
+    "tLDnZWpZbpKfpoFRCyg4",
+    "naaujfkuwfsYktQM2gwN",
+    "a1p9VQQ67adqbjyWxcR0",
+    "M7RZOS4X8oXf35NFRJCE",
+    "b08Ez8joftcc8Zi78FNT",
+    "is5AHGpKql8DCh9kOuNk",
+    "ZONMCNkStdAUt7srxShS",
+    "ScDuA9I4ulvbM25Lz0Z2",
+    "FfiwDOzgVtVoxDZnBBbI",
+    "RDKFqkNhXLNXh7tWd3zX",
+    "KeaQaealpH4V6sa0Y8OG",
+    "acp1n2o2g1ysc18ahgaj",
+    "Ie2HT54GsCCrvmvoE7gp",
+    "5PtdlKIcCHctW4W3VQtK",
+    "WE1zxREGysO00yVRWJL8",
+    "ioEarG7p9EDE6uOOiUn7",
+    "TRrxBXSLkECRCSeaq0DV",
+    "VnRlhz0XEpkwNeE5kZul",
+    "9GyfzRJxkRMFhxb8xSNa",
+    "eLNNX9SjIsWrRwarJrxe",
+    "56l8GXwo9corbDRztlaT"
+  ]
+}

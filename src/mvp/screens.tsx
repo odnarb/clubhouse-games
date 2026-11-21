@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -16,6 +16,7 @@ import type {
 import { IconPlus, IconSearch, IconTrophy } from "../fireside/icons";
 import { ClubApi, failureMessage, requestId } from "./api";
 import { ClubDialog, Empty, ErrorNotice, Initials, useRemote } from "./ui";
+import { useRetryableAction } from "./useRetryableAction";
 
 export function TableList({
   api,
@@ -35,8 +36,11 @@ export function TableList({
   const remote = useRemote(load);
   const [creating, setCreating] = useState(false);
   const [code, setCode] = useState("");
-  const [joining, setJoining] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const lookup = useRetryableAction();
+  const openCode = (value: string) => lookup.run(
+    () => api.request<TableSnapshot>(`/api/tables/${encodeURIComponent(value)}`),
+    (table) => onOpen(table.id),
+  );
   return (
     <section className="club-page">
       <div className="club-page-title">
@@ -53,7 +57,7 @@ export function TableList({
           </button>
         ))}
       </div>
-      <ErrorNotice message={error ?? remote.error} onRetry={remote.refresh} />
+      <ErrorNotice message={lookup.error ?? remote.error} onRetry={lookup.error ? () => { void lookup.retry(); } : remote.refresh} />
       <div className="club-list">
         {remote.data?.tables
           .filter((table) => table.status !== "closed")
@@ -73,20 +77,9 @@ export function TableList({
       )}
       <form
         className="club-inline-form"
-        onSubmit={async (event) => {
+        onSubmit={(event) => {
           event.preventDefault();
-          setJoining(true);
-          setError(null);
-          try {
-            const table = await api.request<TableSnapshot>(
-              `/api/tables/${encodeURIComponent(code.trim())}`,
-            );
-            onOpen(table.id);
-          } catch (failure) {
-            setError(failureMessage(failure));
-          } finally {
-            setJoining(false);
-          }
+          void openCode(code.trim());
         }}
       >
         <label>
@@ -94,12 +87,12 @@ export function TableList({
           <input
             value={code}
             maxLength={100}
-            onChange={(event) => setCode(event.target.value)}
+            onChange={(event) => { setCode(event.target.value); lookup.clear(); }}
             placeholder="Paste a shared table code"
             required
           />
         </label>
-        <button className="fs-btn" disabled={joining || !code.trim()}>
+        <button className="fs-btn" disabled={lookup.busy || !code.trim()}>
           Open
         </button>
       </form>
@@ -160,30 +153,29 @@ function CreateTable({
     visibility: "friends",
     spectators: defaultSpectators,
   });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const creationId = useRef<string | null>(null);
+  const operation = useRetryableAction();
+  const { busy, error } = operation;
+  const edit = (patch: Partial<CreateTableInput>) => {
+    creationId.current = null;
+    setInput((current) => ({ ...current, ...patch }));
+    operation.clear();
+  };
   return (
     <ClubDialog title="Open a table" onClose={onClose}>
       <form
         className="club-form"
-        onSubmit={async (event) => {
+        onSubmit={(event) => {
           event.preventDefault();
-          setBusy(true);
-          setError(null);
-          try {
-            const table = await api.request<TableSnapshot>("/api/tables", {
+          creationId.current ??= requestId();
+          const body = { ...input, requestId: creationId.current };
+          void operation.run(() => api.request<TableSnapshot>("/api/tables", {
               method: "POST",
-              body: input,
-            });
-            onCreated(table.id);
-          } catch (failure) {
-            setError(failureMessage(failure));
-          } finally {
-            setBusy(false);
-          }
+              body,
+            }), (table) => onCreated(table.id));
         }}
       >
-        <ErrorNotice message={error} />
+        <ErrorNotice message={error} onRetry={operation.canRetry ? () => { void operation.retry(); } : undefined} />
         <label>
           Table name
           <input
@@ -192,10 +184,10 @@ function CreateTable({
             maxLength={28}
             required
             placeholder="An evening at the lodge"
-            onChange={(event) => setInput({ ...input, name: event.target.value })}
+            onChange={(event) => edit({ name: event.target.value })}
           />
         </label>
-        <GameOptions value={input} onChange={(patch) => setInput({ ...input, ...patch })} />
+        <GameOptions value={input} onChange={edit} />
         <button className="fs-btn" disabled={busy || !input.name.trim()}>
           {busy ? "Opening…" : "Open the table"}
         </button>
@@ -252,11 +244,13 @@ export function Friends({
   me,
   onOpen,
   onProfileChange,
+  onOpenTournament,
 }: {
   api: ClubApi;
   me: Me;
   onOpen: (id: string) => void;
   onProfileChange: () => void;
+  onOpenTournament: (id: string) => void;
 }) {
   const load = useCallback(
     (signal: AbortSignal) => api.request<SocialSnapshot>("/api/social", { signal }),
@@ -265,53 +259,37 @@ export function Friends({
   const remote = useRemote(load);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Member[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const operation = useRetryableAction();
+  const { busy, error } = operation;
   const [member, setMember] = useState<Member | null>(null);
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
-  const run = async (path: string, body?: unknown, method: "POST" | "DELETE" = "POST") => {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.request(path, { method, body });
+  const run = (path: string, body?: unknown, method: "POST" | "DELETE" = "POST", success?: () => void) =>
+    operation.run(() => api.request(path, { method, body }), () => {
       remote.refresh();
       onProfileChange();
-      return true;
-    } catch (failure) {
-      setError(failureMessage(failure));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
+      success?.();
+    });
+  const search = (value: string) => operation.run(
+    () => api.request<{ members: Member[] }>(`/api/members?q=${encodeURIComponent(value)}`),
+    (result) => setResults(result.members.filter((person) => person.id !== me.member.id)),
+  );
   return (
     <section className="club-page">
       <h1>Friends</h1>
       <p className="club-intro">Find your people. Save them a seat.</p>
       <form
         className="club-inline-form"
-        onSubmit={async (event) => {
+        onSubmit={(event) => {
           event.preventDefault();
-          setBusy(true);
-          setError(null);
-          try {
-            const result = await api.request<{ members: Member[] }>(
-              `/api/members?q=${encodeURIComponent(query.trim())}`,
-            );
-            setResults(result.members.filter((value) => value.id !== me.member.id));
-          } catch (failure) {
-            setError(failureMessage(failure));
-          } finally {
-            setBusy(false);
-          }
+          void search(query.trim());
         }}
       >
         <label>
           Find a member
           <input
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => { setQuery(event.target.value); operation.clear(); }}
             placeholder="Member handle"
             maxLength={50}
             minLength={2}
@@ -323,7 +301,7 @@ export function Friends({
           Search
         </button>
       </form>
-      <ErrorNotice message={error ?? remote.error} onRetry={remote.refresh} />
+      <ErrorNotice message={error ?? remote.error} onRetry={error ? operation.canRetry ? () => { void operation.retry(); } : undefined : remote.refresh} />
       {notice && (
         <p className="club-notice" role="status">
           {notice}
@@ -386,21 +364,14 @@ export function Friends({
                   <button
                     className="fs-btn"
                     disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      setError(null);
-                      try {
-                        const table = await api.request<TableSnapshot | null>(
+                    onClick={() => {
+                      void operation.run(() => api.request<TableSnapshot | null>(
                           `/api/invites/${invite.id}/respond`,
                           { method: "POST", body: { accept: true } },
-                        );
+                        ), (table) => {
                         remote.refresh();
                         if (table) onOpen(table.id);
-                      } catch (failure) {
-                        setError(failureMessage(failure));
-                      } finally {
-                        setBusy(false);
-                      }
+                      });
                     }}
                   >
                     Join
@@ -446,6 +417,19 @@ export function Friends({
           </div>
         </>
       )}
+      {!!remote.data?.tournamentInvites?.length && (
+        <>
+          <h2>Tournament invitations</h2>
+          <div className="club-list">
+            {remote.data.tournamentInvites.map((event) => (
+              <button className="club-table-row" key={event.id} onClick={() => onOpenTournament(event.id)}>
+                <div><h3>{event.name}</h3><p>{event.entrants.length} of {event.size} players · to {event.target} · Free entry</p></div>
+                <strong>View</strong>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <h2>Your circle</h2>
       <div className="club-list">
         {remote.data?.friends.map((person) => (
@@ -465,10 +449,17 @@ export function Friends({
         </Empty>
       )}
       {!!remote.data?.outgoing.length && (
-        <p className="club-muted">
-          {remote.data.outgoing.length} friend request{remote.data.outgoing.length === 1 ? "" : "s"}{" "}
-          awaiting a reply.
-        </p>
+        <>
+          <h2>Sent requests</h2>
+          <div className="club-list">
+            {remote.data.outgoing.map((request) => (
+              <div className="club-member-row" key={request.id}>
+                <div className="club-member-identity"><Initials name={request.to.displayName} /><span><strong>{request.to.displayName}</strong><small>@{request.to.handle} · Awaiting a reply</small></span></div>
+                <button className="club-text-button" disabled={busy} aria-label={`Cancel request to ${request.to.displayName}`} onClick={() => { void run(`/api/friends/${request.to.id}`, undefined, "DELETE"); }}>Cancel</button>
+              </div>
+            ))}
+          </div>
+        </>
       )}
       {member && (
         <ClubDialog
@@ -476,6 +467,7 @@ export function Friends({
           onClose={() => {
             setMember(null);
             setReason("");
+            operation.clear();
           }}
         >
           <p>@{member.handle}</p>
@@ -485,10 +477,9 @@ export function Friends({
               <button
                 className="club-text-button"
                 disabled={busy}
-                onClick={async () => {
+                onClick={() => {
                   if (window.confirm(`Remove ${member.displayName} from your friends?`)) {
-                    if (await run(`/api/friends/${member.id}`, undefined, "DELETE"))
-                      setMember(null);
+                    void run(`/api/friends/${member.id}`, undefined, "DELETE", () => setMember(null));
                   }
                 }}
               >
@@ -498,13 +489,13 @@ export function Friends({
             <button
               className="club-danger"
               disabled={busy}
-              onClick={async () => {
+              onClick={() => {
                 if (
                   window.confirm(
                     `Block ${member.displayName}? They will not be able to contact you or join your tables.`,
                   )
                 ) {
-                  if (await run(`/api/blocks/${member.id}`)) setMember(null);
+                  void run(`/api/blocks/${member.id}`, undefined, "POST", () => setMember(null));
                 }
               }}
             >
@@ -515,35 +506,29 @@ export function Friends({
               <textarea
                 value={reason}
                 maxLength={1000}
-                onChange={(event) => setReason(event.target.value)}
+                onChange={(event) => { setReason(event.target.value); operation.clear(); }}
                 placeholder="Tell the moderation team what happened."
               />
             </label>
             <button
               className="fs-btn"
               disabled={busy || reason.trim().length < 5}
-              onClick={async () => {
-                setBusy(true);
-                setError(null);
-                try {
-                  await api.request("/api/reports", {
+              onClick={() => {
+                const body = { memberId: member.id, reason: reason.trim() };
+                void operation.run(() => api.request("/api/reports", {
                     method: "POST",
-                    body: { memberId: member.id, reason: reason.trim() },
-                  });
+                    body,
+                  }), () => {
                   setNotice("Your report was sent to the moderation team.");
                   setMember(null);
                   setReason("");
-                } catch (failure) {
-                  setError(failureMessage(failure));
-                } finally {
-                  setBusy(false);
-                }
+                }, { retryable: false });
               }}
             >
               Send report
             </button>
           </div>
-          <ErrorNotice message={error} />
+          <ErrorNotice message={error} onRetry={operation.canRetry ? () => { void operation.retry(); } : undefined} />
         </ClubDialog>
       )}
     </section>
@@ -736,6 +721,7 @@ export function Profile({
         </label>
         {(
           [
+            ["hints", "Guided hints"],
             ["sound", "Sound effects"],
             ["haptics", "Haptic feedback"],
             ["voice", "Spoken counts"],
@@ -748,11 +734,19 @@ export function Profile({
               type="checkbox"
               disabled={busy}
               checked={me.settings[key]}
+              aria-describedby={key === "hints" ? "guided-hints-description" : undefined}
               onChange={(event) => {
                 void patch({ settings: { [key]: event.target.checked } });
               }}
             />
-            {label}
+            <span>
+              {label}
+              {key === "hints" && (
+                <small id="guided-hints-description" className="block club-muted">
+                  Brass highlights show where to tap next.
+                </small>
+              )}
+            </span>
           </label>
         ))}
         <p className="club-muted">
@@ -853,12 +847,14 @@ export function Tournaments({
   api,
   me,
   onOpenTable,
+  initialTournamentId = null,
 }: {
   api: ClubApi;
   me: Me;
   onOpenTable: (id: string) => void;
+  initialTournamentId?: string | null;
 }) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialTournamentId);
   const load = useCallback(
     (signal: AbortSignal) =>
       selected
@@ -869,6 +865,7 @@ export function Tournaments({
     [api, selected],
   );
   const remote = useRemote(load, 5000);
+  const creationId = useRef<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [input, setInput] = useState<CreateTournamentInput>({
     name: "",
@@ -878,10 +875,16 @@ export function Tournaments({
     spectators: me.settings.allowWatch,
     entryFee: 0,
   });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const operation = useRetryableAction();
+  const { busy, error } = operation;
+  const editCreation = (patch: Partial<CreateTournamentInput>) => {
+    creationId.current = null;
+    setInput((current) => ({ ...current, ...patch }));
+    operation.clear();
+  };
   const [friends, setFriends] = useState<Member[]>([]);
   const [invite, setInvite] = useState("");
+  useEffect(() => { operation.clear(); }, [selected, operation.clear]);
   useEffect(() => {
     if (selected)
       void api
@@ -898,18 +901,12 @@ export function Tournaments({
     window.addEventListener("table121:back", back, true);
     return () => window.removeEventListener("table121:back", back, true);
   }, [selected]);
-  const mutate = async (id: string, action: string, body: unknown = { requestId: requestId() }) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.request(`/api/tournaments/${id}/${action}`, { method: "POST", body });
+  const mutate = (id: string, action: string, body: unknown = { requestId: requestId() }, success?: () => void) =>
+    operation.run(() => api.request<Tournament>(`/api/tournaments/${id}/${action}`, { method: "POST", body }), (updated) => {
+      remote.setData((previous) => previous ? { tournaments: previous.tournaments.map((event) => event.id === updated.id ? updated : event) } : { tournaments: [updated] });
       remote.refresh();
-    } catch (failure) {
-      setError(failureMessage(failure));
-    } finally {
-      setBusy(false);
-    }
-  };
+      success?.();
+    });
   const tournament = selected
     ? remote.data?.tournaments.find((event) => event.id === selected)
     : null;
@@ -923,13 +920,13 @@ export function Tournaments({
       <div className="club-page-title">
         <h1>{tournament?.name ?? "Tournaments"}</h1>
         {!selected && (
-          <button className="fs-btn" onClick={() => setCreating(true)}>
+          <button className="fs-btn" onClick={() => { creationId.current = null; operation.clear(); setCreating(true); }}>
             <IconPlus />
             Host
           </button>
         )}
       </div>
-      <ErrorNotice message={error ?? remote.error} onRetry={remote.refresh} />
+      <ErrorNotice message={error ?? remote.error} onRetry={error ? () => { void operation.retry(); } : remote.refresh} />
       {!selected ? (
         <>
           <p className="club-intro">
@@ -952,8 +949,8 @@ export function Tournaments({
                       ? "Registration open"
                       : event.status === "running"
                         ? "In play"
-                        : "Complete"}
-                    {event.invitedMemberIds.includes(me.member.id) ? " · You’re invited" : ""}
+                        : event.status === "cancelled" ? "Cancelled" : "Complete"}
+                    {event.status === "registering" && event.invitedMemberIds.includes(me.member.id) && !event.entrants.some((person) => person.id === me.member.id) ? " · You’re invited" : ""}
                   </span>
                 </div>
                 <IconTrophy />
@@ -969,6 +966,9 @@ export function Tournaments({
       ) : (
         tournament && (
           <>
+            {tournament.status === "cancelled" && (
+              <p className="club-notice" role="status">This tournament was cancelled by its host. Registration is closed.</p>
+            )}
             <p className="club-intro">
               {tournament.entrants.length} of {tournament.size} players · to {tournament.target} ·
               Free entry
@@ -1005,6 +1005,7 @@ export function Tournaments({
                     </button>
                   )}
                 {tournament.hostId === me.member.id && (
+                  <>
                   <button
                     className="fs-btn"
                     disabled={busy || !tournament.canStart}
@@ -1016,6 +1017,12 @@ export function Tournaments({
                       ? "Start tournament"
                       : `Waiting for ${tournament.size - tournament.entrants.length} players`}
                   </button>
+                  <button className="club-danger" disabled={busy} onClick={() => {
+                    if (window.confirm(`Cancel “${tournament.name}”? Registration will close for all ${tournament.entrants.length} players. This cannot be undone.`)) {
+                      void mutate(tournament.id, "cancel");
+                    }
+                  }}>Cancel tournament</button>
+                  </>
                 )}
               </div>
             )}
@@ -1033,8 +1040,7 @@ export function Tournaments({
                 className="club-inline-form"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void mutate(tournament.id, "invites", { memberId: invite });
-                  setInvite("");
+                  void mutate(tournament.id, "invites", { memberId: invite }, () => setInvite(""));
                 }}
               >
                 <label>
@@ -1042,7 +1048,7 @@ export function Tournaments({
                   <select
                     value={invite}
                     required
-                    onChange={(event) => setInvite(event.target.value)}
+                    onChange={(event) => { setInvite(event.target.value); operation.clear(); }}
                   >
                     <option value="">Choose a friend</option>
                     {friends
@@ -1111,29 +1117,24 @@ export function Tournaments({
         )
       )}
       {creating && (
-        <ClubDialog title="Host a tournament" onClose={() => setCreating(false)}>
+        <ClubDialog title="Host a tournament" onClose={() => { creationId.current = null; setCreating(false); operation.clear(); }}>
           <form
             className="club-form"
-            onSubmit={async (event) => {
+            onSubmit={(event) => {
               event.preventDefault();
-              setBusy(true);
-              setError(null);
-              try {
-                const created = await api.request<Tournament>("/api/tournaments", {
+              creationId.current ??= requestId();
+              const body = { ...input, requestId: creationId.current };
+              void operation.run(() => api.request<Tournament>("/api/tournaments", {
                   method: "POST",
-                  body: input,
-                });
+                  body,
+                }), (created) => {
                 setCreating(false);
                 setSelected(created.id);
                 remote.refresh();
-              } catch (failure) {
-                setError(failureMessage(failure));
-              } finally {
-                setBusy(false);
-              }
+              });
             }}
           >
-            <ErrorNotice message={error} />
+            <ErrorNotice message={error} onRetry={() => { void operation.retry(); }} />
             <label>
               Event name
               <input
@@ -1141,24 +1142,22 @@ export function Tournaments({
                 minLength={3}
                 maxLength={40}
                 required
-                onChange={(event) => setInput({ ...input, name: event.target.value })}
+                onChange={(event) => editCreation({ name: event.target.value })}
               />
             </label>
             <label>
               Players
               <select
                 value={input.size}
-                onChange={(event) =>
-                  setInput({ ...input, size: Number(event.target.value) as 4 | 8 })
-                }
+                onChange={(event) => editCreation({ size: Number(event.target.value) as 4 | 8 })}
               >
                 <option value={4}>Four players</option>
                 <option value={8}>Eight players</option>
               </select>
             </label>
-            <GameOptions value={input} onChange={(patch) => setInput({ ...input, ...patch })} />
+            <GameOptions value={input} onChange={editCreation} />
             <p className="club-muted">
-              Free entry. Your seat is included; the bracket starts when everyone has joined.
+              Free entry. Your seat is included. Start the bracket once every seat is filled.
             </p>
             <button className="fs-btn" disabled={busy || !input.name.trim()}>
               {busy ? "Opening…" : "Open registration"}

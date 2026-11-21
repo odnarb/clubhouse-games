@@ -294,7 +294,7 @@ export function PlayZone({ game, sizes, width }: { game: GameState; sizes: Sizes
 
 export function StatusLine({ toast, status }: { toast: Toast | null; status: string }) {
   return (
-    <div className="fs-table-status flex h-[46px] shrink-0 items-center justify-center px-5" aria-live="polite">
+    <div data-hint-context className="fs-table-status flex h-[46px] shrink-0 items-center justify-center px-5" aria-live="polite">
       {toast ? (
         <div key={toast.id} className="fs-rise flex min-w-0 items-center gap-2.5">
           <Flourish className="h-2.5 w-7 shrink-0 text-brass/80" />
@@ -341,7 +341,7 @@ export function HandFan({
   const spread = compact ? 2.5 : n > 4 ? 6 : 7.5
   const spacing = Math.min(compact ? 62 : n > 4 ? 48 : 64, (width - cardWidth - (compact ? 40 : 64)) / Math.max(1, n - 1))
   return (
-    <div className="fs-hand-fan relative w-full shrink-0" style={{ height }}>
+    <div data-hint-target="cards" className="fs-hand-fan relative w-full shrink-0" style={{ height }}>
       {cards.map((card, i) => {
         const offset = i - (n - 1) / 2
         const isSelected = selected.includes(card.id)
@@ -350,6 +350,7 @@ export function HandFan({
           <button
             key={card.id}
             type="button"
+            data-hint-target="play"
             disabled={!usable}
             onClick={() => onCard(card)}
             aria-pressed={interactive ? isSelected : undefined}

@@ -87,10 +87,31 @@ const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 const noFallback = (): World => { throw new Error('A valid saved world should restore without reseeding') }
 const stored = (storage: MemoryStorage) => JSON.parse(storage.getItem(WORLD_STORAGE_KEY)!)
 
+test('practice records start empty and migrate the old sample baseline exactly once', () => {
+  const session = browser()
+  const fresh = plain(session.api.getWorld())
+  assert.deepEqual(fresh.stats, { played: 0, won: 0, skunks: 0 })
+  assert.deepEqual(fresh.history, [])
+  session.api.joinTable('lakeside')
+  const legacy = plain(session.api.getWorld()) as World & { practiceProgressVersion?: 1 }
+  Reflect.deleteProperty(legacy, 'practiceProgressVersion')
+  legacy.stats = { played: 30, won: 17, skunks: 4 }
+  const actual = { id: 'played-match', opponent: 'eli', you: 121, them: 89, won: true, skunk: true, when: 'Just now' }
+  legacy.history = [actual, { ...actual, id: 'r1' }, { ...actual, id: 'r4' }]
+  saveWorld(legacy, session.storage)
+  const migrated = loadWorld(noFallback, session.storage)
+  assert.deepEqual(migrated.stats, { played: 3, won: 2, skunks: 1 })
+  assert.deepEqual(migrated.history, [actual])
+  assert.deepEqual(migrated.tables.lakeside.game, legacy.tables.lakeside.game)
+  assert.equal(migrated.practiceProgressVersion, 1)
+  saveWorld(migrated, session.storage)
+  assert.deepEqual(loadWorld(noFallback, session.storage).stats, migrated.stats)
+})
+
 test('a WebView reload retains active cards, settings, friends, chat, history, and navigation', () => {
   const first = browser()
   first.api.joinTable('lakeside')
-  first.api.updateSettings({ felt: 'blue', sound: false, haptics: false })
+  first.api.updateSettings({ felt: 'blue', hints: false, sound: false, haptics: false })
   first.api.acceptFriend('priya')
   first.api.acceptFriend('priya') // A rapid second tap must not make the persisted friends invalid.
   first.api.sendChat('lakeside', 'Good luck!')
@@ -126,6 +147,25 @@ test('a WebView reload retains active cards, settings, friends, chat, history, a
   assert.deepEqual(plain(resumed.hands.you), before.tables.lakeside.game!.hands.you)
 })
 
+test('older saves gain enabled hints without losing the active game or other preferences', () => {
+  const first = browser()
+  assert.equal(first.api.getWorld().settings.hints, true)
+  first.api.joinTable('lakeside')
+  first.api.updateSettings({ felt: 'blue', sound: false })
+  first.api.flushWorld()
+  const envelope = stored(first.storage)
+  delete envelope.world.settings.hints
+  first.storage.setItem(WORLD_STORAGE_KEY, JSON.stringify(envelope))
+  const restored = loadWorld(noFallback, first.storage)
+  assert.equal(restored.settings.hints, true)
+  assert.equal(restored.settings.sound, false)
+  assert.equal(restored.settings.felt, 'blue')
+  assert.deepEqual(restored.tables.lakeside.game, envelope.world.tables.lakeside.game)
+  assert.deepEqual(restored.nav, envelope.world.nav)
+  assert.equal(saveWorld(restored, first.storage), true)
+  assert.equal(stored(first.storage).world.settings.hints, true)
+})
+
 test('snapshots restore throughout a complete game, including counting and game over', () => {
   const fixture = plain(browser().api.getWorld())
   const storage = new MemoryStorage()
@@ -157,6 +197,8 @@ test('missing, corrupt, incompatible, or structurally invalid snapshots safely r
     (w) => { w.tables['porch-light'].game.hands.you[0].rank = 99 },
     (w) => { w.tables['porch-light'].game.peg.count = 90 },
     (w) => { w.settings.felt = 'ultraviolet' },
+    (w) => { w.settings.hints = 'false' },
+    (w) => { w.settings.hints = null },
     (w) => { w.friends.push('missing-person') },
     (w) => { w.tournaments['sit-and-go'].rounds = [[]]; w.tournaments['sit-and-go'].status = 'running' },
   ]
@@ -300,7 +342,7 @@ test('rapid changes debounce, while visibility, pagehide, and native flush save 
 
 test('reset persists fresh demo state before an immediate reload and retains preferences', () => {
   const first = browser()
-  first.api.updateSettings({ felt: 'red', haptics: false })
+  first.api.updateSettings({ felt: 'red', hints: false, haptics: false })
   first.api.quickMatch()
   const removedId = first.api.getWorld().nav.stack[0].id
   first.api.acceptFriend('priya')
@@ -313,6 +355,7 @@ test('reset persists fresh demo state before an immediate reload and retains pre
   assert.equal(world.incoming.includes('priya'), true)
   assert.equal(world.settings.felt, 'red')
   assert.equal(world.settings.haptics, false)
+  assert.equal(world.settings.hints, false)
   assert.deepEqual(plain(world.nav), { tab: 'lodge', stack: [] })
   first.advance(8000)
   assert.equal(first.api.getWorld().tables[removedId], undefined, 'old pending search was canceled')

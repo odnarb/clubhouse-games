@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Table 121 — App icon refinement</title>
+  <style>
+    @font-face { font-family: Cormorant; src: url('../../node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-500-normal.woff2'); font-weight: 500; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #eee8db; color: #203a2f; font-family: Arial, sans-serif; }
+    main { max-width: 1200px; margin: auto; padding: 40px 54px 32px; }
+    header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #b8b09e; padding-bottom: 20px; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font: 500 44px/1 Cormorant, Georgia, serif; }
+    header p { font-size: 14px; color: #5c6259; }
+    .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; margin-top: 24px; }
+    .heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+    h2 { font: 500 30px/1.1 Cormorant, Georgia, serif; }
+    .state { font-size: 12px; color: #666b62; }
+    .description { font-size: 14px; line-height: 1.5; color: #5c6259; }
+    .artwork { margin: 18px 0 0; background: #17241e; display: flex; flex-direction: column; align-items: center; padding: 22px 0 16px; }
+    .artwork img { width: 280px; height: 280px; display: block; }
+    .artwork figcaption { color: #c7ccbe; font-size: 12px; margin-top: 13px; }
+    .samples { display: grid; grid-template-columns: 1.3fr 1fr 1fr; align-items: end; gap: 18px; background: #17241e; padding: 26px 28px 24px; margin-top: 1px; }
+    .sample { display: flex; flex-direction: column; align-items: center; }
+    .mask { position: relative; width: var(--size); height: var(--size); overflow: hidden; background: #003820; border-radius: 24%; }
+    .mask.circle { border-radius: 50%; }
+    .mask img { position: absolute; width: 105%; height: 105%; max-width: none; left: -2.5%; top: -2.5%; }
+    .app-name { color: #f0eee5; font-size: 12px; margin-top: 8px; }
+    .size { color: #a7b3a8; font-size: 11px; margin-top: 8px; }
+    .verdict { margin-top: 18px; }
+    h3 { font-size: 15px; font-weight: 600; margin-bottom: 7px; }
+    .verdict p { font-size: 14px; line-height: 1.5; color: #515c52; max-width: 440px; }
+    footer { border-top: 1px solid #b8b09e; margin-top: 24px; padding-top: 14px; display: flex; justify-content: space-between; gap: 32px; }
+    footer p { font-size: 12px; line-height: 1.5; color: #61665d; }
+    .columns > section:nth-child(2) .mask img { width: 96%; height: 96%; left: 2%; top: 2%; }
+    @media (max-width: 740px) { main { padding: 24px; } header { display: block; } header p { margin-top: 10px; } .columns { grid-template-columns: 1fr; gap: 32px; } footer { display: block; } footer p + p { margin-top: 10px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>Table 121 · App icon refinement</h1><p>Classic Card Room / Traditional Clubhouse</p></header>
+    <div class="columns">
+      <section>
+        <div class="heading"><h2>Supplied emblem</h2><span class="state">BEFORE</span></div>
+        <p class="description">The original emerald-and-brass direction.</p>
+        <figure class="artwork"><img src="table121-emerald-brass-candidate.png" alt="Original supplied emerald and brass emblem"><figcaption>Your supplied artwork</figcaption></figure>
+        <div class="samples" aria-label="Supplied emblem launcher mask previews">
+          <div class="sample"><div class="mask circle" style="--size:96px"><img src="table121-emerald-brass-candidate.png" alt="Supplied emblem under a circular mask"></div><span class="app-name">Table 121</span><span class="size">96 px · round</span></div>
+          <div class="sample"><div class="mask" style="--size:64px"><img src="table121-emerald-brass-candidate.png" alt="Supplied emblem at 64 pixels"></div><span class="app-name">Table 121</span><span class="size">64 px</span></div>
+          <div class="sample"><div class="mask" style="--size:48px"><img src="table121-emerald-brass-candidate.png" alt="Supplied emblem at 48 pixels"></div><span class="app-name">Table 121</span><span class="size">48 px</span></div>
+        </div>
+        <div class="verdict"><h3>Strong identity, a restrictive outer frame.</h3><p>The gold square reaches the image edges and is clipped by the round mask. The bright ivory 121 is worth keeping.</p></div>
+      </section>
+      <section>
+        <div class="heading"><h2>Emerald, brass &amp; cards</h2><span class="state">REFINED</span></div>
+        <p class="description">The club emblem, with familiar card-game character.</p>
+        <figure class="artwork"><img src="table121-emerald-cards-v3.png" alt="Refined emerald and brass emblem with ivory playing-card corners"><figcaption>Refined artwork</figcaption></figure>
+        <div class="samples" aria-label="Refined icon launcher mask previews">
+          <div class="sample"><div class="mask circle" style="--size:96px"><img src="table121-emerald-cards-v3.png" alt="Refined emblem and cards under a circular mask"></div><span class="app-name">Table 121</span><span class="size">96 px · round</span></div>
+          <div class="sample"><div class="mask" style="--size:64px"><img src="table121-emerald-cards-v3.png" alt="Refined icon at 64 pixels"></div><span class="app-name">Table 121</span><span class="size">64 px</span></div>
+          <div class="sample"><div class="mask" style="--size:48px"><img src="table121-emerald-cards-v3.png" alt="Refined icon at 48 pixels"></div><span class="app-name">Table 121</span><span class="size">48 px</span></div>
+        </div>
+        <div class="verdict"><h3>Cards added. Outer frame removed.</h3><p>Heart and spade cards add warmth and recognition. More green space keeps the complete oval and cards inside these launcher masks.</p></div>
+      </section>
+    </div>
+    <footer><p>Illustrative masks · original: 15% inset / refinement: 18% inset.<br>Sizes are CSS pixels. Actual phone size and mask depend on launcher settings.</p><p>Refinement preview · 20 November 2026<br>The installed app icon has not been replaced.</p></footer>
+  </main>
+</body>
+</html>

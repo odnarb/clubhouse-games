@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Preserve the original mark; native scaling keeps it inside adaptive masks. -->
+<!-- Emerald/brass mark with cards; native scaling preserves launcher-mask clearance. -->
 <inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:inset="15%">
+    android:inset="18%">
     <bitmap
-        android:src="@drawable/table121_logo_v1"
+        android:src="@drawable/table121_emerald_cards_v3"
         android:gravity="fill"
         android:filter="true" />
 </inset>

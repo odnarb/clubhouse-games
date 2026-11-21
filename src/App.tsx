@@ -6,6 +6,7 @@ import { flushWorld, getWorld, goBack, openTab, resetDemo, useWorld } from "./on
 import "./fireside/fireside.css";
 import { MvpApp } from "./mvp/MvpApp";
 import { ClubSession } from "./mvp/session";
+import { setAudioActive } from "./fireside/audio";
 
 function NativeLifecycle({ practice }: { practice: boolean }) {
   useEffect(() => {
@@ -21,10 +22,22 @@ function NativeLifecycle({ practice }: { practice: boolean }) {
         void NativeApp.minimizeApp();
       }
     });
-    const state = NativeApp.addListener("appStateChange", ({ isActive }) => {
+    let stateChanged = false;
+    let disposed = false;
+    const updateActive = (isActive: boolean) => {
+      setAudioActive(isActive);
+      window.dispatchEvent(new CustomEvent("table121:app-active", { detail: isActive }));
       if (!isActive) flushWorld();
+    };
+    const state = NativeApp.addListener("appStateChange", ({ isActive }) => {
+      stateChanged = true;
+      updateActive(isActive);
     });
+    void NativeApp.getState().then(({ isActive }) => {
+      if (!disposed && !stateChanged) updateActive(isActive);
+    }).catch(() => { /* Document visibility remains the fallback. */ });
     return () => {
+      disposed = true;
       void back.then((listener) => listener.remove());
       void state.then((listener) => listener.remove());
     };

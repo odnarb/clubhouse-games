@@ -1,8 +1,11 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { newDeck, shuffle, type Card } from '../../game/cards'
 import { canPlay, cardValueFits, type GameEvent, type GameState, type Player } from '../../game/engine'
-import { act, goBack, leaveTable, mySeat, openScreen, rematch, useWorld, type Table } from '../../online/world'
+import { act, goBack, leaveTable, ME_ID, mySeat, openScreen, rematch, useWorld, type Table } from '../../online/world'
 import { buzz, sounds, speak } from '../audio'
+import { turnActionKey } from '../gameSoundEvents'
+import { useGameSounds, useIncomingMessageSounds } from '../useGameSounds'
+import { HintSpotlight } from '../hints/HintSpotlight'
 import { IconBook, IconChat, IconCrib, IconEye, IconHand, IconLeave } from '../icons'
 import { ScreenPresetContext, type ScreenPreset } from '../preview'
 import { ChatSheet, GameOverPanel, InviteToWatchSheet, ScoringGuide, ShowPanel, TableMenu, WaitingRoom } from './panels'
@@ -40,7 +43,7 @@ function reactionTo(event: GameEvent, game: GameState): { seat: Player; text: st
   return null
 }
 
-/** Turns game events into toasts, opponent speech bubbles, sound and haptics. */
+/** Visual reactions, optional speech and haptics; game audio is handled separately. */
 function useTableFeedback(table: Table | undefined, voice: boolean, preset: ScreenPreset | null) {
   const [toast, setToast] = useState<Toast | null>(preset?.toast ?? null)
   const [bubble, setBubble] = useState<Bubble | null>(preset?.bubble ?? null)
@@ -90,20 +93,17 @@ function useTableFeedback(table: Table | undefined, voice: boolean, preset: Scre
 
     for (const event of fresh) {
       if (event.kind === 'card') {
-        sounds.card()
         buzz(6)
         continue
       }
       if (event.points > 0) {
         window.setTimeout(() => {
-          sounds.peg()
           buzz(14)
         }, 150)
       }
       const reaction = reactionTo(event, game)
       if (reaction) window.setTimeout(() => say(reaction.seat, reaction.text), 500)
       if (event.kind === 'show') {
-        sounds.chime()
         if (voice) speak(event.label)
         continue
       }
@@ -141,7 +141,7 @@ function statusFor(game: GameState, seat: Player | null, selected: number) {
   switch (game.phase) {
     case 'discard':
       if (seat && !game.discarded[seat]) {
-        if (selected === 2) return 'Ready to lay away'
+        if (selected === 2) return 'Two cards selected. Tap Lay away.'
         return `Choose two cards for ${game.dealer === seat ? 'your' : `${names[game.dealer]}’s`} crib`
       }
       if (!game.discarded.opp) return `${names.opp} is choosing cards…`
@@ -171,6 +171,25 @@ export function TableScreen({ tableId, framed }: { tableId: string; framed: bool
   const [selected, setSelected] = useState<string[]>(preset?.selected ?? [])
   const { toast, bubble } = useTableFeedback(table, world.settings.voice, preset)
   const game = table?.game ?? null
+  const audioSeat = table ? mySeat(table) : null
+  useGameSounds(table ? {
+    scope: `practice:${table.id}:${ME_ID}`,
+    gameNo: table.gameNo,
+    seat: audioSeat,
+    phase: game?.phase ?? null,
+    hand: game?.hand ?? 0,
+    starterId: game?.starter?.id ?? null,
+    winner: game?.winner ?? null,
+    events: game?.events ?? [],
+    actionKey: game ? turnActionKey(
+      game.hand, game.phase, audioSeat,
+      Boolean(audioSeat && !game.discarded[audioSeat]),
+      Boolean(audioSeat && !game.peg.done && game.peg.turn === audioSeat),
+      game.events.at(-1)?.id ?? -1,
+    ) : null,
+  } : null, { enabled: world.settings.sound && !preset, source: table })
+  useIncomingMessageSounds(`practice:${tableId}:${ME_ID}`, table?.chat.filter(line => line.from !== ME_ID).map(line => String(line.id)) ?? null,
+    { enabled: world.settings.sound && !preset, source: table?.chat })
   const handKey = `${table?.gameNo}:${game?.hand}`
   const lastHand = useRef(handKey)
 
@@ -236,6 +255,12 @@ export function TableScreen({ tableId, framed }: { tableId: string; framed: bool
   const discarding = seated && game?.phase === 'discard' && !game.discarded.you
   const myTurn = seated && game?.phase === 'pegging' && !game.peg.done && game.peg.turn === 'you'
   const mustGo = Boolean(myTurn && game && game.peg.remaining.you.length && !canPlay(game.peg.remaining.you, game.peg.count))
+  const hintTarget = !seated || !game || table.status === 'waiting' ? null
+    : discarding ? selected.length === 2 ? 'action' : 'cards'
+    : myTurn ? mustGo ? 'action' : 'play'
+    : game.phase === 'show' ? 'continue'
+    : game.phase === 'game-over' ? 'rematch'
+    : null
 
   const onCard = (card: Card) => {
     if (!game) return
@@ -326,6 +351,7 @@ export function TableScreen({ tableId, framed }: { tableId: string; framed: bool
                     {action && (
                       <button
                         type="button"
+                        data-hint-target="action"
                         className={`fs-btn fs-table-primary ${action.urgent ? 'is-urgent' : ''}`}
                         disabled={!action.enabled}
                         onClick={action.run}
@@ -368,6 +394,12 @@ export function TableScreen({ tableId, framed }: { tableId: string; framed: bool
       </section>
       </div>
 
+      <HintSpotlight
+        scopeRef={rootRef}
+        enabled={world.settings.hints !== false && !sheet && seated}
+        target={hintTarget}
+        refreshKey={`${table.id}:${table.gameNo}:${game?.phase}:${game?.hand}:${game?.events.at(-1)?.id}:${selected.join(',')}`}
+      />
       {sheet === 'menu' && (
         <TableMenu
           world={world}

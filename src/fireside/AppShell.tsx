@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ComponentType, type CSSProperties, type RefObject, type SVGProps } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, type ComponentType, type CSSProperties, type RefObject, type SVGProps } from 'react'
 import { dismissNotice, flushWorld, needsMe, openTab, runNotice, startWorld, useLocalSaveStatus, useWorld, type Tab } from '../online/world'
 import { configureFeedback, sounds } from './audio'
+import { useNotificationSound } from './useNotificationSound'
 import { IconFriends, IconLink, IconLodge, IconSend, IconTables, IconTrophy, IconUser, IconX, PegGlyph } from './icons'
 import { FriendsScreen } from './screens/FriendsScreen'
 import { LodgeScreen } from './screens/LodgeScreen'
@@ -109,7 +110,9 @@ export function AppShell({ framed }: { framed: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const { sound, haptics } = world.settings
   useEffect(() => startWorld(), [])
-  useEffect(() => configureFeedback({ sound, haptics }), [sound, haptics])
+  useLayoutEffect(() => configureFeedback({ sound, haptics }), [sound, haptics])
+  const inviteIds = useMemo(() => world.invites.map(invite => invite.id), [world.invites])
+  useNotificationSound('offline-invites', inviteIds)
   useParallax(rootRef)
 
   const screen = world.nav.stack[world.nav.stack.length - 1]
@@ -126,7 +129,7 @@ export function AppShell({ framed }: { framed: boolean }) {
   } as CSSProperties
 
   return (
-    <div ref={rootRef} className="fs-app" data-framed={framed} data-felt={world.settings.felt} style={style} onPointerDown={sounds.unlock}>
+    <div ref={rootRef} className="fs-app" data-framed={framed} data-felt={world.settings.felt} style={style} onPointerDown={sounds.unlock} onKeyDown={sounds.unlock}>
       {screen?.kind === 'table' ? (
         <TableScreen key={screen.id} tableId={screen.id} framed={framed} />
       ) : (

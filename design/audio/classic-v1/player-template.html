@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Table121 · Classic Card Room sounds</title>
+  <style>
+    @font-face { font-family: Cormorant; src: url('cormorant.woff2'); font-weight: 500; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #10291f; color: #efe7d3; font: 16px/1.5 Arial, sans-serif; }
+    main { max-width: 1040px; margin: auto; padding: 48px 36px; }
+    h1 { font: 500 50px/1.1 Cormorant, Georgia, serif; margin: 0 0 14px; }
+    h2 { font: 500 28px/1.1 Cormorant, Georgia, serif; margin: 0 0 6px; }
+    p { margin: 0; color: #c1c9b8; }
+    header p { max-width: 70ch; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 28px 0 12px; }
+    button { min-height: 44px; padding: 10px 17px; color: #efe7d3; border: 1px solid #798675; background: transparent; border-radius: 7px; font: inherit; cursor: pointer; }
+    button:hover { background: #294335; }
+    button:active { background: #36513f; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #e8c573; outline-offset: 4px; }
+    button:disabled { opacity: .5; cursor: default; }
+    .primary { background: #d2b576; border-color: #d2b576; color: #172b20; font-weight: 600; }
+    .primary:hover { background: #e4ca92; }
+    .controls label { display: flex; align-items: center; gap: 10px; margin-left: auto; font-size: 14px; }
+    input { accent-color: #d2b576; }
+    #status { font-size: 13px; min-height: 26px; }
+    .sounds { margin-top: 18px; border-top: 1px solid #4e6450; }
+    .sound { display: grid; grid-template-columns: minmax(190px,1fr) auto minmax(230px,auto); align-items: center; gap: 28px; padding: 22px 0; border-bottom: 1px solid #4e6450; }
+    .sound p { font-size: 14px; max-width: 43ch; }
+    .duration { color: #d2b576; font-size: 12px; margin-top: 7px; }
+    .alternates { display: flex; gap: 7px; align-items: center; }
+    .alternates button { padding: 8px 12px; min-width: 44px; }
+    .alternates span { font-size: 12px; margin-right: 4px; color: #c1c9b8; }
+    .alternates button[data-selected="true"] { border-color: #d2b576; color: #f5d995; }
+    footer { margin-top: 28px; }
+    footer p { font-size: 13px; max-width: 85ch; margin-top: 10px; }
+    a { color: #f5d995; text-underline-offset: 4px; }
+    ::selection { background: #d2b576; color: #10291f; }
+    @media(max-width:720px) { main { padding: 28px 20px; } h1 { font-size: 38px; } .sound { grid-template-columns: 1fr auto; gap: 16px; } .alternates { grid-column: 1 / -1; } .controls label { width: 100%; margin: 4px 0 0; } }
+    @media(prefers-reduced-motion: no-preference) { button { transition: background 120ms ease; } }
+  </style>
+</head>
+<body>
+<main>
+  <header><h1>Table121 · Classic Card Room sounds</h1><p>Eight short cues for paper cards, a wooden board, and a quiet clubhouse. Play the proposed set in order, or compare four takes of each sound.</p></header>
+  <div class="controls"><button class="primary" id="play-all">Play the pack</button><button id="stop" disabled>Stop</button><label for="volume">Preview volume <input id="volume" type="range" min="0" max="100" value="70" aria-valuetext="70 percent"></label></div>
+  <p id="status" role="status" aria-live="polite">Ready. Nothing plays automatically.</p>
+  <div class="sounds" id="sounds"></div>
+  <footer><p>Highlighted takes are provisional selections from an independent technical critique. All takes have been trimmed and leveled for comparison. The original ElevenLabs MP3 files are included separately.</p><p>The reviewer checked timing, clipping, silence, and signal structure. Realism and listening comfort still need your audition on speakers or headphones. These files are not yet wired into the APK.</p><p><a href="README.md">Pack notes and review</a> · <a href="manifest.json">Asset manifest</a></p></footer>
+</main>
+<script>
+const pack = /*PACK_DATA*/;
+let current = null;
+let runId = 0;
+let releasePending = null;
+const status = document.querySelector('#status');
+const volume = document.querySelector('#volume');
+const stopButton = document.querySelector('#stop');
+function stopPlayback(message = 'Stopped.') {
+  runId++;
+  if (current) { current.pause(); current.currentTime = 0; current = null; }
+  if (releasePending) { releasePending(); releasePending = null; }
+  stopButton.disabled = true;
+  status.textContent = message;
+}
+function playFile(file, label) {
+  return new Promise(resolve => {
+    const audio = new Audio(file);
+    current = audio;
+    releasePending = resolve;
+    audio.volume = Number(volume.value) / 100;
+    stopButton.disabled = false;
+    status.textContent = `Playing ${label}`;
+    const finish = (played) => { if (current === audio) { current = null; releasePending = null; stopButton.disabled = true; } resolve(played); };
+    audio.addEventListener('ended', () => finish(true), { once:true });
+    audio.addEventListener('error', () => { status.textContent = `Could not load ${label}. Keep the audio folders beside this page.`; finish(false); }, { once:true });
+    audio.play().catch(() => { status.textContent = 'Playback was blocked. Press Play again.'; finish(false); });
+  });
+}
+for (const cue of pack.cues) {
+  const row = document.createElement('section'); row.className = 'sound';
+  const detail = document.createElement('div');
+  const heading = document.createElement('h2'); heading.textContent = cue.label;
+  const desc = document.createElement('p'); desc.textContent = cue.description;
+  const duration = document.createElement('div'); duration.className = 'duration'; duration.textContent = `${cue.duration.toFixed(2)} seconds · selected take ${cue.take}`;
+  detail.append(heading, desc, duration);
+  const play = document.createElement('button'); play.textContent = 'Play'; play.setAttribute('aria-label', `Play selected ${cue.label}`);
+  play.onclick = async () => { stopPlayback(); const token = runId; const played = await playFile(cue.file, cue.label); if (token === runId && played) status.textContent = `Finished ${cue.label}`; };
+  const variants = document.createElement('div'); variants.className = 'alternates';
+  const caption = document.createElement('span'); caption.textContent = 'Takes'; variants.append(caption);
+  for (const alternate of cue.alternates) {
+    const button = document.createElement('button'); button.textContent = String(alternate.take); button.dataset.selected = String(alternate.take === cue.take); button.setAttribute('aria-label', `${cue.label}, take ${alternate.take}${alternate.take === cue.take ? ', selected' : ''}`);
+    button.onclick = async () => { stopPlayback(); const token = runId; const played = await playFile(alternate.file, `${cue.label}, take ${alternate.take}`); if (token === runId && played) status.textContent = `Finished ${cue.label}, take ${alternate.take}`; };
+    variants.append(button);
+  }
+  row.append(detail, play, variants); document.querySelector('#sounds').append(row);
+}
+document.querySelector('#play-all').onclick = async () => {
+  stopPlayback(); const token = runId;
+  for (const cue of pack.cues) {
+    if (token !== runId) return;
+    const played = await playFile(cue.file, cue.label);
+    if (token !== runId) return;
+    if (!played) return;
+    stopButton.disabled = false;
+    await new Promise(resolve => setTimeout(resolve, 650));
+  }
+  if (token === runId) { stopButton.disabled = true; status.textContent = 'Finished the eight-cue pack.'; }
+};
+stopButton.onclick = () => stopPlayback();
+volume.oninput = () => { volume.setAttribute('aria-valuetext', `${volume.value} percent`); if (current) current.volume = Number(volume.value) / 100; };
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlayback('Paused while this page is in the background.'); });
+</script>
+</body>
+</html>

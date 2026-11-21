@@ -4,6 +4,7 @@ import {
   IconBook,
   IconEye,
   IconFlame,
+  IconHand,
   IconHistory,
   IconLive,
   IconPalette,
@@ -46,7 +47,7 @@ export function ProfileScreen() {
             </p>
             <div className="mt-1.5">
               <Chip icon={IconStar} tone="brass">
-                Rated {me.rating}
+                Offline practice
               </Chip>
             </div>
           </div>
@@ -61,7 +62,9 @@ export function ProfileScreen() {
           ))}
         </div>
 
+        <p className="mt-3 text-center text-[14px] italic text-ivory/70">Your completed practice games on this device.</p>
         <SectionTitle icon={IconHistory}>Recent games</SectionTitle>
+        {!world.history.length && <p className="mb-4 text-[16px] text-ivory/75">Finish a practice game to start your record.</p>}
         <RowList>
           {world.history.slice(0, 4).map((record) => {
             const opponent = world.people[record.opponent]
@@ -94,7 +97,8 @@ export function ProfileScreen() {
 
         <SectionTitle icon={IconVolume}>At the table</SectionTitle>
         <div className="fs-panel divide-y divide-[rgb(241_211_139/0.12)] px-4">
-          <ToggleRow icon={IconVolume} label="Sound effects" hint="Cards, pegs and the brass bell at the show." checked={world.settings.sound} onChange={(sound) => set({ sound })} />
+          <ToggleRow icon={IconHand} label="Guided hints" hint="Brass highlights show where to tap next." checked={world.settings.hints} onChange={(hints) => set({ hints })} />
+          <ToggleRow icon={IconVolume} label="Sound effects" hint="Cards, pegs and quiet turn reminders." checked={world.settings.sound} onChange={(sound) => set({ sound })} />
           <ToggleRow icon={IconVibrate} label="Haptics" hint="A gentle tap as pegs move, on supported phones." checked={world.settings.haptics} onChange={(haptics) => set({ haptics })} />
           <ToggleRow icon={IconVoice} label="Call the count aloud" hint="Hear each hand counted at the show." checked={world.settings.voice} onChange={(voice) => set({ voice })} />
         </div>
@@ -111,7 +115,7 @@ export function ProfileScreen() {
           <NavRow icon={IconRefresh} label="Reset the demo" hint="Clears games and local chat; keeps preferences." onClick={() => { if (window.confirm('Reset saved games, friends and local chat? Your preferences will be kept.')) resetDemo() }} />
         </div>
         <p className="mt-4 text-center text-[14px] italic leading-snug text-ivory/45">
-          Table121 · Offline practice 0.2.0. Profiles, social activity and starting statistics are sample data. Practice games and settings are saved on this device.
+          Table121 · Offline practice. Opponent profiles and social activity are simulated. Your game results and settings are saved on this device.
         </p>
       </div>
       {guide && <ScoringGuide onClose={() => setGuide(false)} />}
