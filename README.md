@@ -50,9 +50,12 @@ GCP deployment uses gcloud user credentials, service-account impersonation or Ap
 
 ## Source map
 
+The November 21 selected screen pack is integrated into the connected clubhouse. See [the implementation and decision log](docs/REIMAGINED-IMPLEMENTATION.md) for the seven-screen mapping, real-data behavior and clearly unavailable future features.
+
 | Path | Responsibility |
 |---|---|
 | `src/mvp/` | Connected React screens, Auth0 session and typed API client |
+| `src/mvp/PlayerScreens.tsx`, `TournamentScreens.tsx`, `MembershipScreen.tsx` | Selected reimagined community, tournament and membership surfaces |
 | `shared/protocol.ts` | Client/server contracts and safe public game state |
 | `server/` | Authentication, authorization, Firestore transactions, game/social/tournament API and maintenance |
 | `src/game/` | Shared cribbage rules, scoring and practice bot |

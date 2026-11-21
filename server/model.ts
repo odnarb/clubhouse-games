@@ -1,5 +1,5 @@
 import type { GameState, Player } from "../src/game/engine";
-import type { MemberSettings, Membership, Stats, Visibility } from "../shared/protocol";
+import type { MatchType, MemberSettings, Membership, Stats, Visibility } from "../shared/protocol";
 
 export type MemberDoc = {
   id: string;
@@ -41,6 +41,7 @@ export type TableDoc = {
   visibility: Visibility;
   target: 61 | 121;
   spectators: boolean;
+  matchType?: MatchType;
   status: "waiting" | "playing" | "finished" | "closed";
   seats: Record<Player, string | null>;
   memberIds: string[];
@@ -88,6 +89,7 @@ export type RecordDoc = {
   skunk: boolean;
   reason: "completed" | "forfeit";
   completedAt: string;
+  matchType?: MatchType;
 };
 export type TournamentMatchDoc = {
   id: string;
@@ -105,6 +107,7 @@ export type TournamentDoc = {
   size: 4 | 8;
   target: 61 | 121;
   spectators: boolean;
+  matchType?: MatchType;
   entryFee: 0;
   status: "registering" | "running" | "complete" | "cancelled";
   entrantIds: string[];

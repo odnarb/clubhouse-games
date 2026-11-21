@@ -15,8 +15,10 @@ import type {
   CreateTournamentInput,
   FriendRequest,
   MatchRecord,
+  MatchType,
   Me,
   Member,
+  MemberProfile,
   MemberSettings,
   MutationRequest,
   SocialSnapshot,
@@ -97,6 +99,13 @@ const visibility = (value: unknown): Visibility => {
   );
   return value as Visibility;
 };
+const matchType = (value: unknown): MatchType => {
+  requireThat(value === undefined || value === "casual" || value === "rated", 400, "INVALID_INPUT", "Choose casual or rated play.");
+  requireThat(value !== "rated", 400, "RATING_NOT_ACTIVE", "Rated play is not available yet. Choose a casual game.");
+  return "casual";
+};
+const unratedSkill = () => ({ value: null, status: "unrated", ratedGames: 0, calculation: "not-active" } as const);
+const emptyStats = () => ({ played: 0, won: 0, lost: 0, skunks: 0 });
 
 export class GameService {
   constructor(
@@ -116,6 +125,8 @@ export class GameService {
       joinedAt: m.joinedAt,
       lastSeenAt: m.settings.showOnline ? m.lastSeenAt : "",
       online: m.settings.showOnline && Date.parse(this.now()) - Date.parse(m.lastSeenAt) < 90000,
+      membershipTier: m.membership.tier,
+      skill: unratedSkill(),
     };
   }
   private async member(reader: Reader, id: string): Promise<MemberDoc> {
@@ -300,6 +311,65 @@ export class GameService {
           !m.blockedMemberIds.includes(actor),
       )
       .map((m) => this.publicMember(m));
+  }
+  async memberProfile(actor: string, id: string): Promise<MemberProfile> {
+    await this.active(this.store, actor);
+    const target = await this.member(this.store, id);
+    if (target.membership.status !== "active" || (actor !== id && await this.blocked(this.store, actor, id))) throw notFound();
+    const relation = actor === id ? null : await this.store.get<FriendshipDoc>("friendships", pairId(actor, id));
+    const relationship: MemberProfile["relationship"] = actor === id ? "self"
+      : relation?.status === "accepted" ? "friend"
+      : relation?.status === "pending" ? relation.fromId === actor ? "outgoing" : "incoming"
+      : "none";
+    const records = await this.store.list<RecordDoc>("matchRecords", {
+      filters: [{ field: "memberId", op: "==", value: id }],
+      orderBy: "completedAt", direction: "desc", limit: 50,
+    });
+    const recentMatches: MatchRecord[] = [];
+    for (const record of records) {
+      const table = await this.store.get<TableDoc>("tables", record.tableId);
+      if (!table || !(await this.canView(this.store, table, actor))) continue;
+      if (actor !== id && await this.blocked(this.store, actor, record.opponentId)) continue;
+      recentMatches.push(await this.matchRecord(record));
+      if (recentMatches.length === 10) break;
+    }
+    const tournamentStats = { played: 0, won: 0 };
+    let afterId: string | undefined;
+    for (;;) {
+      const page = await this.store.list<TournamentDoc>("tournaments", {
+        filters: [{ field: "entrantIds", op: "array-contains", value: id }],
+        limit: 200, ...(afterId ? { afterId } : {}),
+      });
+      for (const event of page) {
+        if ((event.status === "running" || event.status === "complete") && await this.canViewTournament(this.store, event, actor)) {
+          tournamentStats.played++;
+          if (event.championId === id && event.status === "complete") tournamentStats.won++;
+        }
+      }
+      if (page.length < 200) break;
+      afterId = page.at(-1)!.id;
+    }
+    const member = this.publicMember(target);
+    let watchTableId: string | null = null;
+    if (member.online && actor !== id) {
+      const activeTables = await this.store.list<TableDoc>("tables", {
+        filters: [{ field: "memberIds", op: "array-contains", value: id }, { field: "status", op: "==", value: "playing" }],
+        limit: 20,
+      });
+      for (const table of activeTables) {
+        if (table.spectators && !table.memberIds.includes(actor) && await this.canView(this.store, table, actor)) {
+          // A visible host does not make a blocked opponent's presence public.
+          const hiddenParticipant = await Promise.all(table.memberIds.map(memberId => this.blocked(this.store, actor, memberId)));
+          if (!hiddenParticipant.some(Boolean)) { watchTableId = table.id; break; }
+        }
+      }
+    }
+    return {
+      member, membership: { tier: target.membership.tier }, skill: unratedSkill(),
+      stats: target.stats, ratedStats: emptyStats(), tournamentStats, recentMatches,
+      sportsmanship: { status: "not-active", verifiedOpponents: 0, respectfulPlay: 0, wouldPlayAgain: 0 },
+      relationship, watchTableId,
+    };
   }
   private async publicRequest(r: FriendshipDoc): Promise<FriendRequest> {
     const [from, to] = await Promise.all([
@@ -521,6 +591,7 @@ export class GameService {
       updatedAt: table.updatedAt,
       gameNo: table.gameNo,
       tournamentId: table.tournamentId,
+      matchType: table.matchType ?? "casual",
     };
   }
   async table(actor: string, id: string): Promise<TableSnapshot> {
@@ -617,6 +688,7 @@ export class GameService {
       visibility: visibility(input.visibility),
       target: input.target,
       spectators: bool(input.spectators, "Spectators"),
+      matchType: matchType(input.matchType),
       status: "waiting",
       seats: { you: host.id, opp: null },
       memberIds: [host.id],
@@ -892,6 +964,7 @@ export class GameService {
         skunk,
         reason: t.endReason ?? "completed",
         completedAt: at,
+        matchType: t.matchType ?? "casual",
       };
       tx.set("members", memberId, member);
       tx.set("matchRecords", id, record);
@@ -1081,20 +1154,22 @@ export class GameService {
       direction: "desc",
       limit: 50,
     });
-    return Promise.all(
-      records.map(async (r) => ({
-        id: r.id,
-        tableId: r.tableId,
-        gameNo: r.gameNo,
-        opponent: this.publicMember(await this.member(this.store, r.opponentId)),
-        you: r.you,
-        them: r.them,
-        won: r.won,
-        skunk: r.skunk,
-        reason: r.reason,
-        completedAt: r.completedAt,
-      })),
-    );
+    return Promise.all(records.map((r) => this.matchRecord(r)));
+  }
+  private async matchRecord(r: RecordDoc): Promise<MatchRecord> {
+    return {
+      id: r.id,
+      tableId: r.tableId,
+      gameNo: r.gameNo,
+      opponent: this.publicMember(await this.member(this.store, r.opponentId)),
+      you: r.you,
+      them: r.them,
+      won: r.won,
+      skunk: r.skunk,
+      reason: r.reason,
+      completedAt: r.completedAt,
+      matchType: r.matchType ?? "casual",
+    };
   }
   async report(actor: string, input: { memberId: string; tableId?: string; reason: string }) {
     const id = `r_${randomUUID()}`;
@@ -1164,6 +1239,7 @@ export class GameService {
       size: t.size,
       target: t.target,
       spectators: t.spectators,
+      matchType: t.matchType ?? "casual",
       entryFee: 0,
       status: t.status,
       entrants,
@@ -1223,6 +1299,7 @@ export class GameService {
         size: input.size,
         target: input.target,
         spectators: bool(input.spectators, "Spectators"),
+        matchType: matchType(input.matchType),
         entryFee: 0,
         status: "registering",
         entrantIds: [actor],
@@ -1320,6 +1397,7 @@ export class GameService {
           target: t.target,
           visibility: "private",
           spectators: t.spectators,
+          matchType: t.matchType ?? "casual",
         },
         this.now(),
       );

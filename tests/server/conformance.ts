@@ -129,6 +129,84 @@ export function registerConformance(
     assert.notEqual(firstLegacy.id, secondLegacy.id, "clients without a key retain legacy creation behavior");
   });
 
+  test(`${label}: member profiles project real results without exposing private games, blocks or hidden presence`, async (t) => {
+    const f = await fixture(t), [a, b, viewer] = f.ids;
+    const tableId = await activeTable(f);
+    const initial = await f.service.memberProfile(viewer, a);
+    assert.equal(initial.watchTableId, tableId);
+    assert.equal(initial.relationship, "none");
+    assert.deepEqual(initial.skill, { value: null, status: "unrated", ratedGames: 0, calculation: "not-active" });
+    assert.equal(initial.sportsmanship.status, "not-active");
+    assert.equal(initial.sportsmanship.verifiedOpponents, 0);
+    assert.equal(initial.membership.tier, "free");
+    for (const field of ["authSubject", "settings", "blockedMemberIds", "role"]) assert(!JSON.stringify(initial).includes(`"${field}"`));
+    const request = await f.service.requestFriend(viewer, a);
+    assert.equal((await f.service.memberProfile(viewer, a)).relationship, "outgoing");
+    assert.equal((await f.service.memberProfile(a, viewer)).relationship, "incoming");
+    await f.service.respondFriend(a, request.id, true);
+    assert.equal((await f.service.memberProfile(viewer, a)).relationship, "friend");
+    await f.service.updateMe(a, { settings: { showOnline: false } });
+    const hidden = await f.service.memberProfile(viewer, a);
+    assert.equal(hidden.watchTableId, null);
+    assert.equal(hidden.member.online, false);
+    assert.equal(hidden.member.lastSeenAt, "");
+    await f.service.updateMe(a, { settings: { showOnline: true } });
+    await f.service.block(viewer, b, true);
+    assert.equal((await f.service.memberProfile(viewer, a)).watchTableId, null, "watch must not reveal a blocked opponent");
+    await f.service.block(viewer, b, false);
+    await f.service.leave(b, tableId, { requestId: rid() });
+    const publicResult = await f.service.memberProfile(viewer, a);
+    assert.deepEqual(publicResult.stats, { played: 1, won: 1, lost: 0, skunks: 0 });
+    assert.equal(publicResult.recentMatches.length, 1);
+    assert.equal(publicResult.recentMatches[0].opponent.id, b);
+    assert.equal(publicResult.recentMatches[0].matchType, "casual");
+    assert.equal(publicResult.watchTableId, null);
+    const privateId = await activeTable(f, 61, "private");
+    assert.equal((await f.service.memberProfile(viewer, a)).watchTableId, null);
+    await f.service.leave(b, privateId, { requestId: rid() });
+    const publicProfile = await f.service.memberProfile(viewer, a);
+    assert.equal(publicProfile.stats.played, 2, "completed human results remain the aggregate record");
+    assert.equal(publicProfile.recentMatches.length, 1, "private match detail is viewer-restricted");
+    assert(!JSON.stringify(publicProfile).includes(privateId));
+    const own = await f.service.memberProfile(a, a);
+    assert.equal(own.relationship, "self");
+    assert.equal(own.recentMatches.length, 2);
+    assert.equal(own.ratedStats.played, 0);
+    await f.service.block(viewer, a, true);
+    await assert.rejects(f.service.memberProfile(viewer, a), isCode("NOT_FOUND"));
+    await f.service.block(viewer, a, false);
+    await f.service.block(a, viewer, true);
+    await assert.rejects(f.service.memberProfile(viewer, a), isCode("NOT_FOUND"));
+    await f.store.transact(async tx => {
+      const member = (await tx.get<MemberDoc>("members", b))!;
+      tx.set("members", b, { ...member, membership: { ...member.membership, status: "suspended" } });
+    });
+    await assert.rejects(f.service.memberProfile(viewer, b), isCode("NOT_FOUND"));
+  });
+
+  test(`${label}: match classification defaults legacy play to casual and rejects unavailable rated play`, async (t) => {
+    const f = await fixture(t), [a] = f.ids;
+    const input: CreateTableInput = { name: "Casual table", target: 61, visibility: "public", spectators: true };
+    for (const value of [null, "ranked", 1, {}]) {
+      await assert.rejects(f.service.createTable(a, { ...input, matchType: value } as any), isCode("INVALID_INPUT"));
+    }
+    await assert.rejects(f.service.createTable(a, { ...input, matchType: "rated" }), isCode("RATING_NOT_ACTIVE"));
+    await assert.rejects(f.service.createTournament(a, { ...input, size: 4, matchType: "rated" }), isCode("RATING_NOT_ACTIVE"));
+    assert.equal((await f.store.list("tables")).length, 0);
+    assert.equal((await f.store.list("tournaments")).length, 0);
+    const table = await f.service.createTable(a, { ...input, requestId: rid() });
+    assert.equal(table.matchType, "casual");
+    await f.store.transact(async tx => {
+      const stored = (await tx.get<TableDoc>("tables", table.id))!;
+      const { matchType: _legacy, ...legacy } = stored;
+      tx.set("tables", table.id, legacy);
+    });
+    assert.equal((await f.service.table(a, table.id)).matchType, "casual");
+    const event = await f.service.createTournament(a, { ...input, size: 4 });
+    assert.equal(event.matchType, "casual");
+    assert.equal((await f.service.memberProfile(a, a)).tournamentStats.played, 0, "registration is not a tournament played");
+  });
+
   test(`${label}: tournament creation retries retain identity and final state without charging twice`, async (t) => {
     const f = await fixture(t, 2), [host, other] = f.ids;
     const input: CreateTournamentInput = { requestId: rid(), name: "  One club cup  ", target: 61, visibility: "private", spectators: true, size: 4 };
@@ -487,6 +565,10 @@ export function registerConformance(
     const started = await f.service.startTournament(a, tournament.id);
     assert.equal(started.rounds[0].length, 2);
     assert.equal(started.entryFee, 0);
+    assert.equal(started.matchType, "casual");
+    assert.equal((await f.service.table(a, started.rounds[0].find(m => m.players.some(p => p.id === a))!.tableId)).matchType, "casual");
+    assert.equal((await f.service.memberProfile(a, a)).tournamentStats.played, 1);
+    assert.equal((await f.service.memberProfile(stranger, a)).tournamentStats.played, 0, "private achievements do not reveal hidden events");
     await assert.rejects(f.service.cancelTournament(a, tournament.id), isCode("TOURNAMENT_STARTED"));
     await f.service.startTournament(a, tournament.id);
     assert.equal((await f.service.tournament(a, tournament.id)).rounds[0].length, 2);
@@ -504,6 +586,8 @@ export function registerConformance(
     assert.equal(done.status, "complete");
     await assert.rejects(f.service.cancelTournament(a, tournament.id), isCode("TOURNAMENT_STARTED"));
     assert.equal(done.champion!.id, match.players[1].id);
+    const championProfile = await f.service.memberProfile(done.champion!.id, done.champion!.id);
+    assert.deepEqual(championProfile.tournamentStats, { played: 1, won: 1 });
     await assert.rejects(
       f.service.rematch(match.players[1].id, match.tableId, { requestId: rid() }),
       isCode("REMATCH_UNAVAILABLE"),

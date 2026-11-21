@@ -1,0 +1,446 @@
+.re-membership {
+  height: 100%;
+  max-width: 1100px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.membership-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  min-height: 48px;
+  gap: 12px;
+  margin: -8px -8px 12px;
+}
+.membership-back {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: var(--re-brass);
+  font:
+    500 12px Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 0.1em;
+}
+.membership-back svg {
+  width: 20px;
+  height: 20px;
+}
+.membership-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 2px 20px;
+}
+.membership-intro {
+  margin-bottom: 20px;
+}
+.club-app .membership-availability {
+  font:
+    12px/1.5 "Geist Variable",
+    sans-serif;
+  color: var(--re-muted);
+  margin-top: 12px;
+  max-width: 46ch;
+}
+.membership-plans {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.membership-free {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  text-align: left;
+  width: 100%;
+  color: var(--re-ink);
+}
+.membership-radio {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid #ae965c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+[aria-pressed="true"] > .membership-radio::after {
+  content: "";
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #efd797;
+  box-shadow: inset -2px -2px 4px #94702e;
+}
+.membership-plan-copy {
+  flex: 1;
+  min-width: 0;
+}
+.membership-plan-copy > span:last-child {
+  display: block;
+  margin-top: 3px;
+  color: var(--re-muted);
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.2;
+}
+.membership-plan-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font:
+    600 24px/1.2 "Cormorant Garamond",
+    Georgia,
+    serif;
+}
+.membership-plan-name .re-badge {
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+.membership-free > strong {
+  font:
+    600 25px/1 "Cormorant Garamond",
+    Georgia,
+    serif;
+}
+.membership-club {
+  border: 2px solid #92763f;
+  border-radius: 23px;
+  padding: 16px;
+  background:
+    linear-gradient(180deg, #452b1480, #21130b9e),
+    url("../assets/fireside/walnut.webp") center / cover;
+  position: relative;
+}
+.membership-club::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #e6ca7b50;
+  border-radius: 17px;
+  pointer-events: none;
+}
+.membership-club.is-selected {
+  border-color: #e5c472;
+  box-shadow: 0 10px 28px #0004;
+}
+.membership-club-select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--re-ink);
+}
+.membership-medallion {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 3px solid #b18c40;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #ffedb4, #dbb758 65%, #a2792e);
+  color: #4b310f;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px #efd58a;
+}
+.membership-medallion svg {
+  width: 24px;
+  height: 24px;
+}
+.membership-club-name {
+  font-size: 31px;
+  line-height: 1;
+  flex: 1;
+}
+.membership-club-name > span {
+  display: block;
+  font:
+    11px/1.5 "Geist Variable",
+    sans-serif;
+  color: #e0d0aa;
+  margin-top: 5px;
+}
+.membership-price {
+  color: #f1d38b;
+  font-size: 30px;
+  line-height: 1;
+  white-space: nowrap;
+  text-align: right;
+}
+.membership-price small {
+  display: block;
+  margin-top: 7px;
+  font-size: 10px;
+  color: #ead9b5;
+}
+.membership-benefits {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+}
+.membership-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 0;
+  border-top: 1px solid #dbc08033;
+}
+.membership-feature-icon {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #ae8f4b7a;
+  border-radius: 50%;
+  background: #21150c80;
+  display: grid;
+  place-items: center;
+  color: #e7c783;
+  flex: none;
+}
+.membership-feature-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.membership-benefits li > div {
+  flex: 1;
+  min-width: 0;
+}
+.membership-benefits strong {
+  font:
+    600 19px/1.1 "Cormorant Garamond",
+    Georgia,
+    serif;
+  display: block;
+}
+.membership-benefits li > div > span {
+  font-size: 14px;
+  line-height: 1.2;
+  font-style: italic;
+  color: #e0d0af;
+  display: block;
+  margin-top: 4px;
+}
+.membership-tickets {
+  display: flex;
+  gap: 2px;
+  color: #edd085;
+}
+.membership-tickets svg {
+  width: 14px;
+  height: 16px;
+}
+.membership-swatches {
+  display: flex;
+  padding-left: 6px;
+}
+.membership-swatches i {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #c3a254;
+  border-radius: 50%;
+  margin-left: -6px;
+  background: #20583b;
+}
+.membership-swatches i:nth-child(2) {
+  background: #732b2a;
+}
+.membership-swatches i:nth-child(3) {
+  background: #1c4860;
+}
+.membership-plus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  color: #d3c8af;
+}
+.membership-plus > .membership-radio {
+  border-style: dashed;
+}
+.membership-plus > div {
+  flex: 1;
+}
+.membership-plus p {
+  margin-top: 4px;
+  color: var(--re-muted);
+  font-size: 15px;
+  font-style: italic;
+}
+.membership-plus-price {
+  text-align: right;
+  font-size: 20px;
+}
+.membership-plus-price small {
+  display: block;
+  max-width: 70px;
+  font-size: 10px;
+  color: var(--re-muted);
+}
+.membership-principles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+.membership-principles > div {
+  padding: 13px 12px;
+}
+.membership-principles h2 {
+  font:
+    500 11px/1.4 Cinzel,
+    Georgia,
+    serif;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  letter-spacing: 0.06em;
+  color: #e6c779;
+}
+.membership-principles svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.membership-principles p {
+  margin-top: 7px;
+  font-size: 16px;
+  line-height: 1.25;
+  color: #d4c7ab;
+}
+.membership-footer {
+  flex: none;
+  padding: 13px 0 max(5px, env(safe-area-inset-bottom));
+  border-top: 1px solid #bc9c5340;
+  background: #160d08;
+}
+.membership-footer .re-button {
+  width: 100%;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+}
+.membership-footer p {
+  text-align: center;
+  font:
+    11px/1.5 "Geist Variable",
+    sans-serif;
+  color: var(--re-muted);
+  margin-top: 7px;
+}
+.membership-continue-free {
+  min-height: 48px;
+  display: block;
+  margin: 0 auto;
+  padding: 7px 20px;
+  border: 0;
+  background: none;
+  color: #e6c779;
+  font:
+    500 12px Cinzel,
+    Georgia,
+    serif;
+  letter-spacing: 0.1em;
+}
+.membership-review > p {
+  font-size: 19px;
+  line-height: 1.4;
+  margin-top: 16px;
+}
+.membership-review > h3 {
+  margin-top: 16px;
+}
+@media (max-width: 374px) {
+  .re-membership {
+    padding-inline: 16px;
+  }
+  .membership-club {
+    padding: 14px 12px;
+  }
+  .membership-club-select {
+    gap: 8px;
+  }
+  .membership-medallion {
+    width: 34px;
+    height: 34px;
+  }
+  .membership-club-name {
+    font-size: 28px;
+  }
+  .membership-price {
+    font-size: 27px;
+  }
+  .membership-tickets {
+    display: none;
+  }
+}
+@media (min-width: 600px) and (orientation: landscape) {
+  .membership-top {
+    margin-bottom: 4px;
+  }
+  .membership-scroll {
+    display: grid;
+    grid-template-columns: minmax(200px, 0.85fr) minmax(340px, 1.35fr);
+    column-gap: 25px;
+    align-content: start;
+  }
+  .membership-intro {
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: 8px;
+  }
+  .membership-plans {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .membership-principles {
+    grid-column: 1;
+    grid-row: 2;
+    grid-template-columns: 1fr;
+    align-self: start;
+    margin: 0;
+  }
+  .membership-footer {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 18px;
+    align-items: center;
+    padding-block: 9px;
+  }
+  .membership-footer .re-button {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .membership-continue-free {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .membership-footer p {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 4px;
+  }
+  .membership-benefits {
+    margin-top: 12px;
+  }
+  .membership-benefits li {
+    padding-block: 8px;
+  }
+  .membership-club {
+    padding: 14px 16px;
+  }
+}

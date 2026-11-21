@@ -127,6 +127,10 @@ export function createApp(
     "/api/social",
     wrap(async (_req, res) => service.social(actor(res))),
   );
+  app.get(
+    "/api/members/:id/profile",
+    wrap(async (req, res) => service.memberProfile(actor(res), id(req))),
+  );
   app.post(
     "/api/friend-requests",
     wrap(async (req, res) => service.requestFriend(actor(res), body(req).memberId)),

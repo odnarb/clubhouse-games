@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Table 121 · Reimagined mockups</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #140b06; color: #f3e9d2; font: 17px/1.5 Georgia, 'Times New Roman', serif; }
+      header, main, footer { max-width: 1180px; margin: auto; padding: 32px 28px; }
+      .kicker { font: 600 11px/1 system-ui, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: #f1d38b; }
+      h1 { font-weight: 400; font-size: 46px; line-height: 1.05; margin: 12px 0 14px; }
+      h1 span { color: #e9bf69; }
+      h2 { font-weight: 400; font-size: 22px; margin: 6px 0 6px; }
+      p { color: rgb(243 233 210 / 0.75); max-width: 72ch; }
+      a { color: #f1d38b; text-underline-offset: 4px; }
+      .overview img { width: 100%; height: auto; border-radius: 14px; border: 1px solid rgb(241 211 139 / 0.25); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 40px 32px; margin-top: 28px; }
+      figure { margin: 0; }
+      figure img { display: block; width: 100%; height: auto; border-radius: 26px; border: 1px solid rgb(241 211 139 / 0.25); box-shadow: 0 24px 40px -24px #000; }
+      figcaption { margin-top: 14px; }
+      figcaption p { font-size: 15px; font-style: italic; margin: 0; }
+      .tag { display: inline-block; margin-bottom: 6px; padding: 2px 9px; border-radius: 99px; font: 600 10px/1.6 system-ui, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #f1d38b; border: 1px solid rgb(241 211 139 / 0.4); }
+      .future .tag { color: rgb(243 233 210 / 0.7); border-color: rgb(243 233 210 / 0.25); }
+      footer { border-top: 1px solid rgb(241 211 139 / 0.2); font-size: 15px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p class="kicker">Selected direction · Reimagined</p>
+      <h1>Table <span>121</span> new screens</h1>
+      <p>The seven screens from the selected-designs pack, redrawn in the Fireside Lodge style. Free play, paid access and earned skill stay visibly separate. Prices, allowances and player data are illustrative. Click any image to open it at full size.</p>
+      <p><a href="Table-121-Reimagined-Mockups.zip">Download everything (.zip)</a> · <a href="README.md">Read the notes</a></p>
+    </header>
+    <main>
+      <a class="overview" href="00-overview.png"><img src="00-overview.png" alt="All seven reimagined Table 121 screens on one sheet" /></a>
+      <div class="grid">
+        <figure><a href="01-membership.png"><img src="01-membership.png" alt="Membership screen" loading="lazy" /></a><figcaption><span class="tag">1A</span><h2>Membership</h2><p>Club as a walnut members’ card between Free and the planned Club Plus.</p></figcaption></figure>
+        <figure><a href="02-tournament-list.png"><img src="02-tournament-list.png" alt="Tournament list screen" loading="lazy" /></a><figcaption><span class="tag">2A</span><h2>Tournament discovery</h2><p>One open list. Each event shows its access, seat pips and an entry action.</p></figcaption></figure>
+        <figure><a href="03-entry-confirmation.png"><img src="03-entry-confirmation.png" alt="Entry confirmation sheet" loading="lazy" /></a><figcaption><span class="tag">3B</span><h2>Included-entry confirmation</h2><p>Two tickets become one before you commit.</p></figcaption></figure>
+        <figure><a href="04-player-profile-combined.png"><img src="04-player-profile-combined.png" alt="Player profile screen" loading="lazy" /></a><figcaption><span class="tag">4A + 4B</span><h2>Player profile</h2><p>Skill and results on felt, then structured sportsmanship out of 24.</p></figcaption></figure>
+        <figure><a href="05-friends-skill-rating.png"><img src="05-friends-skill-rating.png" alt="Friends screen with skill ratings" loading="lazy" /></a><figcaption><span class="tag">5B</span><h2>Friends &amp; skill rating</h2><p>Labelled Skill tokens. A solid, dashed or empty outline marks the status.</p></figcaption></figure>
+        <figure><a href="06-host-tournament.png"><img src="06-host-tournament.png" alt="Host a tournament screen" loading="lazy" /></a><figcaption><span class="tag">6B</span><h2>Host a tournament</h2><p>Free events beside Club seasons, with a bracket preview.</p></figcaption></figure>
+        <figure class="future"><a href="07-future-paid-entry-review.png"><img src="07-future-paid-entry-review.png" alt="Future paid-entry review, not available" loading="lazy" /></a><figcaption><span class="tag">7B · Future · not available</span><h2>Paid-entry review</h2><p>A printed receipt with the price and prize split. Confirm stays locked.</p></figcaption></figure>
+      </div>
+    </main>
+    <footer>
+      <p>Screens are 390 × 844 pt at 2× (780 × 1688 px). Built as code in <code>src/mockups/</code> of the Table 121 project. Static mockups only: interactions, landscape layouts and accessibility are not covered.</p>
+    </footer>
+  </body>
+</html>

@@ -160,6 +160,12 @@ test("HTTP API authenticates every API route, validates JSON, rejects disallowed
   const a = await (await request("/api/me")).json(),
     b = await (await request("/api/me", "dev:bob")).json();
   assert.notEqual(a.member.id, b.member.id);
+  assert.equal((await fetch(`${base}/api/members/${b.member.id}/profile`)).status, 401);
+  const publicProfile = await (await request(`/api/members/${b.member.id}/profile`)).json();
+  assert.equal(publicProfile.member.id, b.member.id);
+  assert.equal(publicProfile.skill.status, "unrated");
+  assert.equal(publicProfile.skill.value, null);
+  assert(!Object.hasOwn(publicProfile, "settings"));
   assert.equal((await fetch(`${base}/api/me/export`)).status, 401);
   const exported = await (await request(`/api/me/export?memberId=${b.member.id}`)).json();
   assert.equal(exported.account.id, a.member.id);

@@ -8,7 +8,21 @@ Version **0.2.2-mvp** is installed on the S10e, including the refined emerald/br
 
 The local launcher serves the connected game to private-network browsers without Auth0, Stripe or GCP configuration. It keeps the API/emulator on loopback and saves Firestore on controlled shutdown. See [docs/LOCAL-TESTING.md](docs/LOCAL-TESTING.md). Local test identities are separate from production authentication. The final guided-hints visual review is 9.2/10; 10/10 is an ambition, not a verified claim.
 
-## Local Wi-Fi MVP pass
+## Reimagined screen integration — November 21
+
+The supplied seven-screen pack is incorporated into the connected app. Design source, assumptions and verification are tracked in [docs/REIMAGINED-IMPLEMENTATION.md](docs/REIMAGINED-IMPLEMENTATION.md). These source changes are newer than the installed APK.
+
+| ID | Status | Delivered behavior / remaining gate |
+|---|---|---|
+| UI-01 | Implemented; browser verified | Walnut membership screen, planned Club/Club Plus offers and a free return path. No purchase or entitlement activation. |
+| UI-02 | Implemented; browser verified | Unified tournament discovery, seat pips, real free-entry confirmation, full-page hosting, and clearly unavailable member/paid entry previews. |
+| UI-03 | Implemented; browser verified | Friends and combined player profiles with separate skill, membership and presence; real history and tournament totals; existing account settings retained. |
+| DATA-01 | Implemented; Firestore tested | Viewer-authorized public profiles and Watch links; private history, blocks and suspension enforced. |
+| RATE-01 | Deferred; explicit unavailable state | Approve and implement a rating algorithm/calibration policy. All actual events remain casual; the server rejects rated creation until calculation exists. |
+| FEED-01 | Deferred; explicit unavailable state | Verified-opponent sportsmanship collection, reveal timing, moderation and profile summaries. No example feedback is presented as real. |
+| BILL-01 | Deferred; preview only | Final membership/allowance terms, store purchase flow, Stripe/webhooks, entry ledger and refunds. Existing accounts and entries remain free. |
+
+## Local Wi-Fi MVP verification
 
 | ID | Status | Delivered behavior / remaining gate |
 |---|---|---|

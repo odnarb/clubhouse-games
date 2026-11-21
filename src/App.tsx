@@ -12,8 +12,10 @@ function NativeLifecycle({ practice }: { practice: boolean }) {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const back = NativeApp.addListener("backButton", () => {
-      const event = new Event("table121:back", { cancelable: true });
-      if (!window.dispatchEvent(event)) return;
+      // Dispatch below window so modal/subview capture handlers run before the
+      // shell's bubble fallback, regardless of listener registration order.
+      const event = new Event("table121:back", { cancelable: true, bubbles: true });
+      if (!document.dispatchEvent(event)) return;
       const { nav } = getWorld();
       if (practice && nav.stack.length) goBack();
       else if (practice && nav.tab !== "lodge") openTab("lodge");
@@ -33,9 +35,13 @@ function NativeLifecycle({ practice }: { practice: boolean }) {
       stateChanged = true;
       updateActive(isActive);
     });
-    void NativeApp.getState().then(({ isActive }) => {
-      if (!disposed && !stateChanged) updateActive(isActive);
-    }).catch(() => { /* Document visibility remains the fallback. */ });
+    void NativeApp.getState()
+      .then(({ isActive }) => {
+        if (!disposed && !stateChanged) updateActive(isActive);
+      })
+      .catch(() => {
+        /* Document visibility remains the fallback. */
+      });
     return () => {
       disposed = true;
       void back.then((listener) => listener.remove());

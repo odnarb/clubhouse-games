@@ -3,6 +3,14 @@ import type { GameEvent, PegPair, Phase, Player, ShowStep } from "../src/game/en
 
 export type Seat = Player;
 export type Visibility = "public" | "friends" | "private";
+/** Rated creation is reserved; the current service accepts casual play only. */
+export type MatchType = "casual" | "rated";
+export type SkillRating = {
+  value: number | null;
+  status: "unrated" | "provisional" | "established";
+  ratedGames: number;
+  calculation: "not-active" | "active";
+};
 export type Membership = {
   tier: "free";
   role: "member" | "moderator" | "admin";
@@ -17,6 +25,8 @@ export type Member = {
   joinedAt: string;
   lastSeenAt: string;
   online: boolean;
+  membershipTier?: Membership["tier"];
+  skill?: SkillRating;
 };
 export type MemberSettings = {
   felt: "green" | "red" | "blue";
@@ -28,6 +38,24 @@ export type MemberSettings = {
   showOnline: boolean;
 };
 export type Stats = { played: number; won: number; lost: number; skunks: number };
+/** Viewer-specific projection: private activity and account settings are never exposed. */
+export type MemberProfile = {
+  member: Member;
+  membership: Pick<Membership, "tier">;
+  skill: SkillRating;
+  stats: Stats;
+  ratedStats: Stats;
+  tournamentStats: { played: number; won: number };
+  recentMatches: MatchRecord[];
+  sportsmanship: {
+    status: "not-active";
+    verifiedOpponents: number;
+    respectfulPlay: number;
+    wouldPlayAgain: number;
+  };
+  relationship: "self" | "friend" | "incoming" | "outgoing" | "none";
+  watchTableId: string | null;
+};
 export type Me = {
   member: Member;
   membership: Membership;
@@ -75,6 +103,7 @@ export type TableSummary = {
   updatedAt: string;
   gameNo: number;
   tournamentId: string | null;
+  matchType?: MatchType;
 };
 /** No deck, hidden hand, unshown crib, or future count steps are sent to clients. */
 export type PublicGame = {
@@ -123,6 +152,7 @@ export type MatchRecord = {
   skunk: boolean;
   reason: "completed" | "forfeit";
   completedAt: string;
+  matchType?: MatchType;
 };
 export type CreateTableInput = {
   requestId?: string;
@@ -130,6 +160,7 @@ export type CreateTableInput = {
   target: 61 | 121;
   visibility: Visibility;
   spectators: boolean;
+  matchType?: MatchType;
 };
 export type TableAction =
   | { type: "discard"; cardIds: string[] }
@@ -161,6 +192,7 @@ export type Tournament = {
   size: 4 | 8;
   target: 61 | 121;
   spectators: boolean;
+  matchType?: MatchType;
   entryFee: 0;
   status: "registering" | "running" | "complete" | "cancelled";
   entrants: Member[];
@@ -180,6 +212,7 @@ export type CreateTournamentInput = {
   size: 4 | 8;
   target: 61 | 121;
   spectators: boolean;
+  matchType?: MatchType;
   entryFee?: 0;
 };
 
@@ -232,6 +265,7 @@ export type MemberDataExport = {
     skunk: boolean;
     reason: "completed" | "forfeit";
     completedAt: string;
+    matchType?: MatchType;
   }[];
   tableIds: string[];
   tournamentIds: string[];
