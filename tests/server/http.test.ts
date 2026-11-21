@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import { createApp } from "../../server/app";
+import { createAuthenticator } from "../../server/auth";
+import { readConfig } from "../../server/config";
+import { MemoryStore } from "../../server/store";
+
+test("production configuration forbids development identities, memory storage and emulators", () => {
+  const base = { AUTH0_DOMAIN: "example.auth0.com", AUTH0_AUDIENCE: "https://api.table121.test" };
+  assert.throws(() =>
+    readConfig({
+      ...base,
+      NODE_ENV: "production",
+      DEV_AUTH_ENABLED: "true",
+      STORAGE_DRIVER: "memory",
+    }),
+  );
+  assert.throws(() => readConfig({ ...base, K_SERVICE: "api", STORAGE_DRIVER: "memory" }));
+  assert.throws(() =>
+    readConfig({ ...base, NODE_ENV: "production", FIRESTORE_EMULATOR_HOST: "127.0.0.1:8085" }),
+  );
+  assert.throws(() => readConfig({ DEV_AUTH_ENABLED: "true", STORAGE_DRIVER: "firestore" }));
+  assert.throws(() => readConfig({ ...base, CORS_ORIGINS: "*" }));
+  assert.equal(
+    readConfig({ ...base, NODE_ENV: "production", STORAGE_DRIVER: "firestore" }).storageDriver,
+    "firestore",
+  );
+});
+
+test("Auth0 JWT verification rejects wrong signature, issuer, audience, expiry and development tokens", async () => {
+  const pair = await generateKeyPair("RS256"),
+    jwk = await exportJWK(pair.publicKey);
+  jwk.kid = "test";
+  const config = readConfig({
+    AUTH0_DOMAIN: "example.auth0.com",
+    AUTH0_AUDIENCE: "https://api.table121.test",
+  });
+  const auth = createAuthenticator(config, createLocalJWKSet({ keys: [jwk] }));
+  const sign = (options: { issuer?: string; audience?: string; expires?: string } = {}) =>
+    new SignJWT({ name: "Alice" })
+      .setProtectedHeader({ alg: "RS256", kid: "test" })
+      .setSubject("auth0|alice")
+      .setIssuedAt()
+      .setIssuer(options.issuer ?? config.auth0Issuer)
+      .setAudience(options.audience ?? config.auth0Audience)
+      .setExpirationTime(options.expires ?? "5m")
+      .sign(pair.privateKey);
+  assert.equal((await auth(`Bearer ${await sign()}`)).subject, "auth0|alice");
+  for (const options of [
+    { issuer: "https://attacker.test/" },
+    { audience: "another-api" },
+    { expires: "-5m" },
+  ])
+    await assert.rejects(
+      auth(`Bearer ${await sign(options)}`),
+      (e: any) => e.code === "INVALID_TOKEN",
+    );
+  await assert.rejects(auth("Bearer dev:alice"), (e: any) => e.code === "INVALID_TOKEN");
+  await assert.rejects(auth(undefined), (e: any) => e.code === "AUTH_REQUIRED");
+  const token = await sign();
+  await assert.rejects(
+    auth(`Bearer ${token.slice(0, -8)}tampered`),
+    (e: any) => e.code === "INVALID_TOKEN",
+  );
+});
+
+test("HTTP API authenticates every API route, validates JSON, rejects disallowed origins and supports two users", async (t) => {
+  const config = readConfig({
+    DEV_AUTH_ENABLED: "true",
+    STORAGE_DRIVER: "memory",
+    CORS_ORIGINS: "http://localhost:5173",
+  });
+  const server = createApp(config, new MemoryStore()).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.on("listening", resolve));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  const request = async (path: string, token = "dev:alice", method = "GET", body?: unknown) =>
+    fetch(`${base}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  assert.equal((await fetch(`${base}/api/me`)).status, 401);
+  assert.equal((await fetch(`${base}/healthz`)).status, 200);
+  assert.equal(
+    (
+      await fetch(`${base}/api/me`, {
+        headers: { Origin: "https://evil.test", Authorization: "Bearer dev:alice" },
+      })
+    ).status,
+    403,
+  );
+  const a = await (await request("/api/me")).json(),
+    b = await (await request("/api/me", "dev:bob")).json();
+  assert.notEqual(a.member.id, b.member.id);
+  assert.equal((await fetch(`${base}/api/me/export`)).status, 401);
+  const exported = await (await request(`/api/me/export?memberId=${b.member.id}`)).json();
+  assert.equal(exported.account.id, a.member.id);
+  assert.equal(
+    (
+      await request("/api/operator/membership", "dev:alice", "POST", {
+        memberId: b.member.id,
+        status: "suspended",
+        role: "admin",
+      })
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await request("/api/me", "dev:alice", "PATCH", {
+        membership: { role: "admin", status: "active" },
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await (await request("/api/me")).json()).membership.role, "member");
+  const created = await request("/api/tables", "dev:alice", "POST", {
+    name: "HTTP table",
+    target: 61,
+    visibility: "public",
+    spectators: true,
+  });
+  assert.equal(created.status, 200);
+  const table = await created.json();
+  assert.equal(
+    (
+      await request(`/api/tables/${table.id}/join`, "dev:bob", "POST", {
+        requestId: "join-request-123",
+        revision: table.revision,
+      })
+    ).status,
+    200,
+  );
+  const secret = await (await request(`/api/tables/${table.id}`, "dev:alice")).json();
+  assert.equal(secret.game.ownHand.length, 6);
+  assert(!("deck" in secret.game));
+  assert.equal(
+    (
+      await fetch(`${base}/api/me`, {
+        method: "PATCH",
+        headers: { Authorization: "Bearer dev:alice", "Content-Type": "application/json" },
+        body: "{broken",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await request("/api/me", "dev:alice", "PATCH", { bio: "x".repeat(20000) })).status,
+    413,
+  );
+  assert.equal((await request("/api/reports", "dev:alice", "GET")).status, 404);
+  assert.equal((await request("/api/unknown")).status, 404);
+});

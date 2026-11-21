@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Preserve the original mark; native scaling keeps it inside adaptive masks. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="15%">
+    <bitmap
+        android:src="@drawable/table121_logo_v1"
+        android:gravity="fill"
+        android:filter="true" />
+</inset>

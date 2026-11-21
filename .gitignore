@@ -1,0 +1,45 @@
+node_modules/
+dist/
+build/
+.cache/
+.env*
+!.env.example
+!.env.*.example
+server-dist/
+functions-dist/
+deploy-config*.json
+!deploy-config.example.json
+*.keystore
+*.jks
+*.p12
+*.pem
+service-account*.json
+*credentials*.json
+*secret*.json
+.firebaserc
+.firebase/
+firebase-debug.log*
+.vite/
+vite.config.*.timestamp-*
+*.tsbuildinfo
+*-debug.log*
+logs/
+.npm-cache/
+.pnpm-store/
+artifacts/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+.figma/
+*.log
+.claude-replay.*
+.tmp-*
+/.figma/design-context/
+
+# Platform-managed agentplat state, not project source. In the
+# client-initiated single-repo workspace layout (make's `Path: "."` spec) the
+# repo root IS the workspace root, so these land inside this repo rather than
+# beside it.
+/.plugins/
+/.opencode-skills/

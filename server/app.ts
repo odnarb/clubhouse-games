@@ -1,0 +1,310 @@
+import express, { type ErrorRequestHandler, type Request, type Response } from "express";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { createAuthenticator, type Authenticate } from "./auth";
+import type { Config } from "./config";
+import { ApiFailure, requireThat } from "./errors";
+import { GameService } from "./service";
+import type { Store } from "./store";
+
+export function createApp(
+  config: Config,
+  store: Store,
+  authenticate: Authenticate = createAuthenticator(config),
+) {
+  const app = express(),
+    service = new GameService(store, undefined, config.adminSubjects);
+  app.disable("x-powered-by");
+  app.set("trust proxy", 1);
+  app.use((req, res, next) => {
+    const requestId = randomUUID();
+    res.locals.requestId = requestId;
+    res.setHeader("X-Request-Id", requestId);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "same-origin");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
+    const origin = req.headers.origin;
+    const sameOrigin = origin && origin === `${req.protocol}://${req.get("host")}`;
+    if (origin && !sameOrigin && !config.corsOrigins.includes(origin)) {
+      res.status(403).json({
+        error: { code: "ORIGIN_DENIED", message: "This app origin is not allowed.", requestId },
+      });
+      return;
+    }
+    if (origin) {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.vary("Origin");
+      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
+      res.setHeader("Access-Control-Max-Age", "600");
+    }
+    if (req.method === "OPTIONS") {
+      res.sendStatus(204);
+      return;
+    }
+    next();
+  });
+  app.use(express.json({ limit: "16kb", strict: true }));
+  app.get("/healthz", (_req, res) =>
+    res.json({
+      status: "ok",
+      service: "table121",
+      version: "0.2.0",
+      storage: store.kind,
+      auth: config.devAuth ? "development" : "auth0",
+    }),
+  );
+  // Per-instance defense, supplemented by transactional per-member mutation limits in GameService.
+  const traffic = new Map<string, { count: number; until: number }>();
+  app.use("/api", async (req, res, next) => {
+    try {
+      const identity = await authenticate(req.headers.authorization);
+      const time = Date.now(),
+        key = identity.subject,
+        bucket = traffic.get(key);
+      if (!bucket || bucket.until < time) traffic.set(key, { count: 1, until: time + 60000 });
+      else {
+        bucket.count++;
+        if (bucket.count > 300)
+          throw new ApiFailure(429, "RATE_LIMITED", "Please wait before trying again.");
+      }
+      if (traffic.size > 10000) for (const [k, v] of traffic) if (v.until < time) traffic.delete(k);
+      res.locals.memberId = await service.provision(identity);
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
+  const actor = (res: Response) => res.locals.memberId as string;
+  const id = (req: Request) => String(req.params.id);
+  const body = (req: Request) => {
+    requireThat(
+      req.body && typeof req.body === "object" && !Array.isArray(req.body),
+      400,
+      "INVALID_INPUT",
+      "A JSON object is required.",
+    );
+    return req.body;
+  };
+  const wrap =
+    (handler: (req: Request, res: Response) => Promise<unknown>) =>
+    async (req: Request, res: Response, next: express.NextFunction) => {
+      try {
+        const result = await handler(req, res);
+        if (!res.headersSent) res.json(result);
+      } catch (error) {
+        next(error);
+      }
+    };
+  app.get(
+    "/api/me",
+    wrap(async (_req, res) => service.me(actor(res))),
+  );
+  app.patch(
+    "/api/me",
+    wrap(async (req, res) => service.updateMe(actor(res), body(req))),
+  );
+  app.get(
+    "/api/me/export",
+    wrap(async (_req, res) => {
+      res.setHeader("Content-Disposition", 'attachment; filename="table121-member-data.json"');
+      return service.exportData(actor(res));
+    }),
+  );
+  app.get(
+    "/api/members",
+    wrap(async (req, res) => ({
+      members: await service.searchMembers(
+        actor(res),
+        typeof req.query.q === "string" ? req.query.q : "",
+      ),
+    })),
+  );
+  app.get(
+    "/api/social",
+    wrap(async (_req, res) => service.social(actor(res))),
+  );
+  app.post(
+    "/api/friend-requests",
+    wrap(async (req, res) => service.requestFriend(actor(res), body(req).memberId)),
+  );
+  app.post(
+    "/api/friend-requests/:id/respond",
+    wrap(async (req, res) => {
+      const input = body(req);
+      requireThat(typeof input.accept === "boolean", 400, "INVALID_INPUT", "Specify accept.");
+      return service.respondFriend(actor(res), id(req), input.accept);
+    }),
+  );
+  app.delete(
+    "/api/friends/:id",
+    wrap(async (req, res) => {
+      await service.removeFriend(actor(res), id(req));
+      return { ok: true };
+    }),
+  );
+  app.post(
+    "/api/blocks/:id",
+    wrap(async (req, res) => service.block(actor(res), id(req), true)),
+  );
+  app.delete(
+    "/api/blocks/:id",
+    wrap(async (req, res) => service.block(actor(res), id(req), false)),
+  );
+  app.get(
+    "/api/tables",
+    wrap(async (req, res) => ({
+      tables: await service.tables(actor(res), String(req.query.view ?? "public")),
+    })),
+  );
+  app.post(
+    "/api/tables",
+    wrap(async (req, res) => service.createTable(actor(res), body(req))),
+  );
+  app.get(
+    "/api/tables/:id",
+    wrap(async (req, res) => service.table(actor(res), id(req))),
+  );
+  app.post(
+    "/api/tables/:id/join",
+    wrap(async (req, res) => service.join(actor(res), id(req), body(req))),
+  );
+  app.post(
+    "/api/tables/:id/leave",
+    wrap(async (req, res) => service.leave(actor(res), id(req), body(req))),
+  );
+  app.post(
+    "/api/tables/:id/rematch",
+    wrap(async (req, res) => service.rematch(actor(res), id(req), body(req))),
+  );
+  app.post(
+    "/api/tables/:id/actions",
+    wrap(async (req, res) => service.action(actor(res), id(req), body(req))),
+  );
+  app.get(
+    "/api/tables/:id/chat",
+    wrap(async (req, res) => ({ messages: await service.messages(actor(res), id(req)) })),
+  );
+  app.post(
+    "/api/tables/:id/chat",
+    wrap(async (req, res) => service.sendMessage(actor(res), id(req), body(req))),
+  );
+  app.post(
+    "/api/tables/:id/invites",
+    wrap(async (req, res) => service.invite(actor(res), id(req), body(req).memberId)),
+  );
+  app.post(
+    "/api/invites/:id/respond",
+    wrap(async (req, res) => {
+      const input = body(req);
+      requireThat(typeof input.accept === "boolean", 400, "INVALID_INPUT", "Specify accept.");
+      return service.respondInvite(actor(res), id(req), input.accept);
+    }),
+  );
+  app.get(
+    "/api/history",
+    wrap(async (_req, res) => ({ history: await service.history(actor(res)) })),
+  );
+  app.post(
+    "/api/reports",
+    wrap(async (req, res) => service.report(actor(res), body(req))),
+  );
+  app.get(
+    "/api/tournaments",
+    wrap(async (_req, res) => ({ tournaments: await service.tournaments(actor(res)) })),
+  );
+  app.post(
+    "/api/tournaments",
+    wrap(async (req, res) => service.createTournament(actor(res), body(req))),
+  );
+  app.get(
+    "/api/tournaments/:id",
+    wrap(async (req, res) => service.tournament(actor(res), id(req))),
+  );
+  app.post(
+    "/api/tournaments/:id/register",
+    wrap(async (req, res) => service.tournamentRegistration(actor(res), id(req), true)),
+  );
+  app.post(
+    "/api/tournaments/:id/withdraw",
+    wrap(async (req, res) => service.tournamentRegistration(actor(res), id(req), false)),
+  );
+  app.post(
+    "/api/tournaments/:id/start",
+    wrap(async (req, res) => service.startTournament(actor(res), id(req))),
+  );
+  app.post(
+    "/api/tournaments/:id/invites",
+    wrap(async (req, res) => service.tournamentInvite(actor(res), id(req), body(req).memberId)),
+  );
+  app.use("/api", (_req, res) =>
+    res.status(404).json({
+      error: {
+        code: "NOT_FOUND",
+        message: "API route not found.",
+        requestId: res.locals.requestId,
+      },
+    }),
+  );
+  const dist = path.resolve("dist");
+  if (existsSync(path.join(dist, "index.html"))) {
+    app.use(
+      express.static(dist, {
+        index: false,
+        maxAge: "1h",
+        setHeaders(res, file) {
+          if (file.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache");
+        },
+      }),
+    );
+    app.get("/{*path}", (_req, res) => {
+      res.setHeader("Cache-Control", "no-cache");
+      res.sendFile(path.join(dist, "index.html"));
+    });
+  }
+  const onError: ErrorRequestHandler = (error, _req, res, _next) => {
+    if (res.headersSent) return;
+    const known = error instanceof ApiFailure;
+    const status = known
+      ? error.status
+      : error?.type === "entity.too.large"
+        ? 413
+        : error instanceof SyntaxError
+          ? 400
+          : 500;
+    if (status === 429) res.setHeader("Retry-After", "60");
+    if (status >= 500)
+      console.error(
+        JSON.stringify({
+          severity: "ERROR",
+          requestId: res.locals.requestId,
+          message: "API request failed",
+          errorName: error?.name ?? "Error",
+        }),
+      );
+    res.status(status).json({
+      error: {
+        code: known
+          ? error.code
+          : status === 413
+            ? "REQUEST_TOO_LARGE"
+            : status === 400
+              ? "INVALID_JSON"
+              : "SERVER_ERROR",
+        message: known
+          ? error.message
+          : status === 413
+            ? "Request is too large."
+            : status === 400
+              ? "Invalid JSON request."
+              : "Something went wrong. Please try again.",
+        requestId: res.locals.requestId,
+      },
+    });
+  };
+  app.use(onError);
+  return app;
+}

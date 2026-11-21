@@ -1,0 +1,13 @@
+# Keep this small app cloneable/buildable without a separate LFS install.
+# Generated builds, APKs and caches are ignored; source art is under 3 MB/file.
+* text=auto
+*.sh text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.jar binary

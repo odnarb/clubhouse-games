@@ -1,0 +1,105 @@
+[CmdletBinding()]
+param(
+  [string]$NodeDirectory,
+  [string]$SdkPath = (Join-Path $env:LOCALAPPDATA 'Android/Sdk'),
+  [string]$JavaHome = $env:JAVA_HOME,
+  [switch]$UseWindowsTrustStore,
+  [switch]$SkipWebBuild
+)
+
+$ErrorActionPreference = 'Stop'
+$projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$androidRoot = Join-Path $projectRoot 'android'
+$cacheRoot = Join-Path $projectRoot '.cache'
+$artifactRoot = Join-Path $projectRoot 'artifacts'
+
+function Invoke-Checked {
+  param([string]$Program, [string[]]$Arguments)
+  & $Program @Arguments
+  if ($LASTEXITCODE -ne 0) {
+    throw "$Program failed with exit code $LASTEXITCODE."
+  }
+}
+
+if ($NodeDirectory) {
+  $nodeExe = Join-Path $NodeDirectory 'node.exe'
+} else {
+  $nodeExe = (Get-Command node -ErrorAction Stop).Source
+  $NodeDirectory = Split-Path -Parent $nodeExe
+}
+if (-not (Test-Path -LiteralPath $nodeExe)) { throw "Node was not found at $nodeExe." }
+$nodeMajor = [int]((& $nodeExe -p 'process.versions.node.split(".")[0]') | Select-Object -Last 1)
+if ($nodeMajor -lt 22) { throw 'Capacitor 8 needs Node 22 or newer. Pass -NodeDirectory with a current Node installation.' }
+if (-not $JavaHome) { throw 'Set JAVA_HOME or pass -JavaHome pointing to JDK 21.' }
+$javaExe = Join-Path $JavaHome 'bin/java.exe'
+$keytoolExe = Join-Path $JavaHome 'bin/keytool.exe'
+if (-not (Test-Path -LiteralPath $javaExe)) { throw "Java was not found at $javaExe." }
+if (-not (Test-Path -LiteralPath (Join-Path $SdkPath 'platforms/android-36/android.jar'))) {
+  throw "Android API 36 is required in $SdkPath. Pass -SdkPath for the complete SDK installation."
+}
+$capacitorCli = Join-Path $projectRoot 'node_modules/@capacitor/cli/bin/capacitor'
+$viteCli = Join-Path $projectRoot 'node_modules/vite/bin/vite.js'
+$typescriptCli = Join-Path $projectRoot 'node_modules/typescript/bin/tsc'
+if (-not (Test-Path -LiteralPath $capacitorCli)) { throw 'Dependencies are missing. Run npm ci with Node 22+ first.' }
+
+$priorEnvironment = @{}
+foreach ($name in 'PATH','JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_USER_HOME','GRADLE_USER_HOME') {
+  $priorEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
+
+Push-Location $projectRoot
+try {
+  $env:PATH = "$NodeDirectory;$($priorEnvironment['PATH'])"
+  $env:JAVA_HOME = $JavaHome
+  $env:ANDROID_HOME = $SdkPath
+  $env:ANDROID_SDK_ROOT = $SdkPath
+  $env:ANDROID_USER_HOME = Join-Path $cacheRoot 'android'
+  $env:GRADLE_USER_HOME = Join-Path $cacheRoot 'gradle'
+  New-Item -ItemType Directory -Force -Path $cacheRoot,$artifactRoot,$env:ANDROID_USER_HOME,$env:GRADLE_USER_HOME | Out-Null
+
+  if (-not $SkipWebBuild) {
+    Invoke-Checked $nodeExe @($typescriptCli, '--noEmit')
+    Invoke-Checked $nodeExe @($viteCli, 'build')
+  }
+  if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'dist/index.html'))) {
+    throw 'dist/index.html is missing. Build the web application before packaging.'
+  }
+  if (-not (Test-Path -LiteralPath $androidRoot)) {
+    Invoke-Checked $nodeExe @($capacitorCli, 'add', 'android')
+  }
+  $localProperties = Join-Path $androidRoot 'local.properties'
+  [IO.File]::WriteAllText($localProperties, "sdk.dir=$($SdkPath.Replace('\','/'))`n", [Text.UTF8Encoding]::new($false))
+  Invoke-Checked $nodeExe @($capacitorCli, 'sync', 'android')
+
+  $signingDirectory = Join-Path $cacheRoot 'signing'
+  $debugKeystore = Join-Path $signingDirectory 'table121-debug.keystore'
+  New-Item -ItemType Directory -Force -Path $signingDirectory | Out-Null
+  if (-not (Test-Path -LiteralPath $debugKeystore)) {
+    Invoke-Checked $keytoolExe @('-genkeypair','-keystore',$debugKeystore,'-storepass','android','-keypass','android','-alias','androiddebugkey','-dname','CN=Android Debug,O=Android,C=US','-keyalg','RSA','-keysize','2048','-validity','10000')
+  }
+
+  Push-Location $androidRoot
+  try {
+    $gradleArguments = @('--no-daemon','--console=plain','assembleDebug')
+    if ($UseWindowsTrustStore) {
+      $gradleArguments += @('-Djavax.net.ssl.trustStoreType=Windows-ROOT','-Djavax.net.ssl.trustStore=NONE')
+    }
+    Invoke-Checked (Join-Path $androidRoot 'gradlew.bat') $gradleArguments
+  } finally {
+    Pop-Location
+  }
+
+  $sourceApk = Join-Path $androidRoot 'app/build/outputs/apk/debug/app-debug.apk'
+  $destinationApk = Join-Path $artifactRoot 'Table121-MVP-debug.apk'
+  Copy-Item -LiteralPath $sourceApk -Destination $destinationApk -Force
+  Invoke-Checked (Join-Path $SdkPath 'build-tools/36.0.0/apksigner.bat') @('verify','--verbose',$destinationApk)
+  $hash = (Get-FileHash -LiteralPath $destinationApk -Algorithm SHA256).Hash.ToLowerInvariant()
+  [IO.File]::WriteAllText((Join-Path $artifactRoot 'Table121-MVP-debug.apk.sha256'), "$hash  Table121-MVP-debug.apk`n", [Text.UTF8Encoding]::new($false))
+  Write-Output "APK: $destinationApk"
+  Write-Output "SHA-256: $hash"
+} finally {
+  Pop-Location
+  foreach ($name in $priorEnvironment.Keys) {
+    [Environment]::SetEnvironmentVariable($name, $priorEnvironment[$name], 'Process')
+  }
+}

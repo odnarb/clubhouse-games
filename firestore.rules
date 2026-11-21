@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Auth0 clients use the authorized Cloud Run API. Never expose game documents,
+    // hidden hands, membership roles, or the admin service credential to clients.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,116 @@
+import type { GameState, Player } from "../src/game/engine";
+import type { MemberSettings, Membership, Stats, Visibility } from "../shared/protocol";
+
+export type MemberDoc = {
+  id: string;
+  authSubject: string;
+  displayName: string;
+  handle: string;
+  bio: string;
+  joinedAt: string;
+  lastSeenAt: string;
+  membership: Membership;
+  settings: MemberSettings;
+  stats: Stats;
+  blockedMemberIds: string[];
+};
+export type FriendshipDoc = {
+  id: string;
+  memberIds: string[];
+  fromId: string;
+  toId: string;
+  status: "pending" | "accepted" | "declined";
+  createdAt: string;
+  updatedAt: string;
+};
+export type InviteDoc = {
+  id: string;
+  tableId: string;
+  fromId: string;
+  toId: string;
+  status: "pending" | "accepted" | "declined" | "expired";
+  createdAt: string;
+  expiresAt: string;
+};
+export type Processed = { actorId: string; fingerprint: string };
+export type TableDoc = {
+  id: string;
+  name: string;
+  hostId: string;
+  visibility: Visibility;
+  target: 61 | 121;
+  spectators: boolean;
+  status: "waiting" | "playing" | "finished" | "closed";
+  seats: Record<Player, string | null>;
+  memberIds: string[];
+  invitedMemberIds: string[];
+  game: GameState | null;
+  revision: number;
+  gameNo: number;
+  settledGameNo: number;
+  acknowledged: Player[];
+  rematchRequested: Player[];
+  endReason: "completed" | "forfeit" | null;
+  createdAt: string;
+  updatedAt: string;
+  processed: Record<string, Processed>;
+  tournamentId: string | null;
+};
+export type MessageDoc = {
+  id: string;
+  tableId: string;
+  fromId: string;
+  text: string;
+  createdAt: string;
+};
+export type ReportDoc = {
+  id: string;
+  fromId: string;
+  memberId: string;
+  tableId: string | null;
+  reason: string;
+  status: "open" | "reviewed" | "dismissed";
+  createdAt: string;
+  reviewedAt?: string;
+  operatorLabel?: string;
+  reviewNote?: string;
+};
+export type RecordDoc = {
+  id: string;
+  memberId: string;
+  tableId: string;
+  gameNo: number;
+  opponentId: string;
+  you: number;
+  them: number;
+  won: boolean;
+  skunk: boolean;
+  reason: "completed" | "forfeit";
+  completedAt: string;
+};
+export type TournamentMatchDoc = {
+  id: string;
+  tableId: string;
+  playerIds: [string, string];
+  winnerId: string | null;
+  scores: [number, number] | null;
+};
+export type TournamentDoc = {
+  id: string;
+  name: string;
+  hostId: string;
+  visibility: Visibility;
+  size: 4 | 8;
+  target: 61 | 121;
+  spectators: boolean;
+  entryFee: 0;
+  status: "registering" | "running" | "complete";
+  entrantIds: string[];
+  invitedMemberIds: string[];
+  // Firestore cannot store arrays directly inside arrays.
+  rounds: { matches: TournamentMatchDoc[] }[];
+  championId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  revision: number;
+};

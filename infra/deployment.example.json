@@ -1,0 +1,15 @@
+{
+  "projectId": "YOUR_GCP_PROJECT_ID",
+  "region": "us-central1",
+  "firestoreLocation": "us-central1",
+  "artifactRepository": "table121",
+  "cloudRunService": "table121-api",
+  "maintenanceFunction": "table121-maintenance",
+  "auth0Domain": "YOUR_TENANT.auth0.com",
+  "auth0Audience": "https://table121.example/api",
+  "webClientId": "YOUR_AUTH0_SPA_CLIENT_ID",
+  "nativeClientId": "YOUR_AUTH0_NATIVE_CLIENT_ID",
+  "webOrigin": "https://YOUR_CLOUD_RUN_OR_CUSTOM_DOMAIN",
+  "membership": "free",
+  "billing": "not-enabled"
+}
