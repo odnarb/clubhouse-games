@@ -103,6 +103,14 @@ export function createApp(
     "/api/me",
     wrap(async (_req, res) => service.me(actor(res))),
   );
+  app.get(
+    "/api/coach",
+    wrap(async (_req, res) => service.coachUsage(actor(res))),
+  );
+  app.post(
+    "/api/tables/:id/coach",
+    wrap(async (req, res) => service.coach(actor(res), id(req), body(req))),
+  );
   app.patch(
     "/api/me",
     wrap(async (req, res) => service.updateMe(actor(res), body(req))),

@@ -1,0 +1,152 @@
+.coach-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  color: var(--re-brass, #e8c879);
+  background: #173327;
+  border: 1px solid #b59b5e66;
+  border-radius: 10px;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.coach-open svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.coach-open-compact {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: none;
+}
+.coach-open:hover {
+  background: #234735;
+}
+.coach-open:focus-visible,
+.coach-content summary:focus-visible {
+  outline: 2px solid #e8c879;
+  outline-offset: 4px;
+}
+.coach-content {
+  color: #f3e9d2;
+}
+.club-dialog .coach-intro {
+  margin: 0 0 24px;
+  font:
+    24px/1.2 "Cormorant Garamond",
+    Georgia,
+    serif;
+}
+.coach-allowance {
+  display: grid;
+  gap: 5px;
+  padding: 16px 0;
+  border-block: 1px solid #b59b5e50;
+}
+.coach-allowance strong {
+  font:
+    16px/1.3 "Cinzel",
+    Georgia,
+    serif;
+  color: #e8c879;
+}
+.coach-allowance span {
+  font:
+    16px/1.5 "Geist Variable",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.coach-allowance small,
+.club-dialog .coach-footnote {
+  color: #c5b99c;
+  font:
+    12px/1.6 "Geist Variable",
+    sans-serif;
+}
+.coach-unavailable {
+  margin: 22px 0;
+}
+.coach-unavailable h3,
+.coach-answer h3 {
+  color: #f3e9d2;
+  font:
+    600 24px/1.18 "Cormorant Garamond",
+    Georgia,
+    serif;
+  margin: 0 0 12px;
+}
+.club-dialog .coach-unavailable p,
+.club-dialog .coach-answer p,
+.club-dialog p.coach-unavailable {
+  font:
+    400 16px/1.55 "Geist Variable",
+    sans-serif;
+  margin: 12px 0;
+}
+.coach-answer {
+  margin: 24px 0;
+}
+.coach-answer details {
+  margin-top: 22px;
+  border-top: 1px solid #b59b5e50;
+}
+.coach-answer summary {
+  min-height: 44px;
+  padding: 12px 0;
+  color: #e8c879;
+  cursor: pointer;
+  font:
+    14px/1.5 "Geist Variable",
+    sans-serif;
+}
+.coach-answer ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.coach-answer li {
+  display: grid;
+  gap: 5px;
+  padding: 10px 0;
+  font:
+    13px/1.5 "Geist Variable",
+    sans-serif;
+}
+.coach-answer li strong {
+  color: #c5b99c;
+  font-weight: 400;
+}
+.coach-ask {
+  width: 100%;
+  margin-top: 18px;
+  min-height: 48px;
+}
+.coach-retry-note {
+  font:
+    13px/1.6 "Geist Variable",
+    sans-serif;
+  color: #c5b99c;
+}
+.club-dialog .coach-footnote {
+  margin: 22px 0 0;
+}
+@media (min-width: 700px) and (orientation: landscape) {
+  .club-dialog:has(.coach-content) {
+    max-width: 680px;
+  }
+  .coach-allowance {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .coach-allowance small {
+    grid-column: 2;
+  }
+}

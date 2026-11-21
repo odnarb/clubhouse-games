@@ -38,13 +38,35 @@ export class ClubApi {
         method,
         headers: {
           Authorization: `Bearer ${token}`,
+          Accept: "application/json",
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
         credentials: "omit",
       });
-      const payload = response.status === 204 ? null : await response.json().catch(() => null);
+      let payload: any = null;
+      if (response.status !== 204) {
+        try {
+          payload = await response.json();
+        } catch (error) {
+          // A response interrupted during navigation must not become typed null data.
+          // Keep successful-but-unreadable mutations retryable with their original key.
+          if (controller.signal.aborted) throw error;
+          if (response.ok)
+            throw new ApiFailure(
+              0,
+              "invalid_response",
+              "The clubhouse response was incomplete. Please try again.",
+            );
+        }
+        if (response.ok && payload === null)
+          throw new ApiFailure(
+            0,
+            "invalid_response",
+            "The clubhouse response was incomplete. Please try again.",
+          );
+      }
       if (!response.ok)
         throw new ApiFailure(
           response.status,

@@ -7,6 +7,70 @@ import { createAuthenticator } from "../../server/auth";
 import { readConfig } from "../../server/config";
 import { MemoryStore } from "../../server/store";
 import { ClubApi, ApiFailure as ClientFailure } from "../../src/mvp/api";
+import { GameService } from "../../server/service";
+import type { MemberDoc } from "../../server/model";
+
+test("coach HTTP routes enforce auth and paid tiers without accepting client-supplied tier or hand", async (t) => {
+  const store = new MemoryStore();
+  const service = new GameService(store);
+  const a = await service.provision({ subject: "dev:coach_http_a" });
+  const b = await service.provision({ subject: "dev:coach_http_b" });
+  const created = await service.createTable(a, {
+    name: "Coaching test",
+    target: 61,
+    visibility: "public",
+    spectators: true,
+  });
+  await service.join(b, created.id, { requestId: "coach-join-http" });
+  const table = await service.table(a, created.id);
+  const server = createApp(
+    readConfig({ DEV_AUTH_ENABLED: "true", STORAGE_DRIVER: "memory" }),
+    store,
+  ).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.on("listening", resolve));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  const headers = { Authorization: "Bearer dev:coach_http_a", "Content-Type": "application/json" };
+  assert.equal((await fetch(`${base}/api/coach`)).status, 401);
+  assert.equal((await (await fetch(`${base}/api/coach`, { headers })).json()).limit, 0);
+  const url = `${base}/api/tables/${table.id}/coach`;
+  const denied = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      requestId: "coach-http-request",
+      revision: table.revision,
+      tier: "pro",
+      ownHand: [],
+    }),
+  });
+  assert.equal(denied.status, 403);
+  assert.equal((await denied.json()).error.code, "COACH_MEMBERSHIP_REQUIRED");
+  await store.transact(async (tx) => {
+    const member = (await tx.get<MemberDoc>("members", a))!;
+    tx.set("members", a, { ...member, membership: { ...member.membership, tier: "plus" } });
+  });
+  const response = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      requestId: "coach-http-request",
+      revision: table.revision,
+      tier: "pro",
+      ownHand: [],
+    }),
+  });
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.usage.limit, 20);
+  assert.equal(payload.usage.used, 1);
+  assert.equal(payload.advice.action, "discard");
+  assert(
+    payload.advice.cardIds.every((id: string) =>
+      table.game!.ownHand.some((card) => card.id === id),
+    ),
+  );
+});
 
 test("production configuration forbids development identities, memory storage and emulators", () => {
   const base = { AUTH0_DOMAIN: "example.auth0.com", AUTH0_AUDIENCE: "https://api.table121.test" };
@@ -85,36 +149,79 @@ test("Auth0 JWT verification rejects wrong signature, issuer, audience, expiry a
 
 test("creation retries recover a lost successful HTTP response without duplicating tables or tournaments", async (t) => {
   const store = new MemoryStore();
-  const server = createApp(readConfig({ DEV_AUTH_ENABLED: "true", STORAGE_DRIVER: "memory" }), store).listen(0, "127.0.0.1");
+  const server = createApp(
+    readConfig({ DEV_AUTH_ENABLED: "true", STORAGE_DRIVER: "memory" }),
+    store,
+  ).listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.on("listening", resolve));
   t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
   const base = `http://127.0.0.1:${(server.address() as any).port}`;
   for (const [collection, body] of [
-    ["tables", { requestId: "lost-table-response", name: "One table", target: 61, visibility: "private", spectators: true }],
-    ["tournaments", { requestId: "lost-tourney-response", name: "One tournament", target: 61, visibility: "private", spectators: true, size: 4 }],
+    [
+      "tables",
+      {
+        requestId: "lost-table-response",
+        name: "One table",
+        target: 61,
+        visibility: "private",
+        spectators: true,
+      },
+    ],
+    [
+      "tournaments",
+      {
+        requestId: "lost-tourney-response",
+        name: "One tournament",
+        target: 61,
+        visibility: "private",
+        spectators: true,
+        size: 4,
+      },
+    ],
   ] as const) {
     let loseResponse = true;
-    const api = new ClubApi(base, async () => "dev:retry-player", async (url, init) => {
-      const response = await fetch(url, init);
-      if (loseResponse) {
-        loseResponse = false;
-        assert.equal(response.status, 200, "the server committed the first creation");
-        await response.arrayBuffer();
-        throw new TypeError("Simulated response loss after the server committed");
-      }
-      return response;
-    });
-    await assert.rejects(api.request(`/api/${collection}`, { method: "POST", body }),
-      (error: unknown) => error instanceof ClientFailure && error.code === "connection_failed");
+    const api = new ClubApi(
+      base,
+      async () => "dev:retry-player",
+      async (url, init) => {
+        const response = await fetch(url, init);
+        if (loseResponse) {
+          loseResponse = false;
+          assert.equal(response.status, 200, "the server committed the first creation");
+          await response.arrayBuffer();
+          throw new TypeError("Simulated response loss after the server committed");
+        }
+        return response;
+      },
+    );
+    await assert.rejects(
+      api.request(`/api/${collection}`, { method: "POST", body }),
+      (error: unknown) => error instanceof ClientFailure && error.code === "connection_failed",
+    );
     assert.equal((await store.list(collection)).length, 1);
-    const recovered = await api.request<{ id: string }>(`/api/${collection}`, { method: "POST", body });
-    const repeated = await api.request<{ id: string }>(`/api/${collection}`, { method: "POST", body });
+    const recovered = await api.request<{ id: string }>(`/api/${collection}`, {
+      method: "POST",
+      body,
+    });
+    const repeated = await api.request<{ id: string }>(`/api/${collection}`, {
+      method: "POST",
+      body,
+    });
     assert.equal(recovered.id, repeated.id);
     assert.equal((await store.list(collection)).length, 1);
-    await assert.rejects(api.request(`/api/${collection}`, { method: "POST", body: { ...body, name: "Changed options" } }),
-      (error: unknown) => error instanceof ClientFailure && error.status === 409 && error.code === "IDEMPOTENCY_CONFLICT");
+    await assert.rejects(
+      api.request(`/api/${collection}`, {
+        method: "POST",
+        body: { ...body, name: "Changed options" },
+      }),
+      (error: unknown) =>
+        error instanceof ClientFailure &&
+        error.status === 409 &&
+        error.code === "IDEMPOTENCY_CONFLICT",
+    );
   }
-  for (const bucket of await store.list<{ count: number }>("rateLimits")) assert.equal(bucket.count, 1);
+  for (const bucket of await store.list<{ count: number }>("rateLimits"))
+    assert.equal(bucket.count, 1);
 });
 
 test("HTTP API authenticates every API route, validates JSON, rejects disallowed origins and supports two users", async (t) => {
@@ -135,15 +242,29 @@ test("HTTP API authenticates every API route, validates JSON, rejects disallowed
     });
   assert.equal((await fetch(`${base}/api/me`)).status, 401);
   assert.equal((await fetch(`${base}/healthz`)).status, 200);
-  const proxied = await new Promise<{ status: number | undefined; origin: string | string[] | undefined }>((resolve, reject) => {
-    const request = httpRequest(`${base}/api/me`, { headers: {
-      host: "192.168.1.42:5173",
-      origin: "http://192.168.1.42:5173",
-      authorization: "Bearer dev:lan-player",
-    } }, (response) => {
-      response.resume();
-      response.once("end", () => resolve({ status: response.statusCode, origin: response.headers["access-control-allow-origin"] }));
-    });
+  const proxied = await new Promise<{
+    status: number | undefined;
+    origin: string | string[] | undefined;
+  }>((resolve, reject) => {
+    const request = httpRequest(
+      `${base}/api/me`,
+      {
+        headers: {
+          host: "192.168.1.42:5173",
+          origin: "http://192.168.1.42:5173",
+          authorization: "Bearer dev:lan-player",
+        },
+      },
+      (response) => {
+        response.resume();
+        response.once("end", () =>
+          resolve({
+            status: response.statusCode,
+            origin: response.headers["access-control-allow-origin"],
+          }),
+        );
+      },
+    );
     request.once("error", reject);
     request.end();
   });
@@ -223,17 +344,39 @@ test("HTTP API authenticates every API route, validates JSON, rejects disallowed
     413,
   );
   assert.equal((await request("/api/reports", "dev:alice", "GET")).status, 404);
-  const event = await (await request("/api/tournaments", "dev:alice", "POST", {
-    name: "HTTP invitation cup", target: 61, size: 4, visibility: "private", spectators: true,
-  })).json();
-  assert.equal((await request(`/api/tournaments/${event.id}/invites`, "dev:alice", "POST", { memberId: b.member.id })).status, 200);
+  const event = await (
+    await request("/api/tournaments", "dev:alice", "POST", {
+      name: "HTTP invitation cup",
+      target: 61,
+      size: 4,
+      visibility: "private",
+      spectators: true,
+    })
+  ).json();
+  assert.equal(
+    (
+      await request(`/api/tournaments/${event.id}/invites`, "dev:alice", "POST", {
+        memberId: b.member.id,
+      })
+    ).status,
+    200,
+  );
   const social = await (await request("/api/social", "dev:bob")).json();
-  assert.deepEqual(social.tournamentInvites.map((value: { id: string }) => value.id), [event.id]);
-  assert.equal((await request(`/api/tournaments/${event.id}/cancel`, "dev:bob", "POST", {})).status, 403);
+  assert.deepEqual(
+    social.tournamentInvites.map((value: { id: string }) => value.id),
+    [event.id],
+  );
+  assert.equal(
+    (await request(`/api/tournaments/${event.id}/cancel`, "dev:bob", "POST", {})).status,
+    403,
+  );
   const cancelled = await request(`/api/tournaments/${event.id}/cancel`, "dev:alice", "POST", {});
   assert.equal(cancelled.status, 200);
   assert.equal((await cancelled.json()).status, "cancelled");
-  assert.equal((await request(`/api/tournaments/${event.id}/start`, "dev:alice", "POST", {})).status, 409);
+  assert.equal(
+    (await request(`/api/tournaments/${event.id}/start`, "dev:alice", "POST", {})).status,
+    409,
+  );
   assert.deepEqual((await (await request("/api/social", "dev:bob")).json()).tournamentInvites, []);
   assert.equal((await request("/api/unknown")).status, 404);
 });

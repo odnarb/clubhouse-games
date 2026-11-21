@@ -4,6 +4,7 @@ param(
   [string]$SdkPath = (Join-Path $env:LOCALAPPDATA 'Android/Sdk'),
   [string]$JavaHome = $env:JAVA_HOME,
   [switch]$UseWindowsTrustStore,
+  [string]$LocalServerUrl,
   [switch]$SkipWebBuild
 )
 
@@ -43,12 +44,14 @@ $typescriptCli = Join-Path $projectRoot 'node_modules/typescript/bin/tsc'
 if (-not (Test-Path -LiteralPath $capacitorCli)) { throw 'Dependencies are missing. Run npm ci with Node 22+ first.' }
 
 $priorEnvironment = @{}
-foreach ($name in 'PATH','JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_USER_HOME','GRADLE_USER_HOME') {
+foreach ($name in 'PATH','JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_USER_HOME','GRADLE_USER_HOME','TABLE121_LOCAL_SERVER_URL') {
   $priorEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 
 Push-Location $projectRoot
 try {
+  # Clear an inherited local URL unless this build explicitly requests local testing.
+  $env:TABLE121_LOCAL_SERVER_URL = $LocalServerUrl
   $env:PATH = "$NodeDirectory;$($priorEnvironment['PATH'])"
   $env:JAVA_HOME = $JavaHome
   $env:ANDROID_HOME = $SdkPath
@@ -90,11 +93,16 @@ try {
   }
 
   $sourceApk = Join-Path $androidRoot 'app/build/outputs/apk/debug/app-debug.apk'
-  $destinationApk = Join-Path $artifactRoot 'Table121-MVP-debug.apk'
+  $artifactName = if ($LocalServerUrl) { 'Table121-Local-debug.apk' } else { 'Table121-MVP-debug.apk' }
+  $destinationApk = Join-Path $artifactRoot $artifactName
   Copy-Item -LiteralPath $sourceApk -Destination $destinationApk -Force
   Invoke-Checked (Join-Path $SdkPath 'build-tools/36.0.0/apksigner.bat') @('verify','--verbose',$destinationApk)
   $hash = (Get-FileHash -LiteralPath $destinationApk -Algorithm SHA256).Hash.ToLowerInvariant()
-  [IO.File]::WriteAllText((Join-Path $artifactRoot 'Table121-MVP-debug.apk.sha256'), "$hash  Table121-MVP-debug.apk`n", [Text.UTF8Encoding]::new($false))
+  [IO.File]::WriteAllText("$destinationApk.sha256", "$hash  $artifactName`n", [Text.UTF8Encoding]::new($false))
+  $buildInfo = Get-Content -LiteralPath (Join-Path $androidRoot 'app/build/outputs/apk/debug/output-metadata.json') -Raw | ConvertFrom-Json
+  $packagedConfig = Get-Content -LiteralPath (Join-Path $androidRoot 'app/src/main/assets/capacitor.config.json') -Raw | ConvertFrom-Json
+  $manifest = [ordered]@{ version = $buildInfo.elements[0].versionName; versionCode = $buildInfo.elements[0].versionCode; bytes = (Get-Item -LiteralPath $destinationApk).Length; sha256 = $hash; builtAt = [DateTime]::UtcNow.ToString('o'); localServerUrl = $packagedConfig.server.url }
+  [IO.File]::WriteAllText("$destinationApk.json", ($manifest | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
   Write-Output "APK: $destinationApk"
   Write-Output "SHA-256: $hash"
 } finally {

@@ -1,6 +1,6 @@
 # Test Table121 together on your local network
 
-The local stack runs the connected React app, API and Firestore emulator on your PC. Phones and other computers on the same trusted Wi-Fi can join real local tables, chat and keep separate member profiles. It needs no GCP project, Auth0 tenant, payment account or API key. This browser test is separate from the installed APK and its offline practice save.
+The local stack runs the connected React app, API and Firestore emulator on your PC. Phones and other computers on the same trusted Wi-Fi can join real local tables, chat and keep separate member profiles. It needs no GCP project, Auth0 tenant, payment account or API key. Play through the local Android test edition or a browser. The standalone offline APK remains a separate runtime choice.
 
 ## Start
 
@@ -10,9 +10,26 @@ From the project folder in PowerShell:
 powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1
 ```
 
-The script prints a phone URL such as `http://192.168.1.20:5173`. Open that URL in the phone's browser while it is on the same Wi-Fi. Use a different local member name for each player, then create/join a table. Reuse the exact same names, including capitalization, to return to the same local accounts. Local test identities are not password-protected Auth0 accounts; only run this mode on a network you trust.
+The script prints a phone URL such as `http://192.168.1.20:5173`. Open that URL with `/download` in a browser to get the Android app or scan its QR code from another screen. The page offers the local edition when an APK built for that exact server origin is available, and standalone offline practice otherwise. Browser play is also available at the printed root URL. Use a different local member name for each player, then create/join a table. Reuse the exact same names, including capitalization, to return to the same local accounts. Local test identities are not password-protected Auth0 accounts; only run this mode on a network you trust.
 
 The launcher starts hidden background processes and returns after its readiness checks pass. Keep the PC awake. Closing PowerShell does not stop the stack. Do not run the separate Vite/API/emulator launchers at the same time: occupied ports cause a clear error, and the launcher never kills a process just because it owns a port.
+
+The address verified for the November 21 Club/Android delivery is [http://192.168.1.243:5173/download](http://192.168.1.243:5173/download). If the PC's private IP changes, use the newly printed address and rebuild the local APK for it.
+
+## Install the local Android edition
+
+Build an APK for the current private address printed by the launcher, replacing this example:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 `
+  -LocalServerUrl 'http://192.168.1.20:5173'
+```
+
+This writes `artifacts/Table121-Local-debug.apk`, its checksum and download metadata. Open `/download` on the local server, choose **Download Android app**, and open the APK from the phone's Downloads. Allow the browser or Files app to install it if Android asks, then select Install or Update. Open Table121 and enter a local player name. Android 12 or newer is required. Node/JDK/SDK requirements and optional build paths are in [ANDROID.md](../ANDROID.md).
+
+The app loads the PC's development server; keep the PC awake and both devices on the same trusted Wi-Fi. A changed PC address requires a new local APK. This test edition and the standalone offline APK update the same app package. Reinstalling one does not migrate browser-origin practice saves; server-held local accounts are recovered by reusing the exact local sign-in name. A normal build without `-LocalServerUrl` bundles standalone practice instead.
+
+The browser also offers a QR code and the secondary standalone download when both builds exist. Google Play is labeled coming soon until the published app listing is configured. See [membership and Android delivery](CLUB-AND-ANDROID-DELIVERY.md) for the download aliases and store settings.
 
 ## Try a game together
 
@@ -24,6 +41,10 @@ The launcher starts hidden background processes and returns after its readiness 
 6. Try reloading one phone or briefly disconnecting it from Wi-Fi. The server retains the game and the browser resumes its latest permitted view when reconnected.
 
 Free tournaments require four or eight local members. For testing with fewer physical phones, use separate browser profiles or private windows with different local player names to fill the other seats. Connected tournaments do not fill empty seats with simulated people. The host can cancel registration before a tournament starts.
+
+Club Plus/Pro coaching can be exercised by assigning an existing QA member a test plan from a trusted local terminal. Follow [AI-COACH.md](AI-COACH.md); the restricted command accepts only local emulator identities. Plan selection in the UI never grants an entitlement. Coaching is limited to the seated player's own discard/pegging decision in casual, non-tournament tables; the server enforces the proposed Plus/Pro monthly allowances.
+
+For an immediate test, sign in as `plus_demo` or `pro_demo`. These prepared shared test identities have 20 or 100 monthly analyses respectively, less any already used this UTC month. They are not password-protected or production subscriptions. Each person should use a different name to occupy a different seat. Open **AI assistant** during your own discard/pegging decision; creating a new local name normally creates a Free account until the trusted test-plan command assigns a tier.
 
 The current local database retains the QA accounts and games created during verification. Choose your own member name for personal testing. Fixture ownership and counts are recorded locally in `artifacts/lan-review/fixture-cleanup.json`; those records have been retained.
 
@@ -79,10 +100,12 @@ This adds an inbound rule for the selected private IP, Node executable and TCP p
 
 Only Vite listens on the chosen private LAN IP at port 5173. Its `/api` and `/healthz` proxy connects to the API on `127.0.0.1:8080`. Firestore (`127.0.0.1:8085`) and the emulator hub (`127.0.0.1:4400`) remain local to the PC. The launcher also reserves the emulator's logging/WebSocket ports (4500/9150) to detect conflicts before starting.
 
-Development login requires the explicit local development flags and a private/loopback browser hostname. It is unavailable in production builds and the native APK. Production rejects development authentication and emulator configuration; GCP/Auth0 setup remains a separate deployment step. Do not port-forward this local testing server to the internet.
+Development login requires the development runtime and explicit local flags. Browser login accepts loopback or an explicitly enabled private LAN origin. The local Android edition additionally requires `VITE_DEV_NATIVE_LAN=true`, `VITE_DEV_LAN=true`, `VITE_DEV_AUTH=true` and a canonical private origin. The launcher sets these flags. Bundled production APKs still reject development login. Production rejects development authentication and emulator configuration; GCP/Auth0 setup remains a separate deployment step. Do not port-forward this local testing server to the internet.
 
 ## Verified locally — November 21, 2026
 
 The launcher started successfully through Windows PowerShell with automatic Node/JDK discovery. Firestore, API and browser-proxy readiness checks passed. Listener inspection confirmed that only `192.168.1.243:5173` was bound to the LAN; ports 8080, 8085, 4400, 4500 and 9150 remained on `127.0.0.1`.
 
 A disposable member's ID, profile text, felt choice and disabled Guided hints preference survived a full `-Stop` export and restart/import. The test member, its handle and its profile-rate records were then removed, followed by another successful save/restart. Evidence is in `artifacts/lan-persistence-before.json` and `artifacts/lan-persistence-after.json`. No firewall rule was added during this verification. Browser access from a separate physical phone has not been established by these server checks.
+
+The later Club/Android pass verified the served APKs and decoded QR, real browser coaching and a native emulator's local login/profile/membership/Back flow. The physical S10e was disconnected; these checks do not establish its Wi-Fi reachability or installation of 0.2.4. See [the delivery record](CLUB-AND-ANDROID-DELIVERY.md) and [Android evidence](../ANDROID.md).

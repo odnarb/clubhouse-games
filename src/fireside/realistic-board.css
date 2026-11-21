@@ -1,0 +1,113 @@
+/* A solid walnut board: the scoring coordinates remain in Board.tsx. */
+.fs-board-crafted {
+  perspective: 1100px;
+  perspective-origin: 50% 35%;
+}
+
+.fs-board-crafted .fs-board-plane {
+  --tilt-x: calc(24deg + var(--py, 0) * -2deg);
+  --tilt-y: calc(var(--px, 0) * 2deg);
+  --spin: -2deg;
+  container-type: inline-size;
+}
+
+.fs-board-crafted .fs-board-edge {
+  inset: 1px 0;
+  background:
+    linear-gradient(180deg, #442712a6, #1e100bd9),
+    url("../assets/fireside/walnut.webp") center / cover;
+  transform: translateZ(-7px) translateY(4px);
+  box-shadow: 0 3px 3px #100702a6;
+}
+
+.fs-board-crafted .fs-board-cast {
+  inset: 12% 4%;
+  background: #08050299;
+  filter: blur(9px);
+  transform: translateZ(-15px) translateY(14%);
+}
+
+.fs-board-crafted .fs-board-sheen {
+  background: linear-gradient(112deg, transparent 22%, #fff1cf0b 43%, transparent 67%);
+  background-size: 180% 100%;
+  background-position: calc(50% + var(--px, 0) * 18%) 0;
+}
+
+.fs-board-crafted .fs-peg-stand {
+  width: clamp(4px, 1.3cqw, 6px);
+  height: clamp(12px, 4.2cqw, 20px);
+}
+
+.fs-board-crafted .fs-peg-body {
+  inset: 2px 0.8px 0;
+  border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(90deg, #543619, #d6aa5c 28%, #fff0b7 44%, #af7937 68%, #533317);
+}
+
+.fs-board-crafted .fs-peg-body::before {
+  top: -2px;
+  width: calc(100% + 2px);
+  height: 5px;
+  box-shadow: 0 1px 2px #170a0670;
+}
+
+.fs-board-crafted .fs-peg-body::after {
+  content: "";
+  position: absolute;
+  inset: 5px -0.5px auto;
+  height: 1px;
+  background: #523613;
+  box-shadow: 0 1px 0 #efd49a;
+}
+
+.fs-board-crafted .fs-peg-body.is-brass::before {
+  background: radial-gradient(ellipse at 34% 20%, #fff0c4, #e0b35b 43%, #805321 84%);
+}
+
+.fs-board-crafted .fs-peg-body.is-red::before {
+  background: radial-gradient(ellipse at 34% 20%, #edb6a0, #b33b2c 42%, #681d19 84%);
+}
+
+.fs-board-crafted .fs-peg-shadow {
+  left: -2px;
+  top: -1px;
+  width: 13px;
+  height: 5px;
+  background: radial-gradient(ellipse at 25% 50%, #11070399, transparent 75%);
+  transform: rotate(-20deg);
+}
+
+.fs-table.is-landscape .fs-board-crafted .fs-board-plane {
+  --tilt-x: 12deg;
+  --spin: -90deg;
+}
+
+.club-board-wrap .fs-board-crafted {
+  perspective: 1100px;
+}
+
+.club-board-wrap .fs-board-crafted .fs-board-plane {
+  --tilt-x: 16deg;
+  --tilt-y: 0deg;
+  --spin: -1deg;
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  /* Rotate the board plane, not its whole wrapper, so the pegs stand upright. */
+  .club-board-scene .club-board-wrap {
+    transform: none;
+  }
+
+  .club-board-wrap .fs-board-crafted .fs-board-plane {
+    --tilt-x: 12deg;
+    --spin: -90deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fs-board-crafted .fs-board-plane,
+  .fs-board-crafted .fs-board-sheen,
+  .fs-board-crafted .fs-peg-stand {
+    transition: none;
+  }
+}

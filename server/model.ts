@@ -1,5 +1,21 @@
 import type { GameState, Player } from "../src/game/engine";
-import type { MatchType, MemberSettings, Membership, Stats, Visibility } from "../shared/protocol";
+import type {
+  CoachResponse,
+  MatchType,
+  MemberSettings,
+  Membership,
+  Stats,
+  Visibility,
+} from "../shared/protocol";
+
+export type CoachUsageDoc = { id: string; memberId: string; month: string; used: number };
+export type CoachAnalysisDoc = {
+  id: string;
+  actorId: string;
+  fingerprint: string;
+  response: CoachResponse;
+  createdAt: string;
+};
 
 export type MemberDoc = {
   id: string;

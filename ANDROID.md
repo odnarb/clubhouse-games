@@ -2,11 +2,32 @@
 
 Package ID: `com.table121.cribbage`. App name: **Table121**. Minimum Android version: **Android 12 / API 31**. Compile and target SDK: **36**.
 
-Version 0.2.3 now packages the November 21 guided-hints, local-MVP client and reimagined-screen source changes. It is installed on the S10e. The connected local clubhouse remains available through [the browser testing workflow](docs/LOCAL-TESTING.md): development login is deliberately unavailable in the native production bundle, and Auth0/cloud configuration is still TBD.
+Version **0.2.4-mvp (code 6)** adds Club Plus/Pro, engine-based casual coaching, Android download/QR delivery and the more realistic cribbage board. It has two debug editions: a local app that loads this PC over Wi-Fi, and a standalone app with bundled web assets. The local edition was exercised on an Android emulator. The physical S10e was disconnected during this pass and was not updated; its last verified installed version remains 0.2.3.
 
-The app bundles its web assets inside the APK. Version 0.2.0 adds the Auth0-connected clubhouse and a server-backed multiplayer client alongside offline bot practice. The current project and tenant settings are TBD, so the unconfigured APK provides offline practice and a clear online-setup state. See docs/DEPLOYMENT.md and docs/AUTH0.md before building a configured APK.
+The standalone app bundles its web assets and supports offline bot practice. Production project/tenant settings remain TBD, so it shows an honest online-setup state. The explicitly built local edition instead uses passwordless local test identities against the PC's development stack. Production bundles still reject development authentication. See [local testing](docs/LOCAL-TESTING.md) for the test edition and [deployment](docs/DEPLOYMENT.md)/[Auth0](docs/AUTH0.md) before building a configured production app.
 
-## Current MVP APK — 0.2.3, November 21, 2026
+## Current APKs — 0.2.4, November 21, 2026
+
+The local download page is [http://192.168.1.243:5173/download](http://192.168.1.243:5173/download). Keep the PC stack running and use the same trusted Wi-Fi. It serves the matching local APK as the primary action/QR, with standalone offline practice as a secondary download. Google Play remains coming soon; no published listing or release signing is configured.
+
+Both editions use package `com.table121.cribbage`, version 0.2.4-mvp/code 6 and the existing development signing key. Installing one replaces the other under the same app identity. The local edition loads `http://192.168.1.243:5173`; the standalone edition has no remote server URL. APK metadata/checksums are recorded alongside `artifacts/Table121-Local-debug.apk` and `artifacts/Table121-MVP-debug.apk` in their `.json` and `.sha256` files.
+
+| Final artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `artifacts/Table121-Local-debug.apk` | 19,869,801 | `6f313fde2a7c2fd44fa02b526e5bdb8e5b23f844fdea41cd20ec5cdfb7795edc` |
+| `artifacts/Table121-MVP-debug.apk` | 19,913,007 | `b5558943ec0bb9738333fe9ca68486ced7e76a27057392a0b8047f9e9845dc83` |
+
+Both APK signatures verified. TypeScript/Vite, Capacitor sync and Gradle `assembleDebug` passed for the final standalone rebuild; all **65 bundled web assets** match `dist`. Evidence: `artifacts/android-v024-standalone-build-final.log`, `artifacts/android-v024-package-verification.json` and both APK manifests. These are debug artifacts, not Play Store releases.
+
+The local APK installed with `install -r` and cold-launched successfully on the existing API 36 emulator `emulator-5580` (1080 × 2400) with `Capacitor.isNativePlatform()` true. Local Plus sign-in, profile and membership display passed; one real Android Back key returned Membership to **Your seat**. An existing QA table opened with its unchanged 0–0 score and six-card hand. Native screenshots include `artifacts/native-review/emulator-v024-local-signin.png` and `emulator-v024-membership.png`; Back evidence is `artifacts/android-v024-native-back.json`. The consolidated record is `artifacts/android-v024-native-smoke.json`.
+
+Native testing exposed an interrupted response body being converted into null screen data. The API client now rejects incomplete or null successful JSON as a retryable failure, preserves abort/network failures and non-JSON HTTP errors, and sends `Accept: application/json`. The local sign-in HTML pattern was corrected for modern pattern validation. The follow-up ten-read probe had nine successes and one transient fetch failure; the app recovered without entering its crash fallback (`artifacts/android-v024-native-api-reads.json`).
+
+The emulator process ended before the coach-dialog check. Final cleanup found no owned emulator process, attached ADB device or forwarded port. Native coach presentation, a complete native game, rotation, keyboard, accessibility and connection-loss acceptance remain open. The physical S10e was not connected and no 0.2.4 installation on it is claimed. This emulator pass is a targeted native smoke check, not whole-MVP certification. The final rebuilt standalone artifact was signature/asset-verified, not reinstalled for another runtime pass.
+
+The final client suite passed **86/86** tests, and the server suite passed **48/48** with the real Firestore emulator; both had zero skips. `build:all` passed. Browser coverage includes a real charged Plus analysis, Free-plan blocking, decoded QR and APK download byte/hash checks. The bounded visual review finished **SHIP, 8/10** after five fixes and a 29-capture confirmation pass. See [the delivery record](docs/CLUB-AND-ANDROID-DELIVERY.md) for evidence and remaining product/release decisions.
+
+## Historical MVP APK — 0.2.3, November 21, 2026
 
 Version **0.2.3-mvp (code 5)** is installed on the Samsung Galaxy S10e (SM-G970U), Android 12/API 31. ADB returned `Success` for `install -r` using the existing development signing key. The app was updated in place without uninstalling or clearing its data. Cold launch returned `Status: ok`; the running process and resumed activity were verified, and the welcome/setup-unavailable screen was visually inspected. The app was left open.
 
@@ -56,7 +77,17 @@ If the Node executable on PATH is older, pass `-NodeDirectory 'C:/path/to/curren
 ```text
 artifacts/Table121-MVP-debug.apk
 artifacts/Table121-MVP-debug.apk.sha256
+artifacts/Table121-MVP-debug.apk.json
 ```
+
+For the separate local Wi-Fi edition, run the same script with the PC's current private IPv4 origin:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 `
+  -LocalServerUrl 'http://192.168.1.243:5173'
+```
+
+It writes `artifacts/Table121-Local-debug.apk` plus matching `.sha256` and `.json` files. The script accepts only a private HTTP(S) IPv4 origin without credentials, paths, query strings or fragments. Rebuild if the PC address changes. Omitting `-LocalServerUrl` clears any inherited local URL for that build and produces the bundled standalone edition. Native local login also requires the development runtime and all three explicit local flags set by `scripts/dev/lan.ps1`; these flags do not enable dev login in a production bundle.
 
 On a Windows machine whose network uses a locally trusted certificate authority, add `-UseWindowsTrustStore` to let Gradle use the existing Windows certificate roots. TLS verification remains enabled. The option affects only this build command; it does not change the JDK or system trust stores.
 
@@ -66,7 +97,7 @@ The SDK is selected per project in `android/local.properties`; no system environ
 
 ## Install on the Samsung phone
 
-Copy `Table121-MVP-debug.apk` to the phone and open it from the Files app. If Android asks, allow that Files app to install unknown apps, then install **Table121**. No Play Console account is needed for this local test APK.
+Open the local server's `/download` page on the phone, or scan its QR. Download the local app for connected Wi-Fi testing, or the standalone APK for offline practice, then open the file from Downloads. If Android asks, allow that browser or Files app to install unknown apps, then install **Table121**. No Play Console account is needed for these debug APKs. The prepared local names `plus_demo`/`pro_demo` are shared, passwordless test identities with proposed 20/100 monthly coach allowances; they are not paid subscriptions.
 
 Alternatively, enable USB debugging, connect the phone, accept its USB authorization prompt, and run the Android SDK's `adb` with the phone's serial:
 
@@ -74,6 +105,8 @@ Alternatively, enable USB debugging, connect the phone, accept its USB authoriza
 adb devices
 adb -s PHONE_SERIAL install -r artifacts/Table121-MVP-debug.apk
 ```
+
+Use `artifacts/Table121-Local-debug.apk` in that command for the local edition. The two editions update the same package. Browser-origin practice storage is not migrated between the private server origin and the standalone origin; server-held local games return when the same exact local member name signs in.
 
 Use a device serial when more than one phone or emulator is connected. Updates signed with a different debug key require uninstalling the previous build, which removes its locally saved POC state.
 

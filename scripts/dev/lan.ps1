@@ -237,7 +237,7 @@ $state = [pscustomobject]@{
   firewallName = "Table121-LAN-$ruleSuffix"; firewallCreated = $false
 }
 $priorEnvironment = @{}
-$environmentNames = @('PATH','JAVA_HOME','NODE_ENV','PORT','DEV_AUTH_ENABLED','STORAGE_DRIVER','GOOGLE_CLOUD_PROJECT','GCLOUD_PROJECT','FIRESTORE_PROJECT_ID','FIRESTORE_EMULATOR_HOST','FIREBASE_EMULATORS_PATH','VITE_DEV_AUTH','VITE_DEV_LAN','VITE_API_URL','TABLE121_API_PORT','CORS_ORIGINS','GOOGLE_APPLICATION_CREDENTIALS','K_SERVICE','FUNCTION_TARGET','GAE_ENV','CI')
+$environmentNames = @('PATH','JAVA_HOME','NODE_ENV','PORT','DEV_AUTH_ENABLED','STORAGE_DRIVER','GOOGLE_CLOUD_PROJECT','GCLOUD_PROJECT','FIRESTORE_PROJECT_ID','FIRESTORE_EMULATOR_HOST','FIREBASE_EMULATORS_PATH','VITE_DEV_AUTH','VITE_DEV_LAN','VITE_DEV_NATIVE_LAN','VITE_API_URL','TABLE121_API_PORT','CORS_ORIGINS','GOOGLE_APPLICATION_CREDENTIALS','K_SERVICE','FUNCTION_TARGET','GAE_ENV','CI')
 foreach ($name in $environmentNames) { $priorEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 
 function Start-ServiceProcess([string]$Name, [string[]]$Arguments) {
@@ -275,6 +275,7 @@ try {
   $env:FIRESTORE_PROJECT_ID = 'demo-table121'
   $env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'; $env:FIREBASE_EMULATORS_PATH = Join-Path $projectRoot '.cache/emulators'
   $env:VITE_DEV_AUTH = 'true'; $env:VITE_DEV_LAN = 'true'; $env:TABLE121_API_PORT = '8080'; $env:CI = 'true'
+  $env:VITE_DEV_NATIVE_LAN = 'true'
   $env:CORS_ORIGINS = "$url,http://localhost:5173,http://127.0.0.1:5173"
   foreach ($name in 'VITE_API_URL','GOOGLE_APPLICATION_CREDENTIALS','K_SERVICE','FUNCTION_TARGET','GAE_ENV') { [Environment]::SetEnvironmentVariable($name, $null, 'Process') }
   if ($OpenFirewall) {

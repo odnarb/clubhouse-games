@@ -1,5 +1,7 @@
 import type { Card } from "../src/game/cards";
 import type { GameEvent, PegPair, Phase, Player, ShowStep } from "../src/game/engine";
+import type { CoachAdvice } from "../src/game/coach";
+import type { MembershipPlanTier } from "./membership-plans";
 
 export type Seat = Player;
 export type Visibility = "public" | "friends" | "private";
@@ -12,7 +14,7 @@ export type SkillRating = {
   calculation: "not-active" | "active";
 };
 export type Membership = {
-  tier: "free";
+  tier: MembershipPlanTier;
   role: "member" | "moderator" | "admin";
   status: "active" | "suspended";
   joinedAt: string;
@@ -168,6 +170,21 @@ export type TableAction =
   | { type: "go" }
   | { type: "continue" };
 export type ActionRequest = { requestId: string; revision: number; action: TableAction };
+export type CoachUsage = {
+  tier: MembershipPlanTier;
+  month: string;
+  used: number;
+  limit: number;
+  remaining: number;
+  resetsAt: string;
+};
+export type CoachRequest = { requestId: string; revision: number };
+export type CoachResponse = {
+  tableId: string;
+  revision: number;
+  advice: CoachAdvice;
+  usage: CoachUsage;
+};
 export type MutationRequest = { requestId: string; revision?: number };
 export type ApiError = { error: { code: string; message: string; requestId?: string } };
 export type Health = {
@@ -269,6 +286,10 @@ export type MemberDataExport = {
   }[];
   tableIds: string[];
   tournamentIds: string[];
+  coaching: {
+    usage: { month: string; used: number }[];
+    analyses: { createdAt: string; response: CoachResponse }[];
+  };
 };
 
 /** API paths; every /api endpoint requires a Bearer access token. Poll active table about once/second; use its revision for actions. */
@@ -283,4 +304,5 @@ export const API = {
   invites: "/api/invites",
   history: "/api/history",
   reports: "/api/reports",
+  coach: "/api/coach",
 } as const;

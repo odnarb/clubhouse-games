@@ -2,6 +2,8 @@ import type { MemberDataExport } from "../shared/protocol";
 import { notFound } from "./errors";
 import type {
   FriendshipDoc,
+  CoachAnalysisDoc,
+  CoachUsageDoc,
   InviteDoc,
   MemberDoc,
   MessageDoc,
@@ -51,6 +53,8 @@ export async function exportMemberData(
     enteredTournaments,
     hostedTournaments,
     invitedTournaments,
+    coachUsage,
+    coachAnalyses,
   ] = await Promise.all([
     all<FriendshipDoc>(reader, "friendships", contains("memberIds")),
     all<InviteDoc>(reader, "invites", equals("fromId")),
@@ -62,6 +66,8 @@ export async function exportMemberData(
     all<TournamentDoc>(reader, "tournaments", contains("entrantIds")),
     all<TournamentDoc>(reader, "tournaments", equals("hostId")),
     all<TournamentDoc>(reader, "tournaments", contains("invitedMemberIds")),
+    all<CoachUsageDoc>(reader, "coachUsage", equals("memberId")),
+    all<CoachAnalysisDoc>(reader, "coachAnalyses", equals("actorId")),
   ]);
   const { authSubject, ...account } = member;
   return {
@@ -93,5 +99,9 @@ export async function exportMemberData(
         [...enteredTournaments, ...hostedTournaments, ...invitedTournaments].map((t) => t.id),
       ),
     ],
+    coaching: {
+      usage: coachUsage.map(({ month, used }) => ({ month, used })),
+      analyses: coachAnalyses.map(({ createdAt, response }) => ({ createdAt, response })),
+    },
   };
 }

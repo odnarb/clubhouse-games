@@ -1,6 +1,6 @@
 ---
 name: Table121 — reimagined clubhouse surfaces
-description: Membership, player and tournament extensions of the existing Fireside Lodge app.
+description: Membership, player, tournament, Android download and cribbage board extensions of the existing Fireside Lodge app.
 colors:
   brass: "#e8c879"
   felt: "#153b29"
@@ -50,13 +50,13 @@ components:
     padding: "3px 7px"
 ---
 
-# Reimagined membership, community and tournament surfaces
+# Reimagined clubhouse and Android delivery surfaces
 
 ## Overview
 
-Mode: **Operate**. Incorporate the user's seven selected portrait compositions into Table121's existing Fireside Lodge app, with working navigation and honest data states. This scoped contract extends the established walnut, felt and brass world. It does not replace the parent product/design documents or redefine gameplay.
+This scoped contract extends Table121's established walnut, felt and brass world. The original seven selected clubhouse compositions remain the authority for membership, community and tournament surfaces; the November 21 extension adds the four-plan comparison, Android delivery and a more physical cribbage board. It does not replace the parent product/design documents or redefine gameplay.
 
-Visual authority: the seven source PNGs and accompanying [README](source/Table-121-Reimagined-Mockups/README.md). The archive contains no React files despite mentioning `src/mockups/`; implementation is reconstructed from the images and notes. The shared tokens above come from `src/mvp/reimagined.css`, with component-specific values in `membership.css`, `player-screens.css` and `tournament-screens.css`.
+Visual authority: the seven source PNGs and accompanying [README](source/Table-121-Reimagined-Mockups/README.md), extended by the implemented `MembershipScreen.tsx`, `AppDownloads.tsx` and `Board.tsx`. The archive contains no React files despite mentioning `src/mockups/`; implementation is reconstructed from the images and notes. The shared tokens above remain evidenced in `src/mvp/reimagined.css`. Component evidence is in `membership.css`, `player-screens.css`, `tournament-screens.css`, `app-downloads.css` and `src/fireside/realistic-board.css`. The extension preserves the shared palette/type tokens; surface-specific display sizes and physical lighting are not promoted into global tokens.
 
 ## Colors
 
@@ -70,13 +70,16 @@ Cormorant Garamond carries headings, names, body copy and large results. Cinzel 
 
 The frontmatter records the shared defaults. Page titles reduce to 34px in landscape; profile section labels use 12px. Supporting copy varies by component instead of using a single body-size token. Receipt amounts use tabular numerals, and names and event titles wrap to preserve the available width.
 
+Android download headlines use the same Cormorant face at a responsive 38–64px scale, with Geist for installation, version and address details. The board's marks remain Cinzel, rendered as light and dark engraved layers in SVG.
+
 ## Layout
 
 Pages use a centered container capped at 1100px, or 1060px for player surfaces. The shared portrait inset is 20px plus the app's top safe area; Membership and player pages use 16px horizontal insets below 375px. Membership keeps its footer outside the scrolling plan content. Host setup is a full page with a separate form and footer.
 
 | Surface | Implemented wider layout |
 | --- | --- |
-| Membership | At landscape widths of 600px and above, introduction/principles sit beside the plans; footer actions share a row. |
+| Membership | Two plan choices per row by default; four at 1000px. At landscape widths of 680px and above, introduction/principles sit beside the plan area; footer actions share a row. |
+| Android download | A 1080px maximum grid places the download action beside the QR panel. At 620px and below it stacks; constrained landscape uses a 230px QR column. The page scrolls within the native-safe-area-aware shell. |
 | Friends and profile | At landscape widths of 680px and above, content uses columns. Friends use a separate request/invitation column when present; an empty aside permits a two-column friend list. |
 | Tournament list, details and host | At widths of 700px and above, events, detail panels and the host summary/form use columns. |
 | Entry review | A portrait bottom sheet becomes a centered dialog with two body columns in landscape at 700px and above; the body scrolls within the available height. |
@@ -85,15 +88,19 @@ The app's safe-area variables and CSS environment insets remain in use. Android 
 
 ## Elevation & Depth
 
-Walnut texture, dark gradients, fine brass borders and felt highlights establish depth. The selected Club card adds a restrained drop shadow (`0 10px 28px #0004`); primary actions use an inset highlight. Brass medallions and seat pips use small radial highlights. Entry dialogs use a dimmed backdrop to separate the current decision from the underlying page.
+Walnut texture, dark gradients, fine brass borders and felt highlights establish depth. Selected membership choices use a brighter brass border and warmer walnut tone; primary actions use an inset highlight. Brass medallions and seat pips use small radial highlights. Entry dialogs use a dimmed backdrop to separate the current decision from the underlying page. The download QR sits on a softly shadowed walnut panel with a clean white scan area.
+
+The cribbage board keeps continuous photographed wood grain beneath a pale waxed scoring band. Layered dark bores and small lower-edge highlights give holes depth; the bevel, restrained cast shadow and slim metallic pegs establish the solid board. Portrait perspective is shallow, and landscape rotates the board plane without rotating the peg shafts out of their upright presentation. Reduced-motion overrides remove board transitions.
 
 ## Shapes
 
-Shared panels have softly rounded corners; player panels use their own slightly larger radius. Actions are pill-shaped, while badges and skill frames have compact corners. The Club card has a distinct double brass outline and rounded silhouette (23px outer, 17px inner). Portrait entry sheets round their top corners (24px); landscape dialogs round all corners (18px). The unavailable paid-entry concept uses a pale receipt with perforated edges.
+Shared panels have softly rounded corners; player panels use their own slightly larger radius. Actions are pill-shaped, while badges and skill frames have compact corners. Membership choices have compact rounded corners (13px); the selected plan's detail panel has a double brass outline (19px outer, 13px inner). Portrait entry sheets round their top corners (24px); landscape dialogs round all corners (18px). The unavailable paid-entry concept uses a pale receipt with perforated edges. The board retains its long stadium silhouette and two continuous scoring lanes.
 
 ## Components
 
-- **Membership card:** the proposed Club plan is selected for preview by default, while Free is explicitly labeled the current plan. Selection changes preview actions, not account membership. Club Plus remains a noninteractive planned card.
+- **Membership comparison:** Free, Club, Club Plus and Club Pro are interactive preview choices with written selection/current-plan states. Free accounts initially preview Plus; other accounts initially select their current tier. A single detail panel explains the selected plan. Selection changes preview actions, never account membership.
+- **Android download:** the primary action and its QR resolve to the same available build. A distinct store badge states either published availability or coming soon; it never borrows a live-store appearance for an unavailable link. The browser remains reachable through a secondary link. QR loading/failure and missing-build states retain explanatory text.
+- **Cribbage board:** material realism comes from the photographed walnut, recessed holes, engraved marks and peg construction. Scoring coordinates and the written score remain gameplay authorities; decorative layers are hidden from the accessibility tree.
 - **Player record:** felt contains actual wins, losses and win rate. A separate ledger shows up to five recent accessible matches. Tournament achievements and unavailable sportsmanship retain distinct sections. Member portraits use initials rather than invented photographs.
 - **Skill token:** established uses a solid frame, provisional a dashed frame, and unrated a quiet empty frame. Status is written beside the token. Established/provisional examples appear in the legend; current player data remains unrated.
 - **Tickets and seats:** ticket imagery marks proposed member allowances and future previews, never a live balance. Solid and outlined tickets illustrate available/used entries in the example. Seat pips match the real four- or eight-player capacity and accompany a written count.
@@ -107,6 +114,6 @@ Shared panels have softly rounded corners; player panels use their own slightly 
 - **Do** pair every capacity or status graphic with text and keep planned features visibly labeled.
 - **Do** reflow and scroll in constrained landscape while retaining reachable actions.
 - **Don't** replace live data with the references' example statistics, balances, schedules or rewards.
-- **Don't** promote this surface extension into a global rebrand or change the game board, cards, bot, sounds or guided hints through this contract.
+- **Don't** promote this surface extension into a global rebrand or change the cards, game rules, bot difficulty, sounds or guided hints through this contract.
 
-Product interpretation, deferred decisions and the bounded verification record: [implementation notes](../../docs/REIMAGINED-IMPLEMENTATION.md) and [data decisions](../../docs/REIMAGINED-DATA-DECISIONS.md).
+Product interpretation, deferred decisions and verification records: [original implementation notes](../../docs/REIMAGINED-IMPLEMENTATION.md), [data decisions](../../docs/REIMAGINED-DATA-DECISIONS.md) and [Club/Android extension](../../docs/CLUB-AND-ANDROID-DELIVERY.md). This is a scoped reconciliation with implemented source, not a new visual audit or repair of the historical parent design documents.

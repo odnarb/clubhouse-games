@@ -21,6 +21,7 @@ import "./reimagined.css";
 import { Friends, Profile } from "./PlayerScreens";
 import { Tournaments } from "./TournamentScreens";
 import { MembershipScreen } from "./MembershipScreen";
+import { AppDownloadPage, AppDownloadTeaser } from "./AppDownloads";
 
 type Tab = "lodge" | "tables" | "tournaments" | "friends" | "profile";
 const tabs = [
@@ -39,6 +40,13 @@ function savedTable() {
 }
 
 export function MvpApp({ onPractice }: { onPractice: () => void }) {
+  if (window.location.pathname === "/download") return <AppDownloadPage />;
+  if (window.location.pathname === "/membership")
+    return (
+      <main className="club-app">
+        <MembershipScreen onClose={() => window.location.assign("/download")} />
+      </main>
+    );
   return <Clubhouse onPractice={onPractice} />;
 }
 function InvitationSounds({ api, memberId }: { api: ClubApi; memberId: string }) {
@@ -171,6 +179,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
             Traditional cribbage, a wooden board, and a familiar seat at the clubhouse. Play a
             friend or gather for a free tournament.
           </p>
+          <AppDownloadTeaser />
           <ErrorNotice message={error ?? session.error} />
           {session.development ? (
             <form
@@ -186,7 +195,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
                   value={devName}
                   onChange={(event) => setDevName(event.target.value)}
                   placeholder="alice"
-                  pattern="[a-zA-Z0-9_-]{1,40}"
+                  pattern="(?:[a-zA-Z0-9_]|-){1,40}"
                   maxLength={40}
                   autoCapitalize="none"
                   autoCorrect="off"
@@ -291,7 +300,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
         )}
         <ErrorNotice message={error} />
         {membership ? (
-          <MembershipScreen onClose={() => setMembership(false)} />
+          <MembershipScreen currentTier={me.membership.tier} onClose={() => setMembership(false)} />
         ) : table ? (
           <OnlineTable
             key={table}
@@ -428,6 +437,7 @@ function Lodge({
         </div>
       </div>
       <div className="club-lodge-body">
+        <AppDownloadTeaser />
         <ErrorNotice message={remote.error} onRetry={remote.refresh} />
         {invitationCount > 0 && (
           <button className="club-invitation" onClick={() => onTab("friends")}>

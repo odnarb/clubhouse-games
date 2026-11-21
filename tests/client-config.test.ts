@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clientConfig, isAuthCallback } from "../src/mvp/config.ts";
+import { clientConfig, isAuthCallback, privateLanOrigin } from "../src/mvp/config.ts";
 import { ApiFailure, ClubApi } from "../src/mvp/api.ts";
 
 const localhost = { origin: "http://localhost:5173", hostname: "localhost" };
@@ -54,16 +54,124 @@ test("LAN test identities require explicit development opt-in on a private IPv4 
   const env = { DEV: true, VITE_DEV_AUTH: "true", VITE_DEV_LAN: "true" };
   for (const hostname of ["10.1.2.3", "172.16.0.2", "172.31.255.254", "192.168.1.42"]) {
     const location = { hostname, origin: `http://${hostname}:5173` };
-    const config = clientConfig({ ...env, VITE_API_URL: "https://old-deployment.example" }, location, false);
+    const config = clientConfig(
+      { ...env, VITE_API_URL: "https://old-deployment.example" },
+      location,
+      false,
+    );
     assert.equal(config.development, true, hostname);
-    assert.equal(config.apiUrl, location.origin, "LAN identities must stay on the same-origin proxy");
-    assert.equal(clientConfig({ ...env, VITE_DEV_LAN: "false" }, location, false).development, false);
-    assert.equal(clientConfig({ ...env, VITE_DEV_AUTH: "false" }, location, false).development, false);
+    assert.equal(
+      config.apiUrl,
+      location.origin,
+      "LAN identities must stay on the same-origin proxy",
+    );
+    assert.equal(
+      clientConfig({ ...env, VITE_DEV_LAN: "false" }, location, false).development,
+      false,
+    );
+    assert.equal(
+      clientConfig({ ...env, VITE_DEV_AUTH: "false" }, location, false).development,
+      false,
+    );
     assert.equal(clientConfig({ ...env, DEV: false }, location, false).development, false);
     assert.equal(clientConfig(env, location, true).development, false);
   }
-  for (const hostname of ["8.8.8.8", "172.15.1.2", "172.32.1.2", "192.169.1.2", "192.168.999.2", "10.1.2.3.example", "club.example", "0.0.0.0", "169.254.1.2", "[fd00::1]"]) {
-    assert.equal(clientConfig(env, { hostname, origin: `http://${hostname}:5173` }, false).development, false, hostname);
+  for (const hostname of [
+    "8.8.8.8",
+    "172.15.1.2",
+    "172.32.1.2",
+    "192.169.1.2",
+    "192.168.999.2",
+    "10.1.2.3.example",
+    "club.example",
+    "0.0.0.0",
+    "169.254.1.2",
+    "[fd00::1]",
+  ]) {
+    assert.equal(
+      clientConfig(env, { hostname, origin: `http://${hostname}:5173` }, false).development,
+      false,
+      hostname,
+    );
+  }
+});
+
+test("native local identities require every opt-in and stay on the private server origin", () => {
+  const env = {
+    DEV: true,
+    VITE_DEV_AUTH: "true",
+    VITE_DEV_LAN: "true",
+    VITE_DEV_NATIVE_LAN: "true",
+    VITE_API_URL: "https://stale-production.example",
+  };
+  for (const hostname of ["10.1.2.3", "172.16.0.2", "172.31.255.254", "192.168.1.42"]) {
+    const location = { hostname, origin: `http://${hostname}:5173` };
+    const config = clientConfig(env, location, true);
+    assert.equal(config.development, true);
+    assert.equal(config.apiUrl, location.origin);
+    for (const disabled of [
+      { DEV: false },
+      { DEV: "true" },
+      { VITE_DEV_AUTH: "false" },
+      { VITE_DEV_LAN: "false" },
+      { VITE_DEV_NATIVE_LAN: "false" },
+      { VITE_DEV_NATIVE_LAN: undefined },
+    ]) {
+      assert.equal(clientConfig({ ...env, ...disabled }, location, true).development, false);
+    }
+  }
+  for (const location of [
+    localhost,
+    { hostname: "localhost", origin: "https://localhost" },
+    { hostname: "127.0.0.1", origin: "http://127.0.0.1:5173" },
+    { hostname: "8.8.8.8", origin: "http://8.8.8.8:5173" },
+    { hostname: "club.example", origin: "https://club.example" },
+    { hostname: "192.168.1.42", origin: "https://public.example" },
+    { hostname: "192.168.1.42", origin: "ftp://192.168.1.42" },
+  ]) {
+    assert.equal(clientConfig(env, location, true).development, false, location.origin);
+  }
+});
+
+test("local native server origins reject public targets, credentials, paths and ambiguous IP forms", () => {
+  assert.equal(privateLanOrigin("http://192.168.1.42:5173/"), "http://192.168.1.42:5173");
+  assert.equal(privateLanOrigin("https://10.0.0.2:443"), "https://10.0.0.2");
+  assert.equal(privateLanOrigin("http://172.31.255.254:65535"), "http://172.31.255.254:65535");
+  for (const candidate of [
+    "http://8.8.8.8:5173",
+    "http://172.15.1.2",
+    "http://172.32.1.2",
+    "http://192.169.1.2",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://169.254.1.2",
+    "http://[fd00::1]",
+    "https://club.example",
+    "http://192.168.1.42.example",
+    "http://192.168.999.2",
+    "http://user:password@192.168.1.42:5173",
+    "http://192.168.1.42:5173/path",
+    "http://192.168.1.42:5173/..",
+    "http://192.168.1.42:5173/%2e%2e",
+    "http://192.168.1.42:5173?query=1",
+    "http://192.168.1.42:5173#fragment",
+    "http://192.168.1.42:5173?",
+    "http://192.168.1.42:5173#",
+    "http://192.168.1.42:0",
+    "http://192.168.1.42:65536",
+    "http://192.168.1.42:bad",
+    "http://0300.0250.1.42",
+    "http://0xc0.0xa8.1.42",
+    "http://3232235818",
+    "http://192.168.298",
+    "http://192.168.01.42",
+    " http://192.168.1.42",
+    "http://192.168.1.42\n",
+    "ftp://192.168.1.42",
+    "javascript:alert(1)",
+    "not-a-url",
+  ]) {
+    assert.equal(privateLanOrigin(candidate), undefined, candidate);
   }
 });
 
@@ -99,6 +207,7 @@ test("API requests send access token and JSON without cookie credentials", async
   });
   assert.equal(seen?.credentials, "omit");
   assert.equal((seen?.headers as Record<string, string>).Authorization, "Bearer test-token");
+  assert.equal((seen?.headers as Record<string, string>).Accept, "application/json");
   assert.deepEqual(JSON.parse(String(seen?.body)), body);
 });
 
@@ -203,5 +312,51 @@ test("API request follows caller cancellation and handles empty responses", asyn
   assert.equal(
     await api.request("/api/friends/one", { method: "DELETE", signal: controller.signal }),
     null,
+  );
+});
+
+test("successful incomplete or null JSON responses never become typed null screen data", async () => {
+  for (const body of ["", "{incomplete", "null"]) {
+    const api = new ClubApi(
+      "",
+      async () => "token",
+      async () => new Response(body, { status: 200 }),
+    );
+    await assert.rejects(
+      api.request("/api/social"),
+      (error: unknown) =>
+        error instanceof ApiFailure && error.status === 0 && error.code === "invalid_response",
+    );
+  }
+  const proxy = new ClubApi(
+    "",
+    async () => "token",
+    async () => new Response("Proxy unavailable", { status: 502 }),
+  );
+  await assert.rejects(
+    proxy.request("/api/social"),
+    (error: unknown) => error instanceof ApiFailure && error.status === 502,
+  );
+});
+
+test("cancellation while reading the response body remains a retryable failure", async () => {
+  const cancellation = new AbortController();
+  const api = new ClubApi(
+    "",
+    async () => "token",
+    async () =>
+      ({
+        status: 200,
+        ok: true,
+        json: async () => {
+          cancellation.abort();
+          throw new Error("Body stream interrupted");
+        },
+      }) as Response,
+  );
+  await assert.rejects(
+    api.request("/api/social", { signal: cancellation.signal }),
+    (error: unknown) =>
+      error instanceof ApiFailure && error.status === 0 && error.code === "connection_timeout",
   );
 });

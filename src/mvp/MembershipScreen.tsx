@@ -1,15 +1,25 @@
 import { useState, type ReactNode } from "react";
+import {
+  MEMBERSHIP_PLAN_ORDER,
+  MEMBERSHIP_PLANS,
+  MONTHLY_COACH_ALLOWANCE,
+  type MembershipPlanTier,
+} from "../../shared/membership-plans";
 import { ClubDialog } from "./ui";
 import "./membership.css";
 
-function Mark({
-  kind,
-  className = "",
-}: {
-  kind: "key" | "ticket" | "tools" | "palette" | "history" | "chair" | "skill" | "back" | "clock";
-  className?: string;
-}) {
-  const paths: Record<typeof kind, ReactNode> = {
+type MarkKind =
+  | "key"
+  | "ticket"
+  | "tools"
+  | "palette"
+  | "history"
+  | "chair"
+  | "skill"
+  | "back"
+  | "coach";
+function Mark({ kind, className = "" }: { kind: MarkKind; className?: string }) {
+  const paths: Record<MarkKind, ReactNode> = {
     key: (
       <>
         <circle cx="8" cy="10" r="4" />
@@ -38,16 +48,8 @@ function Mark({
         <circle cx="16" cy="8" r=".6" />
       </>
     ),
-    history: (
-      <>
-        <path d="M4 20V8m5 12V4m5 16v-9m5 9V6M3 21h18" />
-      </>
-    ),
-    chair: (
-      <>
-        <path d="M6 11V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6M5 12h14v4H5zm1 4-1 5m13-5 1 5" />
-      </>
-    ),
+    history: <path d="M4 20V8m5 12V4m5 16v-9m5 9V6M3 21h18" />,
+    chair: <path d="M6 11V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6M5 12h14v4H5zm1 4-1 5m13-5 1 5" />,
     skill: (
       <>
         <path d="M4 17a9 9 0 1 1 16 0M12 12l4-4" />
@@ -55,10 +57,10 @@ function Mark({
       </>
     ),
     back: <path d="m14 5-7 7 7 7" />,
-    clock: (
+    coach: (
       <>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" />
+        <path d="M4 4h16v12H9l-5 4V4Z" />
+        <path d="M8 8h8M8 12h5" />
       </>
     ),
   };
@@ -78,9 +80,110 @@ function Mark({
   );
 }
 
-export function MembershipScreen({ onClose }: { onClose: () => void }) {
-  const [selected, setSelected] = useState<"free" | "club">("club");
+type Feature = { icon: MarkKind; title: string; detail: string };
+const features: Record<MembershipPlanTier, readonly Feature[]> = {
+  free: [
+    {
+      icon: "chair",
+      title: "Everyday cribbage",
+      detail: "Offline practice, private tables and free tournaments",
+    },
+    {
+      icon: "history",
+      title: "Your playing record",
+      detail: "Profile, recent results and tournament achievements",
+    },
+    {
+      icon: "skill",
+      title: "Guided interaction hints",
+      detail: "Optional brass highlights help you find the next control",
+    },
+  ],
+  club: [
+    {
+      icon: "ticket",
+      title: "4 member-event entries",
+      detail: "Proposed monthly allowance for noncash events",
+    },
+    { icon: "tools", title: "Organizer tools", detail: "Proposed season and scheduling options" },
+    { icon: "palette", title: "More table styles", detail: "Proposed extra felts and card backs" },
+    {
+      icon: "history",
+      title: "Deeper match history",
+      detail: "Proposed expanded record of your games",
+    },
+  ],
+  plus: [
+    {
+      icon: "coach",
+      title: `${MONTHLY_COACH_ALLOWANCE.plus} AI assistant analyses / month`,
+      detail: "Discard and pegging guidance in non-tournament games",
+    },
+    {
+      icon: "ticket",
+      title: "8 member-event entries",
+      detail: "Proposed monthly allowance for noncash events",
+    },
+    {
+      icon: "key",
+      title: "All Club benefits",
+      detail: "Organizer tools, extra table styles and deeper history",
+    },
+  ],
+  pro: [
+    {
+      icon: "coach",
+      title: `${MONTHLY_COACH_ALLOWANCE.pro} AI assistant analyses / month`,
+      detail: "Five times the Plus allowance for non-tournament games",
+    },
+    {
+      icon: "history",
+      title: "A coaching notebook",
+      detail: "Proposed saved analyses to revisit after a game",
+    },
+    {
+      icon: "tools",
+      title: "Practice review tools",
+      detail: "Proposed comparisons to help spot recurring choices",
+    },
+    {
+      icon: "key",
+      title: "All Club and Plus features",
+      detail: "Member-event allowance and price to be confirmed",
+    },
+  ],
+};
+const summaries: Record<MembershipPlanTier, string> = {
+  free: "Core play & free events",
+  club: "4 proposed member entries",
+  plus: `${MONTHLY_COACH_ALLOWANCE.plus} coach analyses / month`,
+  pro: `${MONTHLY_COACH_ALLOWANCE.pro} coach analyses / month`,
+};
+const descriptions: Record<MembershipPlanTier, string> = {
+  free: "A seat at the table, always.",
+  club: "More ways to gather.",
+  plus: "A little guidance for your next hand.",
+  pro: "More room to study your game.",
+};
+function priceLabel(tier: MembershipPlanTier) {
+  const price = MEMBERSHIP_PLANS[tier].monthlyPriceUsd;
+  return price === null ? "Price to come" : price === 0 ? "$0" : `$${price.toFixed(2)}`;
+}
+
+export function MembershipScreen({
+  onClose,
+  currentTier = "free",
+}: {
+  onClose: () => void;
+  currentTier?: MembershipPlanTier;
+}) {
+  const [selected, setSelected] = useState<MembershipPlanTier>(
+    currentTier === "free" ? "plus" : currentTier,
+  );
   const [review, setReview] = useState(false);
+  const plan = MEMBERSHIP_PLANS[selected];
+  const hasCoach = MONTHLY_COACH_ALLOWANCE[selected] > 0;
+  const isCurrent = selected === currentTier;
   return (
     <section className="re-page re-membership" aria-labelledby="membership-title">
       <header className="membership-top">
@@ -88,149 +191,133 @@ export function MembershipScreen({ onClose }: { onClose: () => void }) {
           <Mark kind="back" />
           Your seat
         </button>
-        <span className="re-badge">Coming soon</span>
+        <span className="re-badge">Plans in preview</span>
       </header>
       <div className="membership-scroll">
         <div className="membership-intro">
           <h1 className="re-title" id="membership-title">
             Membership
           </h1>
-          <p className="re-subtitle">More ways to gather.</p>
+          <p className="re-subtitle">A place to play. A way to grow.</p>
           <p className="membership-availability">
-            Club plans are being prepared. Prices and benefits below are proposed.
+            Paid memberships aren’t open yet. Compare proposed plans; your current membership stays
+            unchanged.
+          </p>
+          <p className="membership-current">
+            Your plan <strong>{MEMBERSHIP_PLANS[currentTier].name}</strong>
           </p>
         </div>
-        <div className="membership-plans" role="group" aria-label="Membership plans">
-          <button
-            className="membership-free re-panel"
-            aria-pressed={selected === "free"}
-            onClick={() => setSelected("free")}
+        <div className="membership-plan-area">
+          <div className="membership-choices" role="group" aria-label="Compare membership plans">
+            {MEMBERSHIP_PLAN_ORDER.map((tier) => (
+              <button
+                key={tier}
+                className={`membership-choice ${tier === "pro" ? "is-pro" : ""}`}
+                aria-pressed={selected === tier}
+                aria-controls="membership-plan-detail"
+                onClick={() => setSelected(tier)}
+              >
+                <span className="membership-choice-heading">
+                  <span className="membership-radio" />
+                  <strong>{MEMBERSHIP_PLANS[tier].name}</strong>
+                </span>
+                <span className="membership-choice-price">
+                  {priceLabel(tier)}
+                  <small>
+                    {tier === "free"
+                      ? "always"
+                      : tier === "pro"
+                        ? "proposed plan"
+                        : "proposed USD / month"}
+                  </small>
+                </span>
+                <span className="membership-choice-summary">{summaries[tier]}</span>
+                {tier === currentTier && (
+                  <span className="membership-current-tag">Current plan</span>
+                )}
+              </button>
+            ))}
+          </div>
+          <section
+            className={`membership-detail membership-detail-${selected}`}
+            id="membership-plan-detail"
+            aria-labelledby="membership-detail-title"
           >
-            <span className="membership-radio" />
-            <span className="membership-plan-copy">
-              <span className="membership-plan-name">
-                Free <span className="re-badge">Current plan</span>
-              </span>
-              <span>Everyday play &amp; free tournaments</span>
-            </span>
-            <strong>$0</strong>
-          </button>
-          <div className={`membership-club ${selected === "club" ? "is-selected" : ""}`}>
-            <button
-              className="membership-club-select"
-              aria-pressed={selected === "club"}
-              onClick={() => setSelected("club")}
-            >
-              <span className="membership-radio" />
+            <div className="membership-detail-heading">
               <span className="membership-medallion">
-                <Mark kind="key" />
+                <Mark kind={hasCoach ? "coach" : selected === "free" ? "chair" : "key"} />
               </span>
-              <span className="membership-club-name">
-                Club<span>Planned membership</span>
-              </span>
-              <span className="membership-price">
-                $7.99<small>USD / month</small>
-              </span>
-            </button>
-            <ul className="membership-benefits">
-              <li>
-                <span className="membership-feature-icon">
-                  <Mark kind="ticket" />
-                </span>
-                <div>
-                  <strong>4 member-event entries</strong>
-                  <span>Proposed monthly allowance · noncash events</span>
-                </div>
-                <span className="membership-tickets" aria-label="Four proposed entries">
-                  {[0, 1, 2, 3].map((n) => (
-                    <Mark kind="ticket" key={n} />
-                  ))}
-                </span>
-              </li>
-              <li>
-                <span className="membership-feature-icon">
-                  <Mark kind="tools" />
-                </span>
-                <div>
-                  <strong>Advanced organizer tools</strong>
-                  <span>Season &amp; scheduling tools</span>
-                </div>
-              </li>
-              <li>
-                <span className="membership-feature-icon">
-                  <Mark kind="palette" />
-                </span>
-                <div>
-                  <strong>Table themes</strong>
-                  <span>Extra felts and card backs</span>
-                </div>
-                <span className="membership-swatches" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-              </li>
-              <li>
-                <span className="membership-feature-icon">
-                  <Mark kind="history" />
-                </span>
-                <div>
-                  <strong>Deeper match history</strong>
-                  <span>More ways to look back on your game</span>
-                </div>
-              </li>
-            </ul>
-          </div>
-          <div className="membership-plus re-panel">
-            <span className="membership-radio" />
-            <div>
-              <span className="membership-plan-name">
-                Club Plus{" "}
-                <span className="re-badge">
-                  <Mark kind="clock" />
-                  Planned
-                </span>
-              </span>
-              <p>8 member-event entries / month</p>
+              <div>
+                <h2 id="membership-detail-title">{plan.name}</h2>
+                <p>{descriptions[selected]}</p>
+              </div>
+              <span className="re-badge">{selected === "free" ? "Available" : "Proposed"}</span>
             </div>
-            <span className="membership-plus-price">
-              $14.99<small>proposed / month</small>
-            </span>
-          </div>
+            <ul className="membership-benefits">
+              {features[selected].map((feature) => (
+                <li key={feature.title}>
+                  <span className="membership-feature-icon">
+                    <Mark kind={feature.icon} />
+                  </span>
+                  <div>
+                    <strong>{feature.title}</strong>
+                    <span>{feature.detail}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            {hasCoach && (
+              <div className="membership-coach-note">
+                <strong>Your hand. Your decision.</strong>
+                <p>
+                  The AI assistant uses the cribbage engine to explain legal options from your own
+                  hand and public cards. It never plays a card for you. Each new analysis uses one
+                  monthly allowance; usage resets monthly in UTC.
+                </p>
+              </div>
+            )}
+          </section>
         </div>
         <div className="membership-principles">
-          <div className="re-panel">
+          <div>
             <h2>
               <Mark kind="chair" />
               Always free
             </h2>
-            <p>Core play, private tables &amp; free events.</p>
+            <p>Core play, private tables and free events.</p>
           </div>
-          <div className="re-panel">
+          <div>
             <h2>
               <Mark kind="skill" />
-              Always earned
+              Fair tournament play
             </h2>
-            <p>Membership never changes skill rating.</p>
+            <p>
+              No AI assistance in any tournament, on any plan. Membership never changes skill
+              rating.
+            </p>
           </div>
         </div>
       </div>
       <footer className="membership-footer">
         <button
           className="re-button"
-          onClick={() => (selected === "free" ? onClose() : setReview(true))}
+          onClick={() => (isCurrent || selected === "free" ? onClose() : setReview(true))}
         >
-          <Mark kind="key" />
-          {selected === "free" ? "Keep my free membership" : "Preview Club · $7.99 / month"}
+          <Mark kind={hasCoach ? "coach" : "key"} />
+          {isCurrent
+            ? `Keep my ${plan.name} membership`
+            : selected === "free"
+              ? "Continue with my current plan"
+              : `Preview ${plan.name}`}
         </button>
-        <p>No purchase is available. Your free membership stays active.</p>
+        <p>No payment or plan change is made here.</p>
         <button className="membership-continue-free" onClick={onClose}>
-          Continue free
+          Back to your seat
         </button>
       </footer>
       {review && (
         <ClubDialog
-          title="Club membership preview"
+          title={`${plan.name} membership preview`}
           onClose={() => setReview(false)}
           footer={
             <button className="re-button" onClick={() => setReview(false)}>
@@ -239,19 +326,37 @@ export function MembershipScreen({ onClose }: { onClose: () => void }) {
           }
         >
           <div className="membership-review">
-            <span className="membership-medallion">
-              <Mark kind="key" />
-            </span>
-            <h3>More ways to gather.</h3>
+            <div className="membership-review-heading">
+              <span className="membership-medallion">
+                <Mark kind={hasCoach ? "coach" : "key"} />
+              </span>
+              <div>
+                <h3>{plan.name}</h3>
+                <p>
+                  {plan.monthlyPriceUsd === null
+                    ? "Price to be confirmed"
+                    : `${priceLabel(selected)} USD / month · proposed`}
+                </p>
+              </div>
+            </div>
+            <p>{descriptions[selected]}</p>
+            <ul>
+              {features[selected].map((feature) => (
+                <li key={feature.title}>{feature.title}</li>
+              ))}
+            </ul>
+            {hasCoach && (
+              <p>
+                <strong>Non-tournament games only.</strong> The engine-based AI assistant offers
+                tactical guidance, not a live chat or a guaranteed best move. Tournament coaching is
+                disabled for every plan.
+              </p>
+            )}
             <p>
-              Club is planned at <strong>$7.99 USD per month</strong>, with four member-event
-              entries, organizer tools, table themes and deeper history.
+              Prices, allowances and billing terms will be confirmed before memberships open. This
+              preview doesn’t create a subscription, change your plan or collect payment
+              information.
             </p>
-            <p>
-              Price, billing terms and the event schedule will be confirmed before memberships open.
-              No subscription is created and no payment information is collected here.
-            </p>
-            <p>Your everyday games, private tables and free tournaments remain free.</p>
           </div>
         </ClubDialog>
       )}

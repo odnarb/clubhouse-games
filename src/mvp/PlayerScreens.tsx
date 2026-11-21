@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { MEMBERSHIP_PLANS, type MembershipPlanTier } from "../../shared/membership-plans";
 import type {
   Me,
   Member,
@@ -68,7 +69,7 @@ export function SkillToken({
   );
 }
 
-export function MembershipBadge({ tier = "free" }: { tier?: "free" | "club" | "club-plus" }) {
+export function MembershipBadge({ tier = "free" }: { tier?: MembershipPlanTier }) {
   return (
     <span className={`ps-membership-badge ${tier === "free" ? "is-free" : "is-club"}`}>
       {tier !== "free" && (
@@ -77,7 +78,7 @@ export function MembershipBadge({ tier = "free" }: { tier?: "free" | "club" | "c
           <path d="M11 10h10m-3 0v4m-3-4v3" />
         </svg>
       )}
-      {tier === "club-plus" ? "Club Plus" : tier === "club" ? "Club" : "Free"}
+      {MEMBERSHIP_PLANS[tier].name}
     </span>
   );
 }
@@ -98,7 +99,7 @@ function Identity({
 }: {
   member: Member;
   heading?: boolean;
-  membership?: "free" | "club" | "club-plus";
+  membership?: MembershipPlanTier;
 }) {
   return (
     <div className="ps-identity">

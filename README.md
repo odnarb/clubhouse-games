@@ -8,7 +8,11 @@ A smartphone cribbage clubhouse built with React, Capacitor, Auth0, Express and 
 
 **Offline practice** remains playable without an account or network. Friends and social activity are simulated; your practice statistics and history count only your completed games. The original Figma export on the Desktop is preserved.
 
-**Local Wi-Fi clubhouse** runs the connected game against the Firestore emulator on this PC, with separate test members and no Auth0, GCP or Stripe setup. Start it from PowerShell with `./scripts/dev/lan.ps1`, then open the printed address on each phone. Use `-Status` to check it and `-Stop` to save the database and shut it down. See [the local testing guide](docs/LOCAL-TESTING.md).
+**Local Wi-Fi clubhouse** runs the connected game against the Firestore emulator on this PC, with separate test members and no Auth0, GCP or Stripe setup. Start it from PowerShell with `./scripts/dev/lan.ps1`, then open the printed address with `/download` to get the Android test app or scan its download QR code. The local edition uses this PC over Wi-Fi; the standalone edition bundles offline practice. Browser play remains available. Use `-Status` to check the stack and `-Stop` to save the database and shut it down. See [the local testing guide](docs/LOCAL-TESTING.md).
+
+**Club Plus and Club Pro** extend the membership comparison with proposed allowances of 20 and 100 AI assistant analyses per UTC month. The implemented coach explains discard and pegging options at connected casual tables using the cribbage engine. It cannot inspect hidden opponent cards, make a move, or operate in any tournament or rated game. Paid activation and billing remain unavailable; local test plans are assigned through a restricted emulator-only command. See [coaching behavior](docs/AI-COACH.md) and [membership/mobile delivery status](docs/CLUB-AND-ANDROID-DELIVERY.md).
+
+For this local delivery, open [the Android download page](http://192.168.1.243:5173/download) while the PC stack is running on the same Wi-Fi. The prepared names `plus_demo` and `pro_demo` let you try the coach; they are shared, passwordless local test identities, with usage shared for each name. Google Play remains labeled coming soon until a published listing is configured.
 
 **Guided hints** highlight available game controls in brass and gently dim their surroundings. They are enabled by default and can be disabled in Profile; offline play also exposes the setting in Table menu. See [hint behavior and verification](docs/GUIDED-HINTS.md).
 
@@ -43,6 +47,7 @@ Open the URL printed by Vite and use different local names in separate browser p
 - [docs/AUTH0.md](docs/AUTH0.md): email/password signup and login through Auth0 Universal Login, separate web and Android clients, callback URLs and local CLI provisioning.
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): local Docker build, Artifact Registry push, Cloud Run API/web hosting, Firestore rules/indexes and an IAM-private maintenance Function. Scripts print a plan by default; `-Apply` executes it. No CI/CD is configured.
 - [ANDROID.md](ANDROID.md): Android SDK, JDK, signing, APK build and installation. `scripts/build-android.ps1` creates `artifacts/Table121-MVP-debug.apk` using the existing local development signing key. A configured Android build requires the **Native** Auth0 client ID and the deployed HTTPS API URL.
+- [docs/CLUB-AND-ANDROID-DELIVERY.md](docs/CLUB-AND-ANDROID-DELIVERY.md): Free/Club/Plus/Pro feature status, local app downloads and QR, Google Play publication settings, and the more realistic cribbage board. `-LocalServerUrl` creates a separate `Table121-Local-debug.apk` for the private LAN server; it is a development test edition.
 - [ROADMAP.md](ROADMAP.md): implementation status and remaining acceptance gates.
 - [VALIDATION.md](VALIDATION.md) and [VALIDATION-MVP.md](VALIDATION-MVP.md): recorded checks, artifacts and limits. Implementation does not imply a live deployment or completed physical-device acceptance.
 
@@ -56,6 +61,8 @@ The November 21 selected screen pack is integrated into the connected clubhouse.
 |---|---|
 | `src/mvp/` | Connected React screens, Auth0 session and typed API client |
 | `src/mvp/PlayerScreens.tsx`, `TournamentScreens.tsx`, `MembershipScreen.tsx` | Selected reimagined community, tournament and membership surfaces |
+| `src/mvp/AppDownloads.tsx`, `scripts/dev/downloads.ts` | Android download page, QR and exact local APK aliases |
+| `src/mvp/CoachPanel.tsx`, `src/game/coach.ts`, `shared/membership-plans.ts` | Current-position guidance and shared proposed plan allowances |
 | `shared/protocol.ts` | Client/server contracts and safe public game state |
 | `server/` | Authentication, authorization, Firestore transactions, game/social/tournament API and maintenance |
 | `src/game/` | Shared cribbage rules, scoring and practice bot |

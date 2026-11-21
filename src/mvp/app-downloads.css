@@ -1,0 +1,323 @@
+.club-app.app-download-page {
+  overflow-y: auto;
+  background: linear-gradient(150deg, #152a1d, #101b14 62%);
+  padding: max(24px, var(--safe-top, 0px)) max(20px, var(--safe-right, 0px))
+    max(28px, var(--safe-bottom, 0px)) max(20px, var(--safe-left, 0px));
+}
+.app-download-page > header {
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: #c5b99c;
+}
+.app-download-page > header > a {
+  font:
+    32px/1.2 "Cinzel",
+    serif;
+  color: #f3e9d2;
+  text-decoration: none;
+}
+.app-download-page > header > a span {
+  color: #e8c879;
+}
+.app-download-page > header > span {
+  font:
+    13px/1.5 "Geist Variable",
+    sans-serif;
+  text-align: right;
+}
+.app-download {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.66fr);
+  gap: 28px 48px;
+  max-width: 1080px;
+  margin: 0 auto;
+  width: 100%;
+  color: #f3e9d2;
+}
+.app-download h2 {
+  margin: 0 0 18px;
+  font:
+    500 clamp(38px, 5vw, 64px)/1.02 "Cormorant Garamond",
+    Georgia,
+    serif;
+  text-wrap: balance;
+}
+.app-download .app-download-intro {
+  max-width: 36ch;
+  font:
+    24px/1.35 "Cormorant Garamond",
+    Georgia,
+    serif;
+  margin: 0 0 25px;
+  color: #ded2b6;
+}
+.app-download .app-download-primary {
+  display: inline-flex;
+  min-height: 52px;
+  max-width: 100%;
+  padding: 14px 22px;
+  font-size: 13px;
+  text-align: center;
+  text-decoration: none;
+}
+.app-download-primary svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.app-download .app-build-meta {
+  font:
+    12px/1.5 "Geist Variable",
+    sans-serif;
+  margin: 12px 0 18px;
+  color: #ded2b6;
+}
+.app-download .app-download-condition {
+  font:
+    15px/1.55 "Geist Variable",
+    sans-serif;
+  max-width: 48ch;
+  color: #c5b99c;
+  margin: 0 0 15px;
+}
+.app-secondary-download,
+.app-download-links a,
+.app-qr-address {
+  color: #e8c879;
+  text-underline-offset: 4px;
+  font:
+    13px/1.65 "Geist Variable",
+    sans-serif;
+}
+.app-secondary-download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.app-store-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 26px 0;
+  padding-top: 22px;
+  border-top: 1px solid #c8aa6040;
+}
+.app-store-button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  background: #0b120d;
+  color: #ded2b6;
+  border: 1px solid #8a8064;
+  border-radius: 9px;
+  text-decoration: none;
+}
+.app-store-button svg {
+  width: 25px;
+  height: 30px;
+}
+.app-store-button span {
+  font:
+    10px/1.4 "Geist Variable",
+    sans-serif;
+}
+.app-store-button strong {
+  display: block;
+  font-size: 19px;
+  font-weight: 500;
+}
+.app-download .app-store-row > p {
+  color: #c5b99c;
+  margin: 0;
+  font:
+    12px/1.6 "Geist Variable",
+    sans-serif;
+}
+.app-download-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.app-download-links a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+.app-qr-panel {
+  align-self: start;
+  text-align: center;
+  padding: 24px;
+  background:
+    linear-gradient(#24170ad9, #160e08ed),
+    url("../assets/fireside/walnut.webp") center/cover;
+  border-radius: 15px;
+  box-shadow: 0 14px 32px #0005;
+}
+.app-qr-panel h3 {
+  font:
+    500 27px/1.15 "Cormorant Garamond",
+    Georgia,
+    serif;
+  margin: 0 0 20px;
+  text-wrap: balance;
+}
+.app-qr-link {
+  display: block;
+  width: min(100%, 264px);
+  margin: 0 auto;
+  background: white;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.app-qr-link img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.app-download .app-qr-panel > p {
+  font:
+    13px/1.6 "Geist Variable",
+    sans-serif;
+  color: #ded2b6;
+  margin: 18px 0 12px;
+}
+.app-qr-address {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.app-qr-placeholder {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 15px;
+  min-height: 225px;
+  padding: 20px;
+  background: #ede6d6;
+  color: #18251c;
+  border-radius: 4px;
+  font:
+    14px/1.5 "Geist Variable",
+    sans-serif;
+}
+.app-qr-placeholder svg {
+  width: 40px;
+  height: 48px;
+}
+.app-install-help {
+  grid-column: 1/-1;
+  border-top: 1px solid #c8aa6040;
+  padding-top: 20px;
+  font:
+    14px/1.6 "Geist Variable",
+    sans-serif;
+  color: #ded2b6;
+}
+.app-install-help summary {
+  cursor: pointer;
+  min-height: 44px;
+  color: #e8c879;
+}
+.app-install-help ol {
+  padding-left: 22px;
+  list-style: decimal;
+}
+.app-install-help li {
+  margin-bottom: 10px;
+}
+.app-apk-hash {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.app-download-teaser {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  color: #f3e9d2;
+  text-decoration: none;
+  padding: 20px 0;
+  margin: 4px 0 20px;
+  border-block: 1px solid #c8aa6045;
+}
+.app-download-teaser > svg {
+  width: 31px;
+  height: 36px;
+  color: #e8c879;
+  flex: none;
+}
+.app-download-teaser > span:first-of-type {
+  flex: 1;
+}
+.app-download-teaser strong {
+  font:
+    500 25px/1.1 "Cormorant Garamond",
+    Georgia,
+    serif;
+  display: block;
+}
+.app-download-teaser small {
+  font:
+    12px/1.5 "Geist Variable",
+    sans-serif;
+  color: #c5b99c;
+  display: block;
+  margin-top: 6px;
+}
+.app-download-teaser:hover strong {
+  color: #e8c879;
+}
+.app-download a:focus-visible,
+.app-download summary:focus-visible,
+.app-download-teaser:focus-visible {
+  outline: 2px solid #e8c879;
+  outline-offset: 5px;
+  border-radius: 4px;
+}
+@media (max-width: 620px) {
+  .app-download {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+  .app-download-page > header {
+    margin-bottom: 28px;
+  }
+  .app-qr-panel {
+    max-width: 360px;
+    width: 100%;
+    justify-self: center;
+  }
+  .app-download h2 {
+    font-size: 46px;
+  }
+  .app-store-row {
+    gap: 12px;
+  }
+  .app-store-button {
+    padding: 9px 11px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-download-page > header {
+    margin-bottom: 22px;
+  }
+  .app-download {
+    grid-template-columns: minmax(0, 1fr) 230px;
+    gap: 24px;
+  }
+  .app-download h2 {
+    font-size: 39px;
+  }
+  .app-qr-panel {
+    padding: 18px;
+  }
+  .app-qr-panel h3 {
+    font-size: 23px;
+  }
+}
