@@ -25,7 +25,7 @@ Local integration and APK packaging checks now pass. The next priority is to sup
 | TRN-01 | Implemented; locally verified | Free four/eight-player knockout tournaments, visibility, invitations, registration, host start, match creation and bracket advancement. |
 | TRN-02 | Deferred by product scope | Paid entries/Stripe: checkout, verified webhooks, receipts, refunds, payment/entry reconciliation and agreed tournament rules. Paid entry is rejected by the current API. |
 | OPS-01 | Implemented; locally verified | Local Docker build/push/Cloud Run scripts, Firestore bootstrap/rules/indexes, private Function deployment/scheduling and Auth0 CLI provisioning. No CI/CD. |
-| OPS-02 | Repository created; push pending | New private repository `odnarb/table121`, branch `codex/mvp`. Push only application sources, lockfile, assets and docs after verification. |
+| OPS-02 | Pushed and verified | Private repository [odnarb/table121](https://github.com/odnarb/table121), branch `codex/mvp`; source commit `966d516` pushed and remote verified. Credentials, signing keys, caches and generated APKs are excluded. |
 
 ## Solo play and visual follow-through
 

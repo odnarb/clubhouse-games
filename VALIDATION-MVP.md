@@ -75,3 +75,7 @@ a1b2c666b6bacd96d2cc849be001dca7bf698a55aae761eb9054d87a904aacb9
 ```
 
 All **57 runtime web assets** match the production `dist/` files byte for byte. The packaged third-party notices include the added Auth0 and Capacitor components. Machine-readable evidence: `artifacts/mvp-bundle-integrity.json`. APK signature scheme v2 verified with one signer; manifest confirms min SDK 31, target SDK 36 and package `com.table121.cribbage`.
+
+## Source delivery
+
+The application was committed and pushed to the private repository [odnarb/table121](https://github.com/odnarb/table121), branch `codex/mvp`. The source implementation commit is `966d516`; remote HEAD was verified after push. Git required the Windows certificate store on this machine (`git -c http.sslBackend=schannel ...`); TLS verification remained enabled. No CI/CD workflows were added. Signing keys, credential files, node_modules, APKs and validation captures are excluded from Git.
