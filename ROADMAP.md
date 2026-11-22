@@ -4,11 +4,20 @@ Updated November 21, 2026. This tracker distinguishes source implementation, loc
 
 ## Current delivery
 
-Version **0.2.4-mvp (code 6)** adds Club Plus/Pro, engine-based casual coaching, Android download/QR delivery and the more realistic cribbage board. Local and standalone debug APKs are available through the private server's download page. Native local login, membership/profile and Android Back were exercised on an emulator. The physical S10e was disconnected and was not updated in this pass; its last verified installed build remains 0.2.3. The connected React application and Express/Firestore backend run alongside offline practice. The server controls cards, scoring, seats, permissions and tournament progression.
+Version **0.2.5-mvp (code 7)** consolidates the local Android edition: its screens and offline practice are bundled, and the PC server address can be changed in settings. Club Pro now has a real private coaching notebook and completed casual-game review. The LAN launcher takes automatic verified database snapshots. The physical S10e has not been updated in this pass; its last verified installed build remains 0.2.3. See [docs/LOCAL-MVP-NEXT-PASS.md](docs/LOCAL-MVP-NEXT-PASS.md) for this delivery and remaining local work.
 
-The local launcher serves the connected game to private-network browsers and a separate local Android test edition without Auth0, Stripe or GCP configuration. It keeps the API/emulator on loopback and saves Firestore on controlled shutdown. The `/download` page promotes Android phone/tablet use with an available APK and QR. See [docs/LOCAL-TESTING.md](docs/LOCAL-TESTING.md). Local test identities are separate from production authentication. The scoped Club/Android visual review finished **SHIP, 8/10** after resolving its five initial findings. The earlier guided-hints 9.2/10 review covers a different scope.
+The local launcher serves private-network browsers and the bundled local Android test edition without Auth0, Stripe or GCP configuration. API/emulator stay on loopback. Snapshots run every five minutes and on controlled shutdown; startup verifies the selected snapshot before import. The `/download` page provides the APK and QR. Local test identities remain separate from production authentication. The latest scoped notebook browser critique is **SHIP, 8.5/10** after its findings were resolved; this is not a whole-product or physical-device score.
+
+| ID | Status | Delivered behavior / remaining gate |
+|---|---|---|
+| APP-03 | Implemented; native verification recorded in ANDROID.md | Bundled local UI and offline practice, configurable private server, local identity persistence per server, guarded native API transport; production builds reject local capabilities. Production Auth0 persistence remains separate. |
+| BACKUP-01 | Implemented; live export/restart/isolated restore verified | Five-minute immutable snapshots, checksums, bounded retention, stopped-stack restore selection and rollback, safe path/ownership guards. Same-PC recovery only; external backup remains future work. |
+| NOTE-01 | Implemented; browser and Firestore verified | Pro notebook with private notes/bookmarks, pagination, saved own-hand context and actual chosen action. Completed casual-game reviews cover recorded coached decisions only. No quota charge for rereading, no tournament/rated advice, no full replay or offline-practice review. |
+| NET-06 | Open local reliability issue | Native emulator occasionally receives a truncated response through the LAN development proxy (`ProtocolException: unexpected end of stream`). Polling/retry recovers and incomplete JSON is never used as screen data. `Connection: close` improved one bounded read probe but did not eliminate the issue. Investigate the proxy/transport before calling native network acceptance complete. |
 
 ## Club plans and Android delivery — November 21
+
+The validation paragraph below records the initial 0.2.4 delivery. The subsequent 0.2.5 local pass is documented in [LOCAL-MVP-NEXT-PASS.md](docs/LOCAL-MVP-NEXT-PASS.md): 94 client/backup and 55 backend tests passed without skips, plus native policy tests and the new runtime checks.
 
 Details and open product decisions are in [docs/CLUB-AND-ANDROID-DELIVERY.md](docs/CLUB-AND-ANDROID-DELIVERY.md); coaching behavior is specified in [docs/AI-COACH.md](docs/AI-COACH.md).
 
@@ -18,10 +27,10 @@ Validation: **86 client tests + 48 server tests passed**, with no skips and real
 |---|---|---|
 | CLUB-01 | Implemented; plan previews | Free, Club, Club Plus and Club Pro comparison with current-plan status. Plus/Pro propose 20/100 analyses monthly. Club/Plus pricing remains proposed; Pro pricing and event allowance remain undecided. Selection never changes entitlement. |
 | COACH-01 | Implemented; service/browser verified | Own-hand/public-card discard and pegging guidance, explanations and alternatives at connected casual tables. Server rejects every tournament, rated games, spectators, wrong turns and stale revisions. Atomic monthly allowance and idempotent retries; real browser Plus analysis charged one unit and Free remained locked. Shared local test names: `plus_demo`/`pro_demo`. No cloud LLM or chat. |
-| APP-01 | Implemented; browser/download verified | Browser download promotion, `/download`, exact local APK routes, manifests and QR. QR decoded to the real APK route; downloaded bytes and hashes matched manifests. Local APK must match the current server origin; standalone fallback remains available. Store CTA requires a verified published URL/flag. |
-| APP-02 | Implemented; native emulator verified | Separate private-origin local APK loads the LAN development server. Actual native login/profile/membership and Android Back passed. Native local login requires the development runtime, explicit flags and private origin; production bundles still reject it. S10e installation remains open. |
+| APP-01 | Extended by APP-03 | Browser download promotion, exact APK routes, manifests and QR. Bundled local builds are usable after changing the server in-app; old remote builds still require a matching origin. Store CTA requires a verified published URL/flag. |
+| APP-02 | Superseded by APP-03 | Historical 0.2.4 remote development-server wrapper; retained evidence below. New local builds bundle their UI. |
 | BOARD-01 | Implemented; scoped review passed | Shared walnut cribbage board with waxed track, recessed holes, bevel, engraved marks and slimmer upright pegs. Scoring geometry and 61/121 rules retained. Checked in phone portrait/landscape captures; broader device acceptance remains open. |
-| CLUB-02 | Deferred; preview only | Production purchases/entitlements, member-event allowances, organizer tools, paid styles, expanded history, coaching notebook and practice reviews. |
+| CLUB-02 | Partially delivered by NOTE-01 | Notebook and coached-decision review work for Pro. Production purchases/entitlements, member-event allowances, organizer tools, paid styles, expanded match history and full/offline practice reviews remain previews or deferred. |
 
 ## Reimagined screen integration — November 21
 
@@ -79,7 +88,7 @@ The supplied seven-screen pack was incorporated into the connected app and bundl
 | POC-05 | Implemented; migration verified | New practice records start at zero. Old saves subtract the known illustrative baseline once, remove sample history rows, and preserve accumulated real results and active games. Connected account statistics remain separate. |
 | POC-06 | Implemented; rendered in checked hands | Illustrated J/Q/K atlas covers twelve court cards with code-rendered rank/suit corners. Inspect all courts and compact hands; provenance is recorded in `design/app-logo/COURT-ART.md`. |
 | POC-07 | Open device polish | Inspect launcher/splash masks, peg positions, physical haptics/speech and startup responsiveness. |
-| POC-08 | Version 6 packaged; emulator verified | Version 0.2.4 retains the local development key and adds local/standalone editions. Local native login, membership and Android Back passed on an emulator. The disconnected S10e remains at its previously verified 0.2.3 installation. Physical-device gameplay/rotation/accessibility and production connected setup remain open. See ANDROID.md. |
+| POC-08 | Version 7 packaged; scoped emulator checks | Version 0.2.5 retains the development key and bundles UI in both editions. Local login, identity persistence, notebook and offline rendering have emulator evidence; exact connection checks/limits are in ANDROID.md. The S10e remains at its last verified 0.2.3 install. Physical-device gameplay/rotation/accessibility and production setup remain open. |
 | SFX-01 | Integrated; listening acceptance pending | Eight ElevenLabs cues replace synthesized effects in the app runtime: shuffle, deal, flip, peg, turn, idle reminder, win and message/invitation. Trimmed/leveled WAVs are in src/assets/audio/classic-v1; audition player/ZIP retain alternatives. Independent technical critique: 9.2/10, no clipping and good mono compatibility. Subjective realism and repetition comfort still require listening. See design/audio/classic-v1/README.md. |
 | SFX-02 | Runtime implemented; device acceptance pending | The existing shared sound toggle controls table effects and alerts. Playback is gesture-unlocked, capped at three voices, and stopped on mute/background; initial history and the first recovered online snapshot stay quiet. One idle nudge follows 30 seconds on the same local action; it is not an enforced turn deadline. Separate table/alert controls and phone-speaker/headphone acceptance remain future work. |
 
@@ -95,7 +104,7 @@ The supplied seven-screen pack was incorporated into the connected app and bundl
 ## Later improvements
 
 - Stronger bot difficulty and deeper strategy review after measuring playability. Interaction hints and current-position engine coaching for eligible connected Plus/Pro test members are implemented; conversational coaching and offline paid access are not.
-- Persistent native sessions using appropriate secure storage; current tokens stay in memory and a process restart can require login.
+- Persistent production native sessions using appropriate secure storage; Auth0 tokens stay in memory and a process restart can require login. Local test names now persist per server and are not credentials.
 - Ratings, leaderboards, tournament scheduling and notifications.
 - Larger optional board inspection view and continued card/animation polish.
 

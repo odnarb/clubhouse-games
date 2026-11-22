@@ -1,6 +1,6 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { newDeck } from "../src/game/cards";
-import { advisePosition } from "../src/game/coach";
+import { advisePosition, type CoachPosition } from "../src/game/coach";
 import { MONTHLY_COACH_ALLOWANCE } from "../shared/membership-plans";
 import {
   cardValueFits,
@@ -16,6 +16,10 @@ import type {
   CoachRequest,
   CoachResponse,
   CoachUsage,
+  CoachChoice,
+  CoachNotebook,
+  CoachNotebookEntry,
+  CoachGameReview,
   CreateTableInput,
   CreateTournamentInput,
   FriendRequest,
@@ -40,6 +44,7 @@ import type {
   FriendshipDoc,
   CoachAnalysisDoc,
   CoachUsageDoc,
+  CoachDecisionDoc,
   InviteDoc,
   MemberDoc,
   MessageDoc,
@@ -47,7 +52,7 @@ import type {
   TableDoc,
   TournamentDoc,
 } from "./model";
-import type { Reader, Store, Transaction } from "./store";
+import type { Filter, Reader, Store, Transaction } from "./store";
 import { exportMemberData } from "./data-export";
 
 const seats: Player[] = ["you", "opp"];
@@ -124,6 +129,22 @@ const matchType = (value: unknown): MatchType => {
 const unratedSkill = () =>
   ({ value: null, status: "unrated", ratedGames: 0, calculation: "not-active" }) as const;
 const emptyStats = () => ({ played: 0, won: 0, lost: 0, skunks: 0 });
+// This deliberately excludes the opponent hand, deck and unshown crib.
+function coachPosition(game: GameState, seat: Player): CoachPosition {
+  const discard = game.phase === "discard";
+  return {
+    phase: discard ? "discard" : "pegging",
+    ownHand: discard ? game.hands[seat] : game.peg.remaining[seat],
+    ownCrib: game.dealer === seat,
+    count: discard ? 0 : game.peg.count,
+    sequence: discard ? [] : game.peg.sequence.map((play) => play.card),
+    previous: discard ? [] : game.peg.previous.map((play) => play.card),
+    starter: discard ? null : game.starter,
+  };
+}
+function coachDecisionId(actor: string, table: TableDoc, position: CoachPosition) {
+  return `${actor}_${hash(JSON.stringify({ tableId: table.id, gameNo: table.gameNo, hand: table.game!.hand, position }))}`;
+}
 
 export class GameService {
   constructor(
@@ -353,15 +374,19 @@ export class GameService {
       );
       await this.rate(tx, actor, "coach", 12);
       // Construct the advisory input explicitly. Never pass GameState or an opponent's hand.
-      const advice = advisePosition({
-        phase: canDiscard ? "discard" : "pegging",
-        ownHand: canDiscard ? game.hands[seat] : game.peg.remaining[seat],
-        ownCrib: game.dealer === seat,
-        count: canDiscard ? 0 : game.peg.count,
-        sequence: canDiscard ? [] : game.peg.sequence.map((play) => play.card),
-        previous: canDiscard ? [] : game.peg.previous.map((play) => play.card),
-        starter: canDiscard ? null : game.starter,
-      });
+      const position = coachPosition(game, seat);
+      const advice = advisePosition(position);
+      const decisionId = coachDecisionId(actor, table, position);
+      const decision = await tx.get<CoachDecisionDoc>("coachDecisions", decisionId);
+      if (!decision)
+        tx.set<CoachDecisionDoc>("coachDecisions", decisionId, {
+          id: decisionId,
+          actorId: actor,
+          tableId: table.id,
+          gameNo: table.gameNo,
+          action: null,
+          recordedAt: null,
+        });
       const response: CoachResponse = {
         tableId: table.id,
         revision: table.revision,
@@ -380,9 +405,242 @@ export class GameService {
         fingerprint,
         response,
         createdAt: at,
+        tableName: table.name,
+        gameNo: table.gameNo,
+        position,
+        decisionId,
+        note: "",
+        bookmarked: false,
       });
       return response;
     });
+  }
+  private async requireNotebook(reader: Reader, actor: string) {
+    const member = await this.active(reader, actor);
+    requireThat(
+      member.membership.tier === "pro",
+      403,
+      "NOTEBOOK_MEMBERSHIP_REQUIRED",
+      "The coaching notebook and saved-game review are included with Club Pro.",
+    );
+  }
+
+  private async notebookEntry(
+    reader: Reader,
+    actor: string,
+    doc: CoachAnalysisDoc,
+  ): Promise<CoachNotebookEntry | null> {
+    if (doc.actorId !== actor) return null;
+    const table = await reader.get<TableDoc>("tables", doc.response.tableId);
+    // Defense in depth: a cached record can never turn a tournament/rated table into advice.
+    if (table && (table.tournamentId || (table.matchType ?? "casual") !== "casual")) return null;
+    const [decision, record] = await Promise.all([
+      doc.decisionId ? reader.get<CoachDecisionDoc>("coachDecisions", doc.decisionId) : null,
+      doc.gameNo
+        ? reader.get<RecordDoc>("matchRecords", `${doc.response.tableId}_${doc.gameNo}_${actor}`)
+        : null,
+    ]);
+    const choice =
+      decision?.actorId === actor &&
+      decision.tableId === doc.response.tableId &&
+      decision.gameNo === doc.gameNo
+        ? decision.action
+        : null;
+    const chosenCards =
+      choice?.type === "discard" ? choice.cardIds : choice?.type === "play" ? [choice.cardId] : [];
+    const followedRecommendation = choice
+      ? choice.type === doc.response.advice.action &&
+        [...chosenCards].sort().join(",") === [...doc.response.advice.cardIds].sort().join(",")
+      : null;
+    return {
+      id: doc.id,
+      tableId: doc.response.tableId,
+      tableName: doc.tableName ?? table?.name ?? "Saved table",
+      gameNo: doc.gameNo ?? null,
+      createdAt: doc.createdAt,
+      advice: doc.response.advice,
+      ownHand: doc.position?.ownHand ?? [],
+      phase:
+        doc.position?.phase ?? (doc.response.advice.action === "discard" ? "discard" : "pegging"),
+      ownCrib: doc.position?.ownCrib ?? null,
+      count: doc.position?.count ?? null,
+      note: doc.note ?? "",
+      bookmarked: doc.bookmarked ?? false,
+      chosenAction: choice,
+      followedRecommendation,
+      completed: Boolean(
+        record && record.memberId === actor && (record.matchType ?? "casual") === "casual",
+      ),
+    };
+  }
+
+  private async notebookPage(
+    actor: string,
+    input: { cursor?: unknown; limit?: unknown; bookmarked?: unknown },
+    game?: { tableId: string; gameNo: number },
+  ): Promise<CoachNotebook> {
+    const limit = input.limit === undefined ? 20 : Number(input.limit);
+    requireThat(
+      Number.isInteger(limit) && limit >= 1 && limit <= 40,
+      400,
+      "INVALID_INPUT",
+      "Choose a page size from 1 to 40.",
+    );
+    requireThat(
+      input.bookmarked === undefined || input.bookmarked === "true" || input.bookmarked === "false",
+      400,
+      "INVALID_INPUT",
+      "Bookmarked must be true or false.",
+    );
+    const scope = `${actor}:${input.bookmarked === "true"}:${game?.tableId ?? ""}:${game?.gameNo ?? ""}`;
+    let afterSort: { value: string; id: string } | undefined;
+    if (input.cursor !== undefined) {
+      requireThat(
+        typeof input.cursor === "string" && /^[A-Za-z0-9_-]{1,500}$/.test(input.cursor),
+        400,
+        "INVALID_CURSOR",
+        "This notebook page is unavailable. Return to the first page.",
+      );
+      let cursor: any;
+      try {
+        cursor = JSON.parse(Buffer.from(input.cursor, "base64url").toString("utf8"));
+      } catch {
+        /* validated below */
+      }
+      requireThat(
+        cursor &&
+          cursor.scope === scope &&
+          typeof cursor.id === "string" &&
+          new RegExp(`^${actor}_[a-f0-9]{64}$`).test(cursor.id) &&
+          typeof cursor.at === "string" &&
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(cursor.at) &&
+          Number.isFinite(Date.parse(cursor.at)),
+        400,
+        "INVALID_CURSOR",
+        "This notebook page is unavailable. Return to the first page.",
+      );
+      afterSort = { value: cursor.at, id: cursor.id };
+    }
+    const filters: Filter[] = [{ field: "actorId", op: "==", value: actor }];
+    if (input.bookmarked === "true") filters.push({ field: "bookmarked", op: "==", value: true });
+    if (game)
+      filters.push(
+        { field: "response.tableId", op: "==", value: game.tableId },
+        { field: "gameNo", op: "==", value: game.gameNo },
+      );
+    const docs = await this.store.list<CoachAnalysisDoc>("coachAnalyses", {
+      filters,
+      orderBy: "createdAt",
+      direction: "desc",
+      limit: limit + 1,
+      ...(afterSort ? { afterSort } : {}),
+    });
+    const page = docs.slice(0, limit);
+    const entries = (
+      await Promise.all(page.map((doc) => this.notebookEntry(this.store, actor, doc)))
+    ).filter((entry): entry is CoachNotebookEntry => Boolean(entry));
+    const last = page.at(-1);
+    return {
+      entries,
+      nextCursor:
+        docs.length > limit && last
+          ? Buffer.from(JSON.stringify({ scope, at: last.createdAt, id: last.id })).toString(
+              "base64url",
+            )
+          : null,
+    };
+  }
+
+  async coachNotebook(
+    actor: string,
+    input: { cursor?: unknown; limit?: unknown; bookmarked?: unknown } = {},
+  ): Promise<CoachNotebook> {
+    await this.requireNotebook(this.store, actor);
+    return this.notebookPage(actor, input);
+  }
+
+  async updateCoachNote(
+    actor: string,
+    id: string,
+    input: Record<string, unknown>,
+  ): Promise<CoachNotebookEntry> {
+    validateId(id);
+    requireThat(
+      input.note !== undefined || input.bookmarked !== undefined,
+      400,
+      "INVALID_INPUT",
+      "Supply a note or bookmark change.",
+    );
+    const note = input.note === undefined ? undefined : text(input.note, "Note", 0, 1000);
+    const bookmarked =
+      input.bookmarked === undefined ? undefined : bool(input.bookmarked, "Bookmarked");
+    return this.store.transact(async (tx) => {
+      await this.requireNotebook(tx, actor);
+      const doc = await tx.get<CoachAnalysisDoc>("coachAnalyses", id);
+      if (!doc || doc.actorId !== actor) throw notFound();
+      const entry = await this.notebookEntry(tx, actor, doc);
+      if (!entry) throw notFound();
+      await this.rate(tx, actor, "notebook", 30);
+      const saved = {
+        ...doc,
+        note: note ?? doc.note ?? "",
+        bookmarked: bookmarked ?? doc.bookmarked ?? false,
+      };
+      tx.set("coachAnalyses", id, saved);
+      return { ...entry, note: saved.note, bookmarked: saved.bookmarked };
+    });
+  }
+
+  async coachGameReview(
+    actor: string,
+    tableId: string,
+    rawGameNo: unknown,
+    input: { cursor?: unknown; limit?: unknown } = {},
+  ): Promise<CoachGameReview> {
+    await this.requireNotebook(this.store, actor);
+    validateId(tableId);
+    const gameNo = Number(rawGameNo);
+    requireThat(
+      Number.isSafeInteger(gameNo) && gameNo > 0,
+      400,
+      "INVALID_INPUT",
+      "Choose a completed game.",
+    );
+    const record = await this.store.get<RecordDoc>("matchRecords", `${tableId}_${gameNo}_${actor}`);
+    const table = await this.store.get<TableDoc>("tables", tableId);
+    requireThat(
+      record && record.memberId === actor,
+      404,
+      "REVIEW_UNAVAILABLE",
+      "Review is available after you finish this game.",
+    );
+    requireThat(
+      !table?.tournamentId &&
+        (record.matchType ?? "casual") === "casual" &&
+        (!table || (table.matchType ?? "casual") === "casual"),
+      403,
+      "COACH_CASUAL_ONLY",
+      "Saved-game coaching reviews are available only for casual, non-tournament games.",
+    );
+    const page = await this.notebookPage(actor, input, { tableId, gameNo });
+    return {
+      tableId,
+      gameNo,
+      completedAt: record.completedAt,
+      you: record.you,
+      them: record.them,
+      won: record.won,
+      reason: record.reason,
+      ...page,
+      summary: {
+        analysedDecisions: page.entries.length,
+        recordedChoices: page.entries.filter((e) => e.chosenAction).length,
+        followedRecommendations: page.entries.filter((e) => e.followedRecommendation === true)
+          .length,
+      },
+      coverage: "coached-decisions-only",
+      summaryScope: "page",
+    };
   }
   async exportData(id: string) {
     await this.store.transact(async (tx) => {
@@ -1082,6 +1340,20 @@ export class GameService {
         "INVALID_MOVE",
         "That move is not legal at this point.",
       );
+      if (!t.tournamentId && (t.matchType ?? "casual") === "casual" && a.type !== "continue") {
+        const decisionId = coachDecisionId(actor, t, coachPosition(g, seat));
+        const decision = await tx.get<CoachDecisionDoc>("coachDecisions", decisionId);
+        if (decision?.actorId === actor && !decision.action) {
+          // Save only the accepted own action, in the same transaction as the game move.
+          const action: CoachChoice =
+            a.type === "discard"
+              ? { type: "discard", cardIds: [...a.cardIds] }
+              : a.type === "play"
+                ? { type: "play", cardId: a.cardId }
+                : { type: "go" };
+          tx.set("coachDecisions", decisionId, { ...decision, action, recordedAt: this.now() });
+        }
+      }
       if (next.phase === "cut")
         next = gameReducer(next, { type: "cut", index: randomInt(next.deck.length) });
       if (next.phase === "pegging" && next.peg.done)

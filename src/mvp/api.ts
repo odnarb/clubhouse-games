@@ -1,3 +1,5 @@
+import { localConnectionState, localNativeFetch } from "./local-server";
+
 export class ApiFailure extends Error {
   constructor(
     public status: number,
@@ -33,7 +35,7 @@ export class ClubApi {
     if (signal?.aborted) controller.abort();
     try {
       const token = await this.token();
-      const transport = this.transport;
+      const transport = localConnectionState().available ? localNativeFetch : this.transport;
       const response = await transport(`${this.base}${path}`, {
         method,
         headers: {

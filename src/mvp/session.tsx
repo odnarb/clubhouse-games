@@ -4,8 +4,9 @@ import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
 import { App as NativeApp } from "@capacitor/app";
 import { clientConfig, isAuthCallback } from "./config";
+import { initializeLocalConnection, localConnectionState } from "./local-server";
 
-export const onlineConfig = clientConfig(
+export let onlineConfig = clientConfig(
   import.meta.env,
   window.location,
   Capacitor.isNativePlatform(),
@@ -113,9 +114,12 @@ function AuthSession({ children }: { children: ReactNode }) {
 }
 
 function DevelopmentSession({ children }: { children: ReactNode }) {
+  // Only non-secret, emulator test names are persisted. Production tokens stay in memory.
+  const identityKey = onlineConfig.localNative ? `table121.dev.player:${onlineConfig.apiUrl}` : "table121.dev.player";
+  const identityStorage = () => onlineConfig.localNative ? localStorage : sessionStorage;
   const [name, setName] = useState(() => {
     try {
-      const value = sessionStorage.getItem("table121.dev.player") ?? "";
+      const value = identityStorage().getItem(identityKey) ?? "";
       return /^[a-zA-Z0-9_-]{1,40}$/.test(value) ? value : "";
     } catch {
       return "";
@@ -126,8 +130,8 @@ function DevelopmentSession({ children }: { children: ReactNode }) {
     if (clean && !/^[a-zA-Z0-9_-]{1,40}$/.test(clean)) return;
     setName(clean);
     try {
-      if (clean) sessionStorage.setItem("table121.dev.player", clean);
-      else sessionStorage.removeItem("table121.dev.player");
+      if (clean) identityStorage().setItem(identityKey, clean);
+      else identityStorage().removeItem(identityKey);
     } catch {
       /* Optional test identity persistence. */
     }
@@ -150,6 +154,16 @@ function DevelopmentSession({ children }: { children: ReactNode }) {
 }
 
 export function ClubSession({ children }: { children: ReactNode }) {
+  const [initialized, setInitialized] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void initializeLocalConnection().then(() => {
+      onlineConfig = clientConfig(import.meta.env, window.location, Capacitor.isNativePlatform(), localConnectionState());
+      if (active) setInitialized(true);
+    });
+    return () => { active = false; };
+  }, []);
+  if (!initialized) return null;
   if (onlineConfig.development) return <DevelopmentSession>{children}</DevelopmentSession>;
   if (!onlineConfig.ready)
     return (

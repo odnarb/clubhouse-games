@@ -4,7 +4,7 @@ import test, { type TestContext } from "node:test";
 import { GameService } from "../../server/service";
 import type { Store } from "../../server/store";
 import type { CreateTableInput, CreateTournamentInput, TableSnapshot } from "../../shared/protocol";
-import type { InviteDoc, MemberDoc, TableDoc } from "../../server/model";
+import type { CoachAnalysisDoc, InviteDoc, MemberDoc, TableDoc } from "../../server/model";
 import { chooseDiscard, choosePlay } from "../../src/game/ai";
 import { runMaintenance } from "../../server/maintenance";
 import { OperatorService } from "../../server/operator-service";
@@ -242,6 +242,205 @@ export function registerConformance(
       isCode("COACH_PLAYER_ONLY"),
       "cached advice is not returned after losing a seat",
     );
+  });
+
+  test(`${label}: private Pro notebook supports notes, bookmarks and stable bounded pages without spending quota`, async (t) => {
+    const f = await fixture(t, 3),
+      [a, b, outsider] = f.ids,
+      id = await activeTable(f);
+    await assert.rejects(f.service.coachNotebook(a), isCode("NOTEBOOK_MEMBERSHIP_REQUIRED"));
+    await testTier(f, a, "plus");
+    const table = await f.service.table(a, id);
+    await f.service.coach(a, id, { requestId: rid(), revision: table.revision });
+    await assert.rejects(f.service.coachNotebook(a), isCode("NOTEBOOK_MEMBERSHIP_REQUIRED"));
+    await testTier(f, a, "pro");
+    await testTier(f, b, "pro");
+    await testTier(f, outsider, "pro");
+    for (let index = 0; index < 4; index++)
+      await f.service.coach(a, id, { requestId: rid(), revision: table.revision });
+    await f.service.coach(b, id, { requestId: rid(), revision: table.revision });
+    const usage = await f.service.coachUsage(a);
+    const first = await f.service.coachNotebook(a, { limit: "2" });
+    const second = await f.service.coachNotebook(a, { limit: "2", cursor: first.nextCursor });
+    const third = await f.service.coachNotebook(a, { limit: "2", cursor: second.nextCursor });
+    const all = [...first.entries, ...second.entries, ...third.entries];
+    assert.equal(all.length, 5);
+    assert.equal(
+      new Set(all.map((e) => e.id)).size,
+      5,
+      "equal timestamps never skip or duplicate entries",
+    );
+    assert.equal(third.nextCursor, null);
+    assert(all.every((e) => e.gameNo === table.gameNo && e.tableId === id));
+    assert(all.every((e) => e.ownHand.length === 6 && e.chosenAction === null && !e.completed));
+    assert.deepEqual((await f.service.coachNotebook(outsider)).entries, []);
+    await assert.rejects(
+      f.service.updateCoachNote(b, all[0].id, { note: "Someone else's note" }),
+      isCode("NOT_FOUND"),
+    );
+    const saved = await f.service.updateCoachNote(a, all[0].id, {
+      note: "  Save a five for later.  ",
+      bookmarked: true,
+    });
+    assert.equal(saved.note, "Save a five for later.");
+    assert.equal(saved.bookmarked, true);
+    assert.deepEqual(
+      (await f.service.coachNotebook(a, { bookmarked: "true" })).entries.map((e) => e.id),
+      [saved.id],
+    );
+    await assert.rejects(
+      f.service.coachNotebook(a, { bookmarked: "true", cursor: first.nextCursor }),
+      isCode("INVALID_CURSOR"),
+    );
+    await assert.rejects(
+      f.service.coachNotebook(b, { cursor: first.nextCursor }),
+      isCode("INVALID_CURSOR"),
+    );
+    await assert.rejects(
+      f.service.coachNotebook(a, { cursor: "garbage" }),
+      isCode("INVALID_CURSOR"),
+    );
+    await assert.rejects(f.service.coachNotebook(a, { limit: "41" }), isCode("INVALID_INPUT"));
+    await assert.rejects(
+      f.service.updateCoachNote(a, saved.id, { note: "x".repeat(1001) }),
+      isCode("INVALID_INPUT"),
+    );
+    await assert.rejects(
+      f.service.updateCoachNote(a, saved.id, { bookmarked: "true" }),
+      isCode("INVALID_INPUT"),
+    );
+    await f.service.updateCoachNote(a, saved.id, { bookmarked: false });
+    assert.equal((await f.service.coachNotebook(a, { bookmarked: "true" })).entries.length, 0);
+    assert.deepEqual(await f.service.coachUsage(a), usage);
+    const exported = await f.service.exportData(a);
+    assert(exported.coaching.analyses.some((e) => e.note === saved.note));
+    assert.equal(exported.coaching.analyses.length, 5);
+    await f.store.transact(async (tx) => {
+      const member = (await tx.get<MemberDoc>("members", a))!;
+      tx.set("members", a, {
+        ...member,
+        membership: { ...member.membership, status: "suspended" },
+      });
+    });
+    await assert.rejects(f.service.coachNotebook(a), isCode("MEMBERSHIP_INACTIVE"));
+  });
+
+  test(`${label}: saved casual review records accepted own decisions across opponent revisions and rematches`, async (t) => {
+    const f = await fixture(t, 3),
+      [a, b, spectator] = f.ids,
+      id = await activeTable(f);
+    await testTier(f, a, "pro");
+    await testTier(f, spectator, "pro");
+    const table = await f.service.table(a, id);
+    const advice = await f.service.coach(a, id, { requestId: rid(), revision: table.revision });
+    await assert.rejects(
+      f.service.coachGameReview(a, id, table.gameNo),
+      isCode("REVIEW_UNAVAILABLE"),
+    );
+    await assert.rejects(
+      f.service.action(a, id, {
+        requestId: rid(),
+        revision: table.revision,
+        action: { type: "discard", cardIds: ["not-a-card", "invalid"] },
+      }),
+      isCode("INVALID_MOVE"),
+    );
+    assert.equal((await f.service.coachNotebook(a)).entries[0].chosenAction, null);
+    const opponent = await f.service.table(b, id);
+    await f.service.action(b, id, {
+      requestId: rid(),
+      revision: opponent.revision,
+      action: { type: "discard", cardIds: opponent.game!.ownHand.slice(0, 2).map((c) => c.id) },
+    });
+    const revised = await f.service.table(a, id);
+    const input = {
+      requestId: rid(),
+      revision: revised.revision,
+      action: { type: "discard" as const, cardIds: [...advice.advice.cardIds].reverse() },
+    };
+    await f.service.action(a, id, input);
+    await f.service.action(a, id, input);
+    const entry = (await f.service.coachNotebook(a)).entries[0];
+    assert.deepEqual(entry.chosenAction, input.action);
+    assert.equal(entry.followedRecommendation, true);
+    assert.deepEqual(entry.ownHand, table.game!.ownHand);
+    const latest = await f.service.table(b, id);
+    await f.service.leave(b, id, { requestId: rid(), revision: latest.revision });
+    const review = await f.service.coachGameReview(a, id, table.gameNo);
+    assert.equal(review.coverage, "coached-decisions-only");
+    assert.equal(review.summaryScope, "page");
+    assert.deepEqual(review.summary, {
+      analysedDecisions: 1,
+      recordedChoices: 1,
+      followedRecommendations: 1,
+    });
+    assert.equal(review.entries[0].completed, true);
+    assert.equal(review.reason, "forfeit");
+    assert.equal(review.won, true);
+    assert(!JSON.stringify(review).includes('"deck"'));
+    assert(!JSON.stringify(review).includes('"hands"'));
+    assert(!JSON.stringify(review).includes('"authSubject"'));
+    await assert.rejects(
+      f.service.coachGameReview(spectator, id, table.gameNo),
+      isCode("REVIEW_UNAVAILABLE"),
+    );
+    for (const actor of [a, b]) {
+      const finished = await f.service.table(actor, id);
+      await f.service.rematch(actor, id, { requestId: rid(), revision: finished.revision });
+    }
+    assert.equal((await f.service.table(a, id)).gameNo, table.gameNo + 1);
+    assert.deepEqual(
+      (await f.service.coachGameReview(a, id, table.gameNo)).summary,
+      review.summary,
+    );
+    await assert.rejects(
+      f.service.coachGameReview(a, id, table.gameNo + 1),
+      isCode("REVIEW_UNAVAILABLE"),
+    );
+    assert.deepEqual(
+      (await f.service.exportData(a)).coaching.analyses[0].chosenAction,
+      input.action,
+    );
+  });
+
+  test(`${label}: notebook handles legacy advice honestly and cannot expose cached tournament or rated advice`, async (t) => {
+    const f = await fixture(t, 2),
+      [a, b] = f.ids,
+      id = await activeTable(f);
+    await testTier(f, a, "pro");
+    const table = await f.service.table(a, id);
+    await f.service.coach(a, id, { requestId: rid(), revision: table.revision });
+    const entry = (await f.service.coachNotebook(a)).entries[0];
+    await f.store.transact(async (tx) => {
+      const doc = (await tx.get<CoachAnalysisDoc>("coachAnalyses", entry.id))!;
+      const { position, gameNo, decisionId, tableName, note, bookmarked, ...legacy } = doc;
+      tx.set("coachAnalyses", doc.id, legacy);
+    });
+    const legacy = (await f.service.coachNotebook(a)).entries[0];
+    assert.deepEqual(legacy.ownHand, []);
+    assert.equal(legacy.gameNo, null);
+    assert.equal(legacy.chosenAction, null);
+    assert.equal(legacy.followedRecommendation, null);
+    assert.equal(legacy.completed, false);
+    await f.service.leave(b, id, { requestId: rid(), revision: table.revision });
+    for (const change of [
+      { tournamentId: "never-coach-tournaments" },
+      { tournamentId: null, matchType: "rated" as const },
+    ]) {
+      await f.store.transact(async (tx) => {
+        const doc = (await tx.get<TableDoc>("tables", id))!;
+        tx.set("tables", id, { ...doc, ...change });
+      });
+      assert.equal((await f.service.coachNotebook(a)).entries.length, 0);
+      await assert.rejects(
+        f.service.updateCoachNote(a, entry.id, { note: "No bypass" }),
+        isCode("NOT_FOUND"),
+      );
+      await assert.rejects(
+        f.service.coachGameReview(a, id, table.gameNo),
+        isCode("COACH_CASUAL_ONLY"),
+      );
+    }
   });
 
   test(`${label}: fresh memberships, settings and unique handles are server-controlled`, async (t) => {

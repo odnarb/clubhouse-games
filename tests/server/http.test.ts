@@ -72,6 +72,73 @@ test("coach HTTP routes enforce auth and paid tiers without accepting client-sup
   );
 });
 
+test("notebook HTTP routes authorize Pro members and preserve private notes and review boundaries", async (t) => {
+  const store = new MemoryStore(),
+    service = new GameService(store);
+  const a = await service.provision({ subject: "dev:notebook_http_a" });
+  const b = await service.provision({ subject: "dev:notebook_http_b" });
+  const server = createApp(
+    readConfig({ DEV_AUTH_ENABLED: "true", STORAGE_DRIVER: "memory" }),
+    store,
+  ).listen(0, "127.0.0.1");
+  await new Promise<void>((resolve) => server.on("listening", resolve));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  const headers = {
+    Authorization: "Bearer dev:notebook_http_a",
+    "Content-Type": "application/json",
+  };
+  const otherHeaders = { ...headers, Authorization: "Bearer dev:notebook_http_b" };
+  const url = `${base}/api/coach/notebook`;
+  assert.equal((await fetch(url)).status, 401);
+  assert.equal((await fetch(url, { headers })).status, 403);
+  for (const actor of [a, b])
+    await store.transact(async (tx) => {
+      const member = (await tx.get<MemberDoc>("members", actor))!;
+      tx.set("members", actor, { ...member, membership: { ...member.membership, tier: "pro" } });
+    });
+  const created = await service.createTable(a, {
+    name: "Notebook HTTP",
+    target: 61,
+    visibility: "public",
+    spectators: true,
+  });
+  await service.join(b, created.id, { requestId: "notebook-http-join" });
+  const table = await service.table(a, created.id);
+  await service.coach(a, table.id, {
+    requestId: "notebook-http-analysis",
+    revision: table.revision,
+  });
+  const listed = await fetch(url, { headers });
+  assert.equal(listed.status, 200);
+  assert.equal(listed.headers.get("cache-control"), "no-store");
+  const entry = (await listed.json()).entries[0];
+  const ownEntryUrl = `${url}/${entry.id}`;
+  const patch = {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({ note: "My private note", bookmarked: true, actorId: b, ownHand: [] }),
+  };
+  assert.equal((await fetch(ownEntryUrl, { ...patch, headers: otherHeaders })).status, 404);
+  assert.equal((await fetch(ownEntryUrl, patch)).status, 200);
+  const saved = (await (await fetch(`${url}?bookmarked=true`, { headers })).json()).entries;
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].note, "My private note");
+  assert.equal(saved[0].ownHand.length, 6);
+  assert.deepEqual((await (await fetch(url, { headers: otherHeaders })).json()).entries, []);
+  assert.equal((await fetch(`${url}?limit=100000`, { headers })).status, 400);
+  assert.equal((await fetch(`${url}?cursor=invalid`, { headers })).status, 400);
+  const reviewUrl = `${base}/api/coach/review/${table.id}/${table.gameNo}`;
+  assert.equal((await fetch(reviewUrl, { headers })).status, 404);
+  await service.leave(b, table.id, { requestId: "notebook-http-finish", revision: table.revision });
+  const review = await fetch(reviewUrl, { headers });
+  assert.equal(review.status, 200);
+  const result = await review.json();
+  assert.equal(result.coverage, "coached-decisions-only");
+  assert.equal(result.summary.recordedChoices, 0, "forfeit never invents a played action");
+  assert.equal((await service.coachUsage(a)).used, 1);
+});
+
 test("production configuration forbids development identities, memory storage and emulators", () => {
   const base = { AUTH0_DOMAIN: "example.auth0.com", AUTH0_AUDIENCE: "https://api.table121.test" };
   assert.throws(() =>

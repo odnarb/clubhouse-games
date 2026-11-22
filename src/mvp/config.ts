@@ -7,6 +7,7 @@ export type ClientConfig = {
   redirectUri: string;
   ready: boolean;
   development: boolean;
+  localNative: boolean;
 };
 export const APP_ID = "com.table121.cribbage";
 
@@ -38,6 +39,7 @@ export function clientConfig(
   env: ClientEnvironment,
   location: { origin: string; hostname: string },
   native: boolean,
+  local?: { available: boolean; origin: string },
 ): ClientConfig {
   const domain = String(env.VITE_AUTH0_DOMAIN ?? "")
     .replace(/^https?:\/\//, "")
@@ -47,15 +49,18 @@ export function clientConfig(
   const localNetwork = env.VITE_DEV_LAN === "true";
   const lanOrigin = privateLanOrigin(location.origin);
   const onPrivateLan = Boolean(lanOrigin && new URL(lanOrigin).hostname === location.hostname);
-  const development =
+  // This capability is obtained from the debug-only native bridge, never storage or URL parameters.
+  const localNative = Boolean(native && env.VITE_LOCAL_NATIVE === "true" && local?.available);
+  const nativeOrigin = localNative ? privateLanOrigin(local?.origin ?? "") : undefined;
+  const development = Boolean(nativeOrigin) || (
     env.DEV === true &&
     env.VITE_DEV_AUTH === "true" &&
     (!native || (env.VITE_DEV_NATIVE_LAN === "true" && localNetwork && onPrivateLan)) &&
     (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) ||
-      (localNetwork && onPrivateLan));
+      (localNetwork && onPrivateLan)));
   // LAN players use the Vite proxy. A stale deployed API setting must never receive test identities.
   const apiUrl =
-    development && localNetwork
+    localNative ? nativeOrigin ?? "" : development && localNetwork
       ? location.origin
       : String(env.VITE_API_URL ?? "").replace(/\/$/, "") || (native ? "" : location.origin);
   const redirectUri = native
@@ -67,8 +72,9 @@ export function clientConfig(
     audience,
     apiUrl,
     redirectUri,
-    ready: Boolean(domain && clientId && audience && apiUrl),
+    ready: !localNative && Boolean(domain && clientId && audience && apiUrl),
     development,
+    localNative,
   };
 }
 

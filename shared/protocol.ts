@@ -185,6 +185,40 @@ export type CoachResponse = {
   advice: CoachAdvice;
   usage: CoachUsage;
 };
+export type CoachChoice = Exclude<TableAction, { type: "continue" }>;
+/** Private saved advice. A null choice means no matching action was recorded. */
+export type CoachNotebookEntry = {
+  id: string;
+  tableId: string;
+  tableName: string;
+  gameNo: number | null;
+  createdAt: string;
+  advice: CoachAdvice;
+  ownHand: Card[];
+  phase: "discard" | "pegging";
+  ownCrib: boolean | null;
+  count: number | null;
+  note: string;
+  bookmarked: boolean;
+  chosenAction: CoachChoice | null;
+  followedRecommendation: boolean | null;
+  completed: boolean;
+};
+export type CoachNotebook = { entries: CoachNotebookEntry[]; nextCursor: string | null };
+export type CoachGameReview = {
+  tableId: string;
+  gameNo: number;
+  completedAt: string;
+  you: number;
+  them: number;
+  won: boolean;
+  reason: "completed" | "forfeit";
+  entries: CoachNotebookEntry[];
+  summary: { analysedDecisions: number; recordedChoices: number; followedRecommendations: number };
+  coverage: "coached-decisions-only";
+  nextCursor: string | null;
+  summaryScope: "page";
+};
 export type MutationRequest = { requestId: string; revision?: number };
 export type ApiError = { error: { code: string; message: string; requestId?: string } };
 export type Health = {
@@ -288,7 +322,15 @@ export type MemberDataExport = {
   tournamentIds: string[];
   coaching: {
     usage: { month: string; used: number }[];
-    analyses: { createdAt: string; response: CoachResponse }[];
+    analyses: {
+      createdAt: string;
+      response: CoachResponse;
+      note: string;
+      bookmarked: boolean;
+      ownHand: Card[];
+      gameNo: number | null;
+      chosenAction: CoachChoice | null;
+    }[];
   };
 };
 

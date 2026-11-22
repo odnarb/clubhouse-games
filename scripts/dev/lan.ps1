@@ -2,6 +2,9 @@
 param(
   [switch]$Stop,
   [switch]$Status,
+  [switch]$StartBackups,
+  [switch]$UseLastBackup,
+  [ValidateRange(30, 3600)][int]$BackupIntervalSeconds = 300,
   [switch]$OpenFirewall,
   [ValidateSet('Private', 'Public')][string]$FirewallProfile = 'Private',
   [string]$LanAddress,
@@ -97,6 +100,14 @@ function Stop-OwnedProcess($Recorded) {
 function Stop-Stack($State) {
   foreach ($service in $State.services) { $null = Assert-Owned $service }
   $emulator = $State.services | Where-Object { $_.name -eq 'firestore' } | Select-Object -First 1
+  $backup = $State.services | Where-Object { $_.name -eq 'backup' } | Select-Object -First 1
+  if ($backup -and (Assert-Owned $backup)) {
+    # Let an in-progress export finish before stopping its process or exporting again.
+    [IO.File]::WriteAllText((Join-Path $stateRoot 'backup.stop'), 'stop', $utf8)
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    while ((Assert-Owned $backup) -and [DateTime]::UtcNow -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    if (Assert-Owned $backup) { throw 'The backup helper has not finished its current export. Services were retained; retry -Stop shortly.' }
+  }
   if ($emulator -and $State.firestoreReady -and -not (Assert-Owned $emulator)) {
     $remainingListeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object { $_.LocalPort -in 8085, 9150 })
     if ($remainingListeners.Count) {
@@ -104,22 +115,30 @@ function Stop-Stack($State) {
     }
     Write-Warning 'The recorded emulator already exited. No new export is possible; the previous saved snapshot is retained.'
   }
-  foreach ($service in $State.services | Where-Object { $_.name -ne 'firestore' }) { Stop-OwnedProcess $service }
+  if ($UseLastBackup) {
+    # Explicit recovery choice after an interrupted export. Verify a usable snapshot first.
+    $saved = & $emulator.executable (Join-Path $PSScriptRoot 'backups.mjs') selected
+    if ($LASTEXITCODE -ne 0 -or -not $saved) { throw 'No verified saved backup is available; the running database was retained.' }
+    Write-Warning 'Stopping with the selected saved backup. Changes since that snapshot will not be saved.'
+  }
+  foreach ($service in $State.services | Where-Object { $_.name -notin @('firestore','backup') }) { Stop-OwnedProcess $service }
   if ($emulator -and (Assert-Owned $emulator) -and $State.firestoreReady) {
     # Freeze application writes before exporting. A failed export leaves the database alive.
     $listener = Get-NetTCPConnection -State Listen -LocalPort 4400 -ErrorAction SilentlyContinue
     if (-not ($listener | Where-Object { $_.OwningProcess -eq $emulator.pid })) {
       throw "The owned Firestore hub is not ready on 4400. Its process was left running; inspect $($emulator.stderr) and retry -Stop."
     }
-    try {
-      $body = @{ path = $dataPath; initiatedBy = 'table121-lan'; targets = @('firestore') } | ConvertTo-Json
-      $null = Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:4400/_admin/export' -ContentType 'application/json' -Body $body -TimeoutSec 60
-      if (-not (Test-Path -LiteralPath (Join-Path $dataPath 'firebase-export-metadata.json'))) { throw 'The export metadata file is missing.' }
-    } catch {
-      throw "Firestore export failed; the database was left running to preserve its data. Retry -Stop after fixing the error. $($_.Exception.Message)"
+    if (-not $UseLastBackup) {
+      try {
+        $snapshot = & $emulator.executable (Join-Path $PSScriptRoot 'backups.mjs') snapshot shutdown
+        if ($LASTEXITCODE -ne 0) { throw 'Snapshot validation or export failed.' }
+        $savedSnapshot = $snapshot | ConvertFrom-Json
+      } catch {
+        throw "Firestore export failed; the database was left running to preserve its data. Retry -Stop after fixing the error. For interrupted-export recovery, see docs/LOCAL-BACKUPS.md. $($_.Exception.Message)"
+      }
     }
     Stop-OwnedProcess $emulator
-    Write-Output "Saved local accounts and games to $dataPath"
+    if ($savedSnapshot) { Write-Output "Saved local accounts and games: $($savedSnapshot.id)" }
   } elseif ($emulator -and -not $State.firestoreReady) {
     # Startup never reached a usable database; no API was launched and the prior import remains on disk.
     Stop-OwnedProcess $emulator
@@ -152,16 +171,41 @@ function Show-State($State) {
   Write-Output "API readiness: $($api.status -eq 'ok' -and $api.storage -eq 'firestore')"
   Write-Output "Browser proxy readiness: $($web.status -eq 'ok' -and $web.storage -eq 'firestore')"
   Write-Output "Phone/browser: $($State.url)"
+  $backupStatusPath = Join-Path $stateRoot 'backup-status.json'
+  if (Test-Path -LiteralPath $backupStatusPath) {
+    $backupStatus = Get-Content -LiteralPath $backupStatusPath -Raw | ConvertFrom-Json
+    Write-Output "Last backup (UTC): $($backupStatus.lastSuccess)"
+    if ($backupStatus.lastError) { Write-Warning "Backup needs attention: $($backupStatus.lastError)" }
+  } else { Write-Output 'Last backup: not yet recorded' }
   Write-Output "Logs and process state: $stateRoot"
 }
 
-if ($Stop -and $Status) { throw 'Use either -Stop or -Status.' }
+if (@($Stop.IsPresent, $Status.IsPresent, $StartBackups.IsPresent | Where-Object { $_ }).Count -gt 1) { throw 'Use only one of -Stop, -Status or -StartBackups.' }
+if ($UseLastBackup -and -not $Stop) { throw '-UseLastBackup requires -Stop and explicitly discards changes newer than the last saved snapshot.' }
 $previous = Read-State
 if ($Status) { Show-State $previous; return }
 if ($Stop) { if ($previous) { Stop-Stack $previous } else { Write-Output 'No owned LAN stack is recorded.' }; return }
-if ($previous) {
+if ($previous -and -not $StartBackups) {
   Show-State $previous
   throw 'A launcher state already exists. Use -Stop before starting again; services are never replaced or killed by port number.'
+}
+
+if ($StartBackups) {
+  if (-not $previous -or -not $previous.firestoreReady) { throw 'Start the local stack before enabling backups.' }
+  $emulator = $previous.services | Where-Object { $_.name -eq 'firestore' } | Select-Object -First 1
+  if (-not $emulator -or -not (Assert-Owned $emulator)) { throw 'The recorded Firestore process is no longer owned.' }
+  $existingBackup = $previous.services | Where-Object { $_.name -eq 'backup' } | Select-Object -First 1
+  if ($existingBackup -and (Assert-Owned $existingBackup)) { Write-Output 'Automatic backups are already running.'; return }
+  Remove-Item -LiteralPath (Join-Path $stateRoot 'backup.stop') -ErrorAction SilentlyContinue
+  $stdout = Join-Path $stateRoot 'backup.stdout.log'; $stderr = Join-Path $stateRoot 'backup.stderr.log'
+  $arguments = @(('"' + (Join-Path $PSScriptRoot 'backups.mjs') + '"'), 'watch', "$BackupIntervalSeconds")
+  $process = Start-Process -FilePath $emulator.executable -ArgumentList $arguments -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+  $identity = Process-Identity $process.Id
+  if (-not $identity) { throw "Backup helper exited. Read $stderr" }
+  $previous.services = @($previous.services | Where-Object { $_.name -ne 'backup' }) + @([pscustomobject]@{ name = 'backup'; pid = $identity.pid; created = $identity.created; executable = $identity.executable; stdout = $stdout; stderr = $stderr })
+  Write-State $previous
+  Write-Output "Automatic backups enabled every $BackupIntervalSeconds seconds. Check -Status for the last completed snapshot."
+  return
 }
 
 if (-not $LanAddress) {
@@ -286,7 +330,9 @@ try {
   }
   Write-State $state
   $emulatorArguments = @((Join-Path $projectRoot 'node_modules/firebase-tools/lib/bin/firebase.js'), 'emulators:start', '--only', 'firestore', '--project', 'demo-table121', '--config', $configPath, '--non-interactive')
-  if (Test-Path -LiteralPath (Join-Path $dataPath 'firebase-export-metadata.json')) { $emulatorArguments += @('--import', $dataPath) }
+  $selectedBackup = & $nodeExe (Join-Path $PSScriptRoot 'backups.mjs') selected-for-start
+  if ($LASTEXITCODE -ne 0) { throw 'The selected database snapshot failed verification. Use backups.ps1 -List and restore a valid snapshot.' }
+  if ($selectedBackup) { $emulatorArguments += @('--import', [string]$selectedBackup) }
   $firestore = Start-ServiceProcess 'firestore' $emulatorArguments
   Wait-Ready $firestore 'http://127.0.0.1:4400/emulators' { param($Response) $Response.firestore.port -eq 8085 } 120
   $state.firestoreReady = $true
@@ -295,6 +341,8 @@ try {
   Wait-Ready $api 'http://127.0.0.1:8080/healthz' { param($Response) $Response.status -eq 'ok' -and $Response.storage -eq 'firestore' -and $Response.auth -eq 'development' }
   $web = Start-ServiceProcess 'web' @((Join-Path $projectRoot 'node_modules/vite/bin/vite.js'), '--host', $LanAddress, '--port', '5173', '--strictPort')
   Wait-Ready $web "$url/healthz" { param($Response) $Response.status -eq 'ok' -and $Response.storage -eq 'firestore' -and $Response.auth -eq 'development' }
+  Remove-Item -LiteralPath (Join-Path $stateRoot 'backup.stop') -ErrorAction SilentlyContinue
+  $null = Start-ServiceProcess 'backup' @((Join-Path $PSScriptRoot 'backups.mjs'), 'watch', "$BackupIntervalSeconds")
   Show-State $state
   Write-Output 'Open the phone URL on devices connected to the same trusted Wi-Fi/LAN. Choose a different local member name for each player.'
   Write-Output 'Stop and save: powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 -Stop'

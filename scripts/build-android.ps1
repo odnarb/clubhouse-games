@@ -5,6 +5,7 @@ param(
   [string]$JavaHome = $env:JAVA_HOME,
   [switch]$UseWindowsTrustStore,
   [string]$LocalServerUrl,
+  [switch]$LocalTesting,
   [switch]$SkipWebBuild
 )
 
@@ -29,7 +30,7 @@ if ($NodeDirectory) {
   $NodeDirectory = Split-Path -Parent $nodeExe
 }
 if (-not (Test-Path -LiteralPath $nodeExe)) { throw "Node was not found at $nodeExe." }
-$nodeMajor = [int]((& $nodeExe -p 'process.versions.node.split(".")[0]') | Select-Object -Last 1)
+$nodeMajor = [int]((& $nodeExe -p 'parseInt(process.versions.node)') | Select-Object -Last 1)
 if ($nodeMajor -lt 22) { throw 'Capacitor 8 needs Node 22 or newer. Pass -NodeDirectory with a current Node installation.' }
 if (-not $JavaHome) { throw 'Set JAVA_HOME or pass -JavaHome pointing to JDK 21.' }
 $javaExe = Join-Path $JavaHome 'bin/java.exe'
@@ -44,7 +45,7 @@ $typescriptCli = Join-Path $projectRoot 'node_modules/typescript/bin/tsc'
 if (-not (Test-Path -LiteralPath $capacitorCli)) { throw 'Dependencies are missing. Run npm ci with Node 22+ first.' }
 
 $priorEnvironment = @{}
-foreach ($name in 'PATH','JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_USER_HOME','GRADLE_USER_HOME','TABLE121_LOCAL_SERVER_URL') {
+foreach ($name in 'PATH','JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_USER_HOME','GRADLE_USER_HOME','TABLE121_LOCAL_SERVER_URL','TABLE121_LOCAL_NATIVE','VITE_LOCAL_NATIVE') {
   $priorEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 
@@ -52,6 +53,10 @@ Push-Location $projectRoot
 try {
   # Clear an inherited local URL unless this build explicitly requests local testing.
   $env:TABLE121_LOCAL_SERVER_URL = $LocalServerUrl
+  $isLocalBuild = $LocalTesting -or [bool]$LocalServerUrl
+  $env:TABLE121_LOCAL_NATIVE = if ($isLocalBuild) { 'true' } else { 'false' }
+  $env:VITE_LOCAL_NATIVE = $env:TABLE121_LOCAL_NATIVE
+  if ($SkipWebBuild) { throw '-SkipWebBuild is no longer supported: the bundled native capability must match the build mode.' }
   $env:PATH = "$NodeDirectory;$($priorEnvironment['PATH'])"
   $env:JAVA_HOME = $JavaHome
   $env:ANDROID_HOME = $SdkPath
@@ -93,7 +98,7 @@ try {
   }
 
   $sourceApk = Join-Path $androidRoot 'app/build/outputs/apk/debug/app-debug.apk'
-  $artifactName = if ($LocalServerUrl) { 'Table121-Local-debug.apk' } else { 'Table121-MVP-debug.apk' }
+  $artifactName = if ($isLocalBuild) { 'Table121-Local-debug.apk' } else { 'Table121-MVP-debug.apk' }
   $destinationApk = Join-Path $artifactRoot $artifactName
   Copy-Item -LiteralPath $sourceApk -Destination $destinationApk -Force
   Invoke-Checked (Join-Path $SdkPath 'build-tools/36.0.0/apksigner.bat') @('verify','--verbose',$destinationApk)
@@ -101,7 +106,7 @@ try {
   [IO.File]::WriteAllText("$destinationApk.sha256", "$hash  $artifactName`n", [Text.UTF8Encoding]::new($false))
   $buildInfo = Get-Content -LiteralPath (Join-Path $androidRoot 'app/build/outputs/apk/debug/output-metadata.json') -Raw | ConvertFrom-Json
   $packagedConfig = Get-Content -LiteralPath (Join-Path $androidRoot 'app/src/main/assets/capacitor.config.json') -Raw | ConvertFrom-Json
-  $manifest = [ordered]@{ version = $buildInfo.elements[0].versionName; versionCode = $buildInfo.elements[0].versionCode; bytes = (Get-Item -LiteralPath $destinationApk).Length; sha256 = $hash; builtAt = [DateTime]::UtcNow.ToString('o'); localServerUrl = $packagedConfig.server.url }
+  $manifest = [ordered]@{ version = $buildInfo.elements[0].versionName; versionCode = $buildInfo.elements[0].versionCode; bytes = (Get-Item -LiteralPath $destinationApk).Length; sha256 = $hash; builtAt = [DateTime]::UtcNow.ToString('o'); localServerUrl = $(if ($isLocalBuild -and $packagedConfig.plugins.Table121Local.defaultOrigin) { $packagedConfig.plugins.Table121Local.defaultOrigin } else { $null }); localRuntime = $(if ($isLocalBuild) { 'bundled' } else { $null }) }
   [IO.File]::WriteAllText("$destinationApk.json", ($manifest | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
   Write-Output "APK: $destinationApk"
   Write-Output "SHA-256: $hash"

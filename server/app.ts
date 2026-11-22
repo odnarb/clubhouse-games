@@ -111,6 +111,29 @@ export function createApp(
     "/api/tables/:id/coach",
     wrap(async (req, res) => service.coach(actor(res), id(req), body(req))),
   );
+  app.get(
+    "/api/coach/notebook",
+    wrap(async (req, res) =>
+      service.coachNotebook(actor(res), {
+        cursor: req.query.cursor,
+        limit: req.query.limit,
+        bookmarked: req.query.bookmarked,
+      }),
+    ),
+  );
+  app.patch(
+    "/api/coach/notebook/:id",
+    wrap(async (req, res) => service.updateCoachNote(actor(res), id(req), body(req))),
+  );
+  app.get(
+    "/api/coach/review/:id/:gameNo",
+    wrap(async (req, res) =>
+      service.coachGameReview(actor(res), id(req), req.params.gameNo, {
+        cursor: req.query.cursor,
+        limit: req.query.limit,
+      }),
+    ),
+  );
   app.patch(
     "/api/me",
     wrap(async (req, res) => service.updateMe(actor(res), body(req))),

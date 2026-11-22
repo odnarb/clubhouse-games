@@ -11,6 +11,7 @@ type Build = {
   sha256: string;
   builtAt: string;
   localServerUrl: string | null;
+  localRuntime?: "bundled";
 };
 const storeSetting = String(import.meta.env.VITE_PLAY_STORE_URL ?? "");
 const storeUrl =
@@ -93,7 +94,11 @@ export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
       });
     return () => controller.abort();
   }, [attempt]);
-  const local = builds.find((build) => build.localServerUrl === location.origin);
+  const local = builds.find(
+    (build) =>
+      build.url === "/downloads/Table121-Local.apk" &&
+      (build.localRuntime === "bundled" || build.localServerUrl === location.origin),
+  );
   const offline = builds.find((build) => build.url === "/downloads/Table121-Offline.apk");
   const primary = local ?? offline;
   const href = primary
@@ -158,7 +163,9 @@ export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
             </p>
             <p className="app-download-condition">
               {local
-                ? "Local test edition. Keep this PC running and connect your phone or tablet to the same Wi-Fi."
+                ? local.localRuntime === "bundled"
+                  ? "Offline practice and local multiplayer in one app. Keep this PC awake and use the same Wi-Fi for connected games."
+                  : "Local test edition. Keep this PC running and connect your phone or tablet to the same Wi-Fi."
                 : "Standalone practice edition. Play the bot offline; connected accounts are not configured in this build."}
             </p>
             {local && offline && (
@@ -253,7 +260,9 @@ export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
             <li>
               Choose Install or Update, then open Table121.{" "}
               {local
-                ? "Choose a local player name; reuse it to return to your saved games."
+                ? local.localRuntime === "bundled"
+                  ? `Open Local server and connect to ${location.origin}, then choose a local player name. Reuse it to return to your saved games.`
+                  : "Choose a local player name; reuse it to return to your saved games."
                 : "Choose offline practice to play."}
             </li>
           </ol>
@@ -261,6 +270,13 @@ export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
             The local and offline editions update the same app. You can switch by installing the
             other APK. Local player names are test identities, not password-protected accounts.
           </p>
+          {local?.localRuntime === "bundled" && (
+            <p>
+              The app opens even when the computer is off. Choose offline practice, or reconnect
+              when your server is available. If the PC’s address changes, update Local server in the
+              app.
+            </p>
+          )}
           <p className="app-apk-hash">SHA-256: {primary.sha256}</p>
         </details>
       )}

@@ -10,11 +10,11 @@ From the project folder in PowerShell:
 powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1
 ```
 
-The script prints a phone URL such as `http://192.168.1.20:5173`. Open that URL with `/download` in a browser to get the Android app or scan its QR code from another screen. The page offers the local edition when an APK built for that exact server origin is available, and standalone offline practice otherwise. Browser play is also available at the printed root URL. Use a different local member name for each player, then create/join a table. Reuse the exact same names, including capitalization, to return to the same local accounts. Local test identities are not password-protected Auth0 accounts; only run this mode on a network you trust.
+The script prints a phone URL such as `http://192.168.1.20:5173`. Open that URL with `/download` in a browser to get the Android app or scan its QR code. The bundled local edition supports offline practice and connected local games; set its **Local server** to the printed address. Browser play remains available. Use different player names for separate people and reuse the exact names, including capitalization, to recover those accounts. Local test identities are not password-protected Auth0 accounts; only run this mode on a network you trust.
 
 The launcher starts hidden background processes and returns after its readiness checks pass. Keep the PC awake. Closing PowerShell does not stop the stack. Do not run the separate Vite/API/emulator launchers at the same time: occupied ports cause a clear error, and the launcher never kills a process just because it owns a port.
 
-The address verified for the November 21 Club/Android delivery is [http://192.168.1.243:5173/download](http://192.168.1.243:5173/download). If the PC's private IP changes, use the newly printed address and rebuild the local APK for it.
+The current download address is [http://192.168.1.243:5173/download](http://192.168.1.243:5173/download). If the PC's private IP changes, update **Local server** in the 0.2.5+ app. No APK rebuild is needed.
 
 ## Install the local Android edition
 
@@ -27,7 +27,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 `
 
 This writes `artifacts/Table121-Local-debug.apk`, its checksum and download metadata. Open `/download` on the local server, choose **Download Android app**, and open the APK from the phone's Downloads. Allow the browser or Files app to install it if Android asks, then select Install or Update. Open Table121 and enter a local player name. Android 12 or newer is required. Node/JDK/SDK requirements and optional build paths are in [ANDROID.md](../ANDROID.md).
 
-The app loads the PC's development server; keep the PC awake and both devices on the same trusted Wi-Fi. A changed PC address requires a new local APK. This test edition and the standalone offline APK update the same app package. Reinstalling one does not migrate browser-origin practice saves; server-held local accounts are recovered by reusing the exact local sign-in name. A normal build without `-LocalServerUrl` bundles standalone practice instead.
+The app bundles its screens and offline practice. Keep the PC awake and both devices on the same trusted Wi-Fi for multiplayer; offline practice works without it. `-LocalServerUrl` sets an optional starting address; `-LocalTesting` builds the same local capability without a preset. Change it from the welcome screen, connection-error screen or **You → Settings → Local server**. A normal build with neither option disables local connections. Both editions update the same package. Old 0.2.4 remote-origin practice saves are not migrated; server-held games remain on the PC. Local player names now persist per server.
 
 The browser also offers a QR code and the secondary standalone download when both builds exist. Google Play is labeled coming soon until the published app listing is configured. See [membership and Android delivery](CLUB-AND-ANDROID-DELIVERY.md) for the download aliases and store settings.
 
@@ -71,9 +71,9 @@ powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 -Status
 powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 -Stop
 ```
 
-`-Stop` first stops the app/API so no new moves arrive, exports local accounts/games/chat from Firestore to `.cache/lan/firestore-data`, then stops the emulator. The next start imports that saved data. If export fails, the database process stays alive and the command reports the error; fix it and retry `-Stop`. This avoids intentionally throwing away its in-memory data.
+Snapshots now run automatically every five minutes. `-Stop` finishes the backup helper, stops application writes, publishes a verified final snapshot, then stops the emulator. Startup verifies and imports the selected snapshot. A failed export preserves the previous snapshot and leaves the database running. See [LOCAL-BACKUPS.md](LOCAL-BACKUPS.md) for list, manual backup, restore and recovery commands.
 
-Use `-Stop` before shutting down or restarting the PC. Abrupt shutdown, terminating Java, or losing power can lose changes since the last successful export. This local setup is for testing and is not a hosted production service or durable backup system.
+Use `-Stop` before shutting down or restarting the PC. Abrupt shutdown can lose changes since the last successful snapshot. Recovery copies are on this PC and do not protect against disk failure.
 
 Logs are in `.cache/lan/{firestore,api,web}.{stdout,stderr}.log`. The process manifest records each service's PID, creation time and executable path; shutdown validates those identities and only stops those owned process trees. Do not delete the manifest while its services are running.
 
@@ -100,7 +100,7 @@ This adds an inbound rule for the selected private IP, Node executable and TCP p
 
 Only Vite listens on the chosen private LAN IP at port 5173. Its `/api` and `/healthz` proxy connects to the API on `127.0.0.1:8080`. Firestore (`127.0.0.1:8085`) and the emulator hub (`127.0.0.1:4400`) remain local to the PC. The launcher also reserves the emulator's logging/WebSocket ports (4500/9150) to detect conflicts before starting.
 
-Development login requires the development runtime and explicit local flags. Browser login accepts loopback or an explicitly enabled private LAN origin. The local Android edition additionally requires `VITE_DEV_NATIVE_LAN=true`, `VITE_DEV_LAN=true`, `VITE_DEV_AUTH=true` and a canonical private origin. The launcher sets these flags. Bundled production APKs still reject development login. Production rejects development authentication and emulator configuration; GCP/Auth0 setup remains a separate deployment step. Do not port-forward this local testing server to the internet.
+Browser development login requires the development runtime and explicit local flags, accepting loopback or an enabled private LAN origin. The bundled Android local edition requires its dedicated build flag and an independently enabled debug-only native bridge. That bridge permits private IPv4 API requests with local test identities only; its WebView cannot load remote network resources. Normal/release builds cannot enable it through browser settings. Production still rejects development authentication and emulator configuration. Do not port-forward this test server to the internet.
 
 ## Verified locally — November 21, 2026
 

@@ -3,13 +3,14 @@ apply plugin: 'com.android.application'
 android {
     namespace = "com.table121.cribbage"
     compileSdk = rootProject.ext.compileSdkVersion
+    buildFeatures { buildConfig = true }
     buildToolsVersion = '36.0.0'
     defaultConfig {
         applicationId "com.table121.cribbage"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 6
-        versionName "0.2.4-mvp"
+        versionCode 7
+        versionName "0.2.5-mvp"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -56,47 +57,26 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-// Local device testing never grants cleartext access to the whole network. Generate a
-// debug-only policy for the exact private IPv4 host selected during Capacitor sync.
+// Only the isolated local-debug edition permits native HTTP. MainActivity disables
+// all WebView network loads; the native plugin limits requests to private test APIs.
 def capacitorSettingsFile = file('src/main/assets/capacitor.config.json')
 def debugNetworkResources = layout.buildDirectory.dir('generated/res/table121DebugNetwork')
-def readLocalServerUrl = {
-    def settings = capacitorSettingsFile.exists()
+def readNativeSettings = {
+    return capacitorSettingsFile.exists()
         ? new groovy.json.JsonSlurper().parse(capacitorSettingsFile) : [:]
-    return settings.server?.url
 }
 def generateDebugNetwork = tasks.register('generateTable121DebugNetwork') {
     inputs.file(capacitorSettingsFile).optional()
     outputs.dir(debugNetworkResources)
     doLast {
-        def serverUrl = readLocalServerUrl()
-        def allowedHost = null
-        if (serverUrl) {
-            def url = new URI(serverUrl.toString())
-            def host = url.host ?: ''
-            def octets = host.tokenize('.')
-            def validIp = octets.size() == 4 && octets.every {
-                it ==~ /(?:0|[1-9][0-9]{0,2})/ && it.toInteger() <= 255
-            }
-            def privateIp = validIp && (octets[0] == '10' ||
-                (octets[0] == '172' && octets[1].toInteger() in 16..31) ||
-                (octets[0] == '192' && octets[1] == '168'))
-            if (!(url.scheme in ['http', 'https']) || !privateIp || url.userInfo ||
-                    !(url.path in ['', '/']) || url.query != null || url.fragment != null ||
-                    url.port == 0 || url.port > 65535) {
-                throw new GradleException('Local debug server must be a private IPv4 HTTP(S) origin.')
-            }
-            if (url.scheme == 'http') allowedHost = host
-        }
+        def settings = readNativeSettings()
+        if (settings.server?.url) throw new GradleException('Android builds must bundle assets; remote server.url is no longer supported.')
+        def localEnabled = settings.plugins?.Table121Local?.enabled == true
         def xmlDirectory = new File(debugNetworkResources.get().asFile, 'xml')
         xmlDirectory.mkdirs()
-        def domainPolicy = allowedHost ? """
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">${allowedHost}</domain>
-    </domain-config>""" : ''
         new File(xmlDirectory, 'table121_debug_network_security.xml').text = """<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />${domainPolicy}
+    <base-config cleartextTrafficPermitted="${localEnabled}" />
 </network-security-config>
 """
     }
@@ -106,8 +86,9 @@ tasks.configureEach {
     if (name == 'preDebugBuild') dependsOn(generateDebugNetwork)
     if (name == 'preReleaseBuild') {
         doFirst {
-            if (readLocalServerUrl()) {
-                throw new GradleException('Release builds cannot contain a local server URL. Sync the normal bundled configuration first.')
+            def settings = readNativeSettings()
+            if (settings.server?.url || settings.plugins?.Table121Local?.enabled == true) {
+                throw new GradleException('Release builds cannot enable local test connections. Sync the normal bundled configuration first.')
             }
         }
     }

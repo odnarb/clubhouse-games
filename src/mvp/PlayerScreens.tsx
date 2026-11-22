@@ -29,6 +29,8 @@ import { Profile as AccountSettings } from "./screens";
 import { ClubDialog, Empty, ErrorNotice, Initials, useRemote } from "./ui";
 import { useRetryableAction } from "./useRetryableAction";
 import "./player-screens.css";
+import { CoachNotebook } from "./CoachNotebook";
+import { LocalServerSettings } from "./LocalServerSettings";
 
 type SkillState = "established" | "provisional" | "unrated";
 export function SkillToken({
@@ -935,11 +937,13 @@ export function Profile({
   onSignOut: () => void;
   onMembership?: () => void;
 }) {
-  const [section, setSection] = useState<"overview" | "settings">("overview");
+  const [section, setSection] = useState<"overview" | "notebook" | "settings">("overview");
   useEffect(() => {
-    if (section !== "settings") return;
+    if (section === "overview") return;
     const back = (event: Event) => {
       if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if (section === "notebook" && document.querySelector(".notebook-decision, .notebook-review"))
+        return;
       event.preventDefault();
       event.stopImmediatePropagation();
       setSection("overview");
@@ -947,6 +951,16 @@ export function Profile({
     window.addEventListener("table121:back", back, true);
     return () => window.removeEventListener("table121:back", back, true);
   }, [section]);
+  if (section === "notebook")
+    return (
+      <section className="re-page ps-page ps-notebook-page">
+        <button className="ps-back" onClick={() => setSection("overview")}>
+          <IconChevronLeft />
+          Your seat
+        </button>
+        <CoachNotebook api={api} me={me} onMembership={onMembership} />
+      </section>
+    );
   return (
     <section className="re-page ps-page ps-own-profile">
       <header className="re-header">
@@ -971,6 +985,16 @@ export function Profile({
       </div>
       {section === "overview" ? (
         <>
+          <button
+            className="ps-membership-link re-panel ps-notebook-link"
+            onClick={() => setSection("notebook")}
+          >
+            <div>
+              <strong>Coaching notebook</strong>
+              <span>Revisit decisions and keep your own notes.</span>
+            </div>
+            <IconChevronRight />
+          </button>
           <ProfileData api={api} memberId={me.member.id} />
           {onMembership && (
             <button className="ps-membership-link re-panel" onClick={onMembership}>
@@ -984,6 +1008,7 @@ export function Profile({
         </>
       ) : (
         <div className="ps-settings-pane">
+          <LocalServerSettings />
           <AccountSettings api={api} me={me} onChange={onChange} onSignOut={onSignOut} />
         </div>
       )}

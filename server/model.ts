@@ -1,12 +1,14 @@
 import type { GameState, Player } from "../src/game/engine";
 import type {
   CoachResponse,
+  CoachChoice,
   MatchType,
   MemberSettings,
   Membership,
   Stats,
   Visibility,
 } from "../shared/protocol";
+import type { CoachPosition } from "../src/game/coach";
 
 export type CoachUsageDoc = { id: string; memberId: string; month: string; used: number };
 export type CoachAnalysisDoc = {
@@ -15,6 +17,20 @@ export type CoachAnalysisDoc = {
   fingerprint: string;
   response: CoachResponse;
   createdAt: string;
+  tableName?: string;
+  gameNo?: number;
+  position?: CoachPosition;
+  decisionId?: string;
+  note?: string;
+  bookmarked?: boolean;
+};
+export type CoachDecisionDoc = {
+  id: string;
+  actorId: string;
+  tableId: string;
+  gameNo: number;
+  action: CoachChoice | null;
+  recordedAt: string | null;
 };
 
 export type MemberDoc = {

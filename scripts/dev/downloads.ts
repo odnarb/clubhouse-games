@@ -15,6 +15,7 @@ type PublicBuild = {
   sha256: string;
   builtAt: string;
   localServerUrl: string | null;
+  localRuntime: "bundled" | null;
 };
 
 function privateOrigin(value: unknown): string | null | undefined {
@@ -70,6 +71,7 @@ async function publicBuild(
       return null;
     const localServerUrl = privateOrigin(data.localServerUrl);
     if (localServerUrl === undefined) return null;
+    if (data.localRuntime !== undefined && data.localRuntime !== null && data.localRuntime !== "bundled") return null;
     return {
       url,
       version: data.version,
@@ -77,6 +79,7 @@ async function publicBuild(
       sha256: data.sha256.toLowerCase(),
       builtAt: data.builtAt,
       localServerUrl,
+      localRuntime: data.localRuntime === "bundled" ? "bundled" : null,
     };
   } catch {
     return null;

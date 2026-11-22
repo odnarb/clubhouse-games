@@ -139,12 +139,12 @@ const features: Record<MembershipPlanTier, readonly Feature[]> = {
     {
       icon: "history",
       title: "A coaching notebook",
-      detail: "Proposed saved analyses to revisit after a game",
+      detail: "Revisit saved advice, bookmark decisions and keep private notes",
     },
     {
       icon: "tools",
-      title: "Practice review tools",
-      detail: "Proposed comparisons to help spot recurring choices",
+      title: "Casual game review",
+      detail: "Compare recorded choices with advice after a casual game",
     },
     {
       icon: "key",

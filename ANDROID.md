@@ -2,11 +2,26 @@
 
 Package ID: `com.table121.cribbage`. App name: **Table121**. Minimum Android version: **Android 12 / API 31**. Compile and target SDK: **36**.
 
-Version **0.2.4-mvp (code 6)** adds Club Plus/Pro, engine-based casual coaching, Android download/QR delivery and the more realistic cribbage board. It has two debug editions: a local app that loads this PC over Wi-Fi, and a standalone app with bundled web assets. The local edition was exercised on an Android emulator. The physical S10e was disconnected during this pass and was not updated; its last verified installed version remains 0.2.3.
+Version **0.2.5-mvp (code 7)** bundles the local app's screens and offline practice, adds an in-app local-server setting and remembers local players per server. Pro members can use the coaching notebook and completed casual-game review. Both local and normal debug editions bundle their UI. No phone installation was requested in this pass; the S10e's last verified installed version remains 0.2.3.
 
 The standalone app bundles its web assets and supports offline bot practice. Production project/tenant settings remain TBD, so it shows an honest online-setup state. The explicitly built local edition instead uses passwordless local test identities against the PC's development stack. Production bundles still reject development authentication. See [local testing](docs/LOCAL-TESTING.md) for the test edition and [deployment](docs/DEPLOYMENT.md)/[Auth0](docs/AUTH0.md) before building a configured production app.
 
-## Current APKs — 0.2.4, November 21, 2026
+## Current delivery — 0.2.5, November 21, 2026
+
+Use [the local download page](http://192.168.1.243:5173/download) for the current APK and QR. The local edition bundles its screens and offline bot practice; **Local server** selects a private PC address for connected games. It no longer needs the Vite server to render or a new APK when the PC address changes. The PC is still required for multiplayer. The normal edition disables local connections and retains the unconfigured production-account state.
+
+Both editions use the existing development signing key and package name. Current byte counts and SHA-256 values are in the adjacent `artifacts/Table121-Local-debug.apk.json` and `artifacts/Table121-MVP-debug.apk.json` manifests; historical hashes below describe earlier builds, not today's files. See [local follow-through](docs/LOCAL-MVP-NEXT-PASS.md) for source/testing scope. The final native evidence is recorded separately; a debug APK is not a store release.
+
+| Final 0.2.5 artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Local debug APK | 19,932,794 | `8bfad77622cf470c7f9a5eff264c92968f75c46fa3abd983299533258c942342` |
+| Normal debug APK | 19,932,794 | `e4bc8845055576418615b1ba2597a40c8ddc9c299a81463577069ddef19f1b03` |
+
+Both signatures verified; all 65 runtime assets matched their corresponding build output at packaging. The native project was restored to the normal configuration with local capability disabled and no `server.url`.
+
+Actual emulator evidence covers local login, cold-start identity restoration, note saving through the native API, rejected/cancelled server changes and offline practice with no server selected. The emulator host suffered two QEMU graphics access violations; disabling Vulkan allowed the focused offline check to complete. See [the native delivery record](docs/NATIVE-LOCAL-APP.md) and `artifacts/android-v025-native-verification.json` for the runtime package hash and verification limits. No S10e installation occurred.
+
+## Historical APKs — 0.2.4, November 21, 2026
 
 The local download page is [http://192.168.1.243:5173/download](http://192.168.1.243:5173/download). Keep the PC stack running and use the same trusted Wi-Fi. It serves the matching local APK as the primary action/QR, with standalone offline practice as a secondary download. Google Play remains coming soon; no published listing or release signing is configured.
 
@@ -80,14 +95,16 @@ artifacts/Table121-MVP-debug.apk.sha256
 artifacts/Table121-MVP-debug.apk.json
 ```
 
-For the separate local Wi-Fi edition, run the same script with the PC's current private IPv4 origin:
+For the bundled local Wi-Fi edition, use an optional starting private IPv4 origin:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 `
   -LocalServerUrl 'http://192.168.1.243:5173'
 ```
 
-It writes `artifacts/Table121-Local-debug.apk` plus matching `.sha256` and `.json` files. The script accepts only a private HTTP(S) IPv4 origin without credentials, paths, query strings or fragments. Rebuild if the PC address changes. Omitting `-LocalServerUrl` clears any inherited local URL for that build and produces the bundled standalone edition. Native local login also requires the development runtime and all three explicit local flags set by `scripts/dev/lan.ps1`; these flags do not enable dev login in a production bundle.
+It writes `artifacts/Table121-Local-debug.apk` plus matching `.sha256` and `.json` files. The script accepts only a private HTTP(S) IPv4 origin without credentials, paths, query strings or fragments. Use `-LocalTesting` instead to build without a starting address. Change the server inside the app later; no rebuild is needed. Omitting both options creates the normal bundled edition with local capability disabled. `-SkipWebBuild` is rejected to prevent a mismatched native/client configuration. Native local login requires the explicit local build and debug-only native bridge; production releases reject that configuration.
+
+The local native plugin uses standard HTTP(S) requests with private-address, path, method, payload and local-token restrictions. It refuses redirects and production credentials. Its debug network policy permits local HTTP while WebView network loads are disabled; all UI resources are packaged. The normal edition denies cleartext. Local names persist per server; Auth0 access/refresh tokens remain in memory pending a separate secure-session implementation.
 
 On a Windows machine whose network uses a locally trusted certificate authority, add `-UseWindowsTrustStore` to let Gradle use the existing Windows certificate roots. TLS verification remains enabled. The option affects only this build command; it does not change the JDK or system trust stores.
 

@@ -10,6 +10,29 @@ const auth = {
   VITE_AUTH0_AUDIENCE: "https://api.table121.example",
 };
 
+test("bundled local capability requires a native debug bridge result and explicit build flag", () => {
+  const location = { origin: "https://localhost", hostname: "localhost" };
+  const env = { DEV: false, VITE_LOCAL_NATIVE: "true", VITE_API_URL: "https://production.example" };
+  const local = { available: true, origin: "http://192.168.1.42:5173" };
+  const config = clientConfig(env, location, true, local);
+  assert.equal(config.localNative, true);
+  assert.equal(config.development, true);
+  assert.equal(config.apiUrl, local.origin);
+  for (const candidate of [
+    clientConfig(env, location, false, local),
+    clientConfig({ ...env, VITE_LOCAL_NATIVE: "false" }, location, true, local),
+    clientConfig(env, location, true),
+    clientConfig(env, location, true, { ...local, available: false }),
+    clientConfig(env, location, true, { ...local, origin: "https://public.example" }),
+  ]) assert.equal(candidate.development, false);
+  const disconnected = clientConfig(env, location, true, { available: true, origin: "" });
+  assert.equal(disconnected.localNative, true, "Settings remain available without a saved server");
+  assert.equal(disconnected.development, false);
+  const mixedEnvironment = clientConfig({ ...auth, ...env }, location, true, { available: true, origin: "" });
+  assert.equal(mixedEnvironment.ready, false, "A local edition never falls back to production credentials");
+  assert.equal(mixedEnvironment.apiUrl, "");
+});
+
 test("development identity is restricted to explicit local browser development", () => {
   assert.equal(
     clientConfig({ DEV: true, VITE_DEV_AUTH: "true" }, localhost, false).development,

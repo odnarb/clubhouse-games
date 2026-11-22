@@ -7,6 +7,7 @@ const projectDirectory = fileURLToPath(new URL("../", import.meta.url));
 function loadNativeConfig(localServer?: string) {
   const env = { ...process.env };
   delete env.TABLE121_LOCAL_SERVER_URL;
+  delete env.TABLE121_LOCAL_NATIVE;
   if (localServer !== undefined) env.TABLE121_LOCAL_SERVER_URL = localServer;
   return JSON.parse(
     execFileSync(
@@ -30,14 +31,17 @@ test("normal native configuration bundles assets without a remote URL or clearte
   assert.equal(config.server.androidScheme, "https");
   assert.equal(config.server.url, undefined);
   assert.equal(config.server.cleartext, undefined);
+  assert.equal(config.plugins.Table121Local.enabled, false);
 });
 
-test("local native configuration normalizes its explicit private origin", () => {
+test("local native configuration keeps bundled assets and normalizes its optional default API origin", () => {
   const config = loadNativeConfig("http://192.168.1.42:5173/");
-  assert.equal(config.server.url, "http://192.168.1.42:5173");
-  assert.equal(config.server.cleartext, true);
+  assert.equal(config.server.url, undefined);
+  assert.equal(config.server.cleartext, undefined);
+  assert.equal(config.plugins.Table121Local.enabled, true);
+  assert.equal(config.plugins.Table121Local.defaultOrigin, "http://192.168.1.42:5173");
   const secure = loadNativeConfig("https://10.0.0.2");
-  assert.equal(secure.server.cleartext, false);
+  assert.equal(secure.server.cleartext, undefined);
 });
 
 test("local native configuration rejects a public or credential-bearing server before sync", () => {

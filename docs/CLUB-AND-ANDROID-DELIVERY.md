@@ -2,6 +2,8 @@
 
 Updated November 21, 2026. This extension adds Club Plus/Pro comparisons, an engine-based coach for eligible casual games, a phone/tablet download path and a more realistic cribbage board. The user's reference to the “chess board” was interpreted as Table121's existing cribbage board. No chess mode is introduced.
 
+**Later local follow-through:** version 0.2.5 supersedes the remote Android wrapper described below with bundled screens, offline practice and configurable local connections. The Pro notebook and completed casual-game coached-decision reviews are now implemented. Automatic database snapshots are active. See [LOCAL-MVP-NEXT-PASS.md](LOCAL-MVP-NEXT-PASS.md) for current behavior; the 0.2.4 package/runtime evidence below is historical. Other proposed membership perks remain unfinished.
+
 ## Membership status
 
 The membership page is available at `/membership` before sign-in and through the connected account screens. Selecting a plan changes the comparison and preview only. The current plan is shown separately; new memberships remain Free. No purchase, payment collection or production entitlement activation is implemented.

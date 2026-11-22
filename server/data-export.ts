@@ -4,6 +4,7 @@ import type {
   FriendshipDoc,
   CoachAnalysisDoc,
   CoachUsageDoc,
+  CoachDecisionDoc,
   InviteDoc,
   MemberDoc,
   MessageDoc,
@@ -101,7 +102,24 @@ export async function exportMemberData(
     ],
     coaching: {
       usage: coachUsage.map(({ month, used }) => ({ month, used })),
-      analyses: coachAnalyses.map(({ createdAt, response }) => ({ createdAt, response })),
+      analyses: await Promise.all(
+        coachAnalyses.map(
+          async ({ createdAt, response, note, bookmarked, position, gameNo, decisionId }) => {
+            const decision = decisionId
+              ? await reader.get<CoachDecisionDoc>("coachDecisions", decisionId)
+              : null;
+            return {
+              createdAt,
+              response,
+              note: note ?? "",
+              bookmarked: bookmarked ?? false,
+              ownHand: position?.ownHand ?? [],
+              gameNo: gameNo ?? null,
+              chosenAction: decision?.actorId === memberId ? decision.action : null,
+            };
+          },
+        ),
+      ),
     },
   };
 }

@@ -10,6 +10,8 @@ The AI coach uses Table121's local cribbage engine. It is deterministic card ana
 
 The first implementation supports current-position advice at connected casual tables. Free-form questions, conversation history, full-hand search and a cloud LLM are not implemented. Offline practice does not acquire a paid entitlement from its browser storage.
 
+Club Pro now also supports a [private coaching notebook](COACH-NOTEBOOK.md): saved analyses, notes, bookmarks, recorded own choices and reviews after completing a casual game. Rereading existing advice does not charge quota. Reviews cover recorded coached decisions only; they are not full-game or offline-practice replay.
+
 ## Plan and competition rules
 
 | Plan | Proposed monthly analyses |

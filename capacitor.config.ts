@@ -1,8 +1,9 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 import { privateLanOrigin } from "./src/mvp/config";
 
-// Deliberately separate local-test package. Normal builds always bundle their assets.
+// Local testing uses bundled assets and a restricted native API transport.
 const localServer = process.env.TABLE121_LOCAL_SERVER_URL;
+const localTesting = process.env.TABLE121_LOCAL_NATIVE === "true" || Boolean(localServer);
 let localUrl: URL | undefined;
 if (localServer) {
   const origin = privateLanOrigin(localServer);
@@ -24,9 +25,9 @@ const config: CapacitorConfig = {
   server: {
     hostname: "localhost",
     androidScheme: "https",
-    ...(localUrl ? { url: localUrl.origin, cleartext: localUrl.protocol === "http:" } : {}),
   },
   plugins: {
+    Table121Local: { enabled: localTesting, defaultOrigin: localUrl?.origin ?? "" },
     SystemBars: {
       insetsHandling: "native",
       initialViewportFitValueHint: "cover",

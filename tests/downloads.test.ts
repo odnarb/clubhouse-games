@@ -113,7 +113,7 @@ test("manifest exposes only published public metadata and supports HEAD", async 
   assert.equal(decoded.builds.length, 2);
   assert.deepEqual(
     Object.keys(decoded.builds[0]).sort(),
-    ["builtAt", "bytes", "localServerUrl", "sha256", "url", "version"].sort(),
+    ["builtAt", "bytes", "localRuntime", "localServerUrl", "sha256", "url", "version"].sort(),
   );
   assert.equal(decoded.builds[0].url, aliases[0][0]);
   assert.equal(decoded.builds[0].localServerUrl, metadata.localServerUrl);

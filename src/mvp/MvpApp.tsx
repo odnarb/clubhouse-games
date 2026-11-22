@@ -22,6 +22,7 @@ import { Friends, Profile } from "./PlayerScreens";
 import { Tournaments } from "./TournamentScreens";
 import { MembershipScreen } from "./MembershipScreen";
 import { AppDownloadPage, AppDownloadTeaser } from "./AppDownloads";
+import { LocalServerSettings } from "./LocalServerSettings";
 
 type Tab = "lodge" | "tables" | "tournaments" | "friends" | "profile";
 const tabs = [
@@ -236,16 +237,22 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
             </div>
           ) : (
             <div className="club-setup">
-              <h3>The online clubhouse is being prepared</h3>
+              <h3>
+                {onlineConfig.localNative
+                  ? "Connect to your local clubhouse"
+                  : "The online clubhouse is being prepared"}
+              </h3>
               <p>
-                Accounts and live tables will open when this build is connected to the clubhouse
-                service. You can play a full game against the lodge bot now.
+                {onlineConfig.localNative
+                  ? "Choose Local server below and enter the address shown on your computer. You can also play a full game against the lodge bot offline."
+                  : "Accounts and live tables will open when this build is connected to the clubhouse service. You can play a full game against the lodge bot now."}
               </p>
             </div>
           )}
           <button className="club-practice-link" onClick={onPractice}>
             Play offline practice <IconChevronRight />
           </button>
+          <LocalServerSettings />
         </div>
       </main>
     );
@@ -269,6 +276,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
           <button className="club-text-button" onClick={onPractice}>
             Play offline practice
           </button>
+          <LocalServerSettings />
         </section>
       </main>
     );

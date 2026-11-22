@@ -12,6 +12,8 @@ export type Query = {
   limit?: number;
   /** Document-ID cursor; use only without another orderBy. */
   afterId?: string;
+  /** Stable value/document cursor for an explicit sort, with the same direction. */
+  afterSort?: { value: string; id: string };
 };
 export interface Reader {
   get<T>(collection: string, id: string): Promise<T | null>;
@@ -43,7 +45,12 @@ function select<T>(values: T[], query: Query = {}): T[] {
     result = result.sort((a, b) => {
       const av = fieldValue(a, query.orderBy!),
         bv = fieldValue(b, query.orderBy!);
-      return (av === bv ? 0 : av < bv ? -1 : 1) * (query.direction === "desc" ? -1 : 1);
+      const aid = String(fieldValue(a, "id")),
+        bid = String(fieldValue(b, "id"));
+      return (
+        (av === bv ? (aid === bid ? 0 : aid < bid ? -1 : 1) : av < bv ? -1 : 1) *
+        (query.direction === "desc" ? -1 : 1)
+      );
     });
   else
     result = result.sort((a, b) => {
@@ -54,6 +61,26 @@ function select<T>(values: T[], query: Query = {}): T[] {
   if (query.afterId) {
     if (query.orderBy) throw new Error("Document cursor cannot be combined with another sort.");
     result = result.filter((value) => String(fieldValue(value, "id")) > query.afterId!);
+  }
+  if (query.afterSort) {
+    if (!query.orderBy || query.afterId)
+      throw new Error("A sorted cursor requires exactly one explicit sort.");
+    const cursor = query.afterSort;
+    result = result.filter((value) => {
+      const item = fieldValue(value, query.orderBy!);
+      const itemId = String(fieldValue(value, "id"));
+      const comparison =
+        item === cursor.value
+          ? itemId === cursor.id
+            ? 0
+            : itemId < cursor.id
+              ? -1
+              : 1
+          : item < cursor.value
+            ? -1
+            : 1;
+      return query.direction === "desc" ? comparison < 0 : comparison > 0;
+    });
   }
   return result.slice(0, query.limit ?? 200);
 }
@@ -115,12 +142,23 @@ export class FirestoreStore implements Store {
   private query(collection: string, options: Query = {}) {
     let query: FirebaseFirestore.Query = this.db.collection(collection);
     for (const f of options.filters ?? []) query = query.where(f.field, f.op, f.value);
-    if (options.orderBy) query = query.orderBy(options.orderBy, options.direction ?? "asc");
+    if (options.orderBy)
+      query = query
+        .orderBy(options.orderBy, options.direction ?? "asc")
+        .orderBy(FieldPath.documentId(), options.direction ?? "asc");
     if (options.afterId) {
       if (options.orderBy) throw new Error("Document cursor cannot be combined with another sort.");
       query = query
         .orderBy(FieldPath.documentId())
         .startAfter(this.db.collection(collection).doc(options.afterId));
+    }
+    if (options.afterSort) {
+      if (!options.orderBy || options.afterId)
+        throw new Error("A sorted cursor requires exactly one explicit sort.");
+      query = query.startAfter(
+        options.afterSort.value,
+        this.db.collection(collection).doc(options.afterSort.id),
+      );
     }
     return query.limit(options.limit ?? 200);
   }
