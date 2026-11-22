@@ -4,7 +4,6 @@ import { updateSettings, useWorld } from '../online/world'
 import { AppShell } from './AppShell'
 import { PegGlyph } from './icons'
 import { FeltPicker } from './ui'
-import './fireside.css'
 
 const FRAME = { width: 414, height: 868 }
 
@@ -59,7 +58,7 @@ export function FiresidePage() {
 
   return (
     <div
-      className={phone ? 'fs-stage h-dvh' : 'fs-stage flex items-center justify-center gap-16 px-8 py-5'}
+      className={phone ? 'fs-stage h-(--app-height)' : 'fs-stage flex items-center justify-center gap-16 px-8 py-5'}
       data-felt={world.settings.felt}
     >
       {!phone && (

@@ -1,4 +1,4 @@
-import { localConnectionState, localNativeFetch } from "./local-server";
+import { localConnectionState, localExportFile, localNativeFetch } from "./local-server";
 
 export class ApiFailure extends Error {
   constructor(
@@ -24,6 +24,14 @@ export class ClubApi {
     private transport: typeof fetch = fetch,
     private onUnauthorized?: () => void,
   ) {}
+  async exportLocalAccountFile(): Promise<string> {
+    const result = await localExportFile(await this.token());
+    if (result.status === 200 && result.uri) return result.uri;
+    if (result.status === 401) this.onUnauthorized?.();
+    throw new ApiFailure(result.status, "export_failed", result.status === 429
+      ? "Please wait a minute before exporting your account again."
+      : "The clubhouse could not prepare your account export. Sign in and try again.");
+  }
   async request<T>(
     path: string,
     { method = "GET", body, signal }: RequestOptions = {},
@@ -34,11 +42,11 @@ export class ClubApi {
     signal?.addEventListener("abort", abort, { once: true });
     try {
       if (signal?.aborted) controller.abort();
-      controller.signal.throwIfAborted();
+      if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
       // Token acquisition can outlive a navigation or a disconnected identity provider.
       let cancelTokenWait: (() => void) | undefined;
       const cancelled = new Promise<never>((_, reject) => {
-        cancelTokenWait = () => reject(controller.signal.reason);
+        cancelTokenWait = () => reject(new DOMException("Aborted", "AbortError"));
         controller.signal.addEventListener("abort", cancelTokenWait, { once: true });
       });
       let token: string;
@@ -47,7 +55,7 @@ export class ClubApi {
       } finally {
         if (cancelTokenWait) controller.signal.removeEventListener("abort", cancelTokenWait);
       }
-      controller.signal.throwIfAborted();
+      if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
       const transport = localConnectionState().available ? localNativeFetch : this.transport;
       const response = await transport(`${this.base}${path}`, {
         method,

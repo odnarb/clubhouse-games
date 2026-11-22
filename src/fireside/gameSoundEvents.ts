@@ -1,3 +1,4 @@
+import { lastItem } from '../last-item'
 import type { GameEvent, Phase, Player } from '../game/engine'
 
 export type GameCue = 'shuffle' | 'deal' | 'flip' | 'peg' | 'turn' | 'win'
@@ -54,7 +55,7 @@ export function planGameSounds(previous: GameSoundSnapshot | null, next: GameSou
   return cues
 }
 
-export const latestEventId = (snapshot: GameSoundSnapshot) => snapshot.events.at(-1)?.id ?? -1
+export const latestEventId = (snapshot: GameSoundSnapshot) => lastItem(snapshot.events)?.id ?? -1
 
 export function isOlderSoundSnapshot(previous: GameSoundSnapshot | null, next: GameSoundSnapshot): boolean {
   if (!previous || previous.scope !== next.scope || previous.seat !== next.seat) return false

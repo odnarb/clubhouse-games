@@ -321,6 +321,13 @@ test("API authorization expiry also invokes recovery, while forbidden does not",
   }
 });
 
+test("the shipped Android 12 WebView can send a request with its older AbortSignal", async (t) => {
+  // WebView 91 implements abort events and the aborted flag, without throwIfAborted().
+  t.mock.method(AbortSignal.prototype, "throwIfAborted", () => assert.fail("unsupported on WebView 91"));
+  const api = new ClubApi("", async () => "token", async () => new Response('{"ready":true}'));
+  assert.deepEqual(await api.request("/api/me"), { ready: true });
+});
+
 test("cancelling a stalled token acquisition never sends a request", async () => {
   const controller = new AbortController();
   let tokens = 0;

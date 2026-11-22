@@ -29,17 +29,22 @@ final class LocalServerHttp {
         }
     }
 
-    private static Response send(URI target, String method, String token, String body) throws IOException {
+    static HttpURLConnection connection(URI target, String method, String token) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) target.toURL().openConnection(Proxy.NO_PROXY);
+        connection.setConnectTimeout(8000);
+        connection.setReadTimeout(12000);
+        connection.setInstanceFollowRedirects(false);
+        connection.setUseCaches(false);
+        connection.setRequestMethod(method);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("Accept-Encoding", "identity");
+        if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
+        return connection;
+    }
+
+    private static Response send(URI target, String method, String token, String body) throws IOException {
+        HttpURLConnection connection = connection(target, method, token);
         try {
-            connection.setConnectTimeout(8000);
-            connection.setReadTimeout(12000);
-            connection.setInstanceFollowRedirects(false);
-            connection.setUseCaches(false);
-            connection.setRequestMethod(method);
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("Accept-Encoding", "identity");
-            if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                 connection.setRequestProperty("Content-Type", "application/json");

@@ -19,6 +19,8 @@ import {
   IconVolume,
 } from '../icons'
 import { ScoringGuide } from '../table/panels'
+import { HandScorecard } from '../HandScorecard'
+import { PracticeDecisions } from '../PracticeDecisions'
 import { AppBar, Avatar, Chip, FeltPicker, NavRow, RowList, SectionTitle, ToggleRow, type Icon } from '../ui'
 
 export function ProfileScreen() {
@@ -66,10 +68,11 @@ export function ProfileScreen() {
         <SectionTitle icon={IconHistory}>Recent games</SectionTitle>
         {!world.history.length && <p className="mb-4 text-[16px] text-ivory/75">Finish a practice game to start your record.</p>}
         <RowList>
-          {world.history.slice(0, 4).map((record) => {
+          {world.history.map((record) => {
             const opponent = world.people[record.opponent]
+            const date = record.completedAt ? new Date(record.completedAt).toLocaleDateString() : record.when === 'Just now' ? 'Earlier practice' : record.when
             return (
-              <div key={record.id} className="flex items-center gap-3 px-4 py-2.5">
+              <article key={record.id}><div className="flex items-center gap-3 px-4 py-2.5">
                 <span
                   className={`grid size-7 shrink-0 place-items-center rounded-full font-cinzel text-[11px] font-bold ${
                     record.won ? 'bg-[linear-gradient(180deg,#f6dc9c,#b98431)] text-[#2b1806]' : 'bg-black/30 text-ivory/55 ring-1 ring-ivory/15'
@@ -81,13 +84,14 @@ export function ProfileScreen() {
                 <Avatar person={opponent} size={34} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[17px] font-semibold leading-tight">vs {opponent?.first}</p>
-                  <p className="truncate text-[13.5px] italic text-ivory/55">{record.event ? `${record.event} · ${record.when}` : record.when}</p>
+                  <p className="truncate text-[13.5px] italic text-ivory/55">{record.event && `${record.event} · `}{date}{record.reason === 'forfeit' && ' · Forfeit'}</p>
                 </div>
                 {record.skunk && <Chip icon={IconFlame}>Skunk</Chip>}
                 <span className={`font-garamond text-[18px] font-bold ${record.won ? 'fs-gilt' : 'text-ivory/60'}`}>
                   {record.you}–{record.them}
                 </span>
-              </div>
+              </div>{record.scorecard && <HandScorecard rows={record.scorecard} />}
+              {!!record.practiceHands?.length && <PracticeDecisions hands={record.practiceHands} />}</article>
             )
           })}
         </RowList>

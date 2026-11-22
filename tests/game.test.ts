@@ -320,6 +320,17 @@ test('twenty seeded full bot games terminate with legal state and monotone score
     assert.equal(state.phase, 'game-over', `seed ${seed} exceeded step bound`)
     assert.ok(state.winner)
     assert.equal(scoreOf(state, state.winner), state.target)
+    for (const seat of ['you','opp'] as const) {
+      assert.deepEqual(state.scorecard!.map(hand => hand.number),
+        Array.from({length: state.hand}, (_, i) => i + 1))
+      const total = state.scorecard!.reduce((sum, row) =>
+        sum + row[seat].pegging + row[seat].hand + row[seat].crib + row[seat].heels, 0)
+      assert.equal(total, scoreOf(state, seat))
+      for (const row of state.scorecard!) if (row.dealer !== seat) {
+        assert.equal(row[seat].crib, 0)
+        assert.equal(row[seat].heels, 0)
+      }
+    }
   })
 })
 

@@ -139,7 +139,7 @@
   margin: 22px 0 0;
 }
 @media (min-width: 700px) and (orientation: landscape) {
-  .club-dialog:has(.coach-content) {
+  .club-dialog.coach-dialog {
     max-width: 680px;
   }
   .coach-allowance {

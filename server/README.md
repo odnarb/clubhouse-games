@@ -67,7 +67,8 @@ All `/api` routes require a bearer token. `/healthz` is public. Development iden
 | `POST /api/tournaments/:id/withdraw`    | Withdraw before start                                                                 |
 | `POST /api/tournaments/:id/cancel`      | Host only; cancel registration before start, retaining the event for its members      |
 | `POST /api/tournaments/:id/invites`     | `{memberId}`; host only                                                               |
-| `POST /api/tournaments/:id/start`       | Host only; requires all 4 or 8 entrants                                               |
+| `POST /api/tournaments/:id/schedule` | Host updates the start time during registration with `{scheduledStartAt, scheduleRevision}`. |
+| `POST /api/tournaments/:id/start` | Host starts after all seats fill and the optional scheduled time arrives. |
 
 Display names allow 2–32 characters, handles 3–20 lowercase letters/digits/underscores, bios 160, table names 28, tournament names 3–40, chat 240 and report reasons 5–1000. Handles are transactionally unique. The authenticated subject is always the actor; a supplied actor ID or role is ignored.
 
@@ -97,7 +98,7 @@ The IAM-private Gen2 HTTP function exports `maintenance` and accepts POST only. 
 
 ## Remaining production work
 
-Cloud project/region and Auth0 tenant/application configuration must be supplied before deployment or real-provider login can be verified. This is a polling MVP: global table/tournament listings scan the most recent 200 rows and return authorized results; social lists cap each current state at 200, personal tables at 100, chat at 100 and history at 50. UI cursor pagination, a socket transport, abandoned-active-game timeouts, moderation/admin UI, coordinated account deletion and observability dashboards are follow-up work. The [operator CLI](OPERATOR.md) provides report review, suspension/restoration and complete member data export now. Entry fees, checkout, refunds and Stripe are not implemented. Secrets and cloud service-account keys are not included.
+Cloud deployment and real-provider login need a GCP project, region and Auth0 tenant. The polling lobby scans the latest 200 tables and events. Social lists return up to 200 per state, personal tables 100 and chat 100. Personal history shows 50 results for Free and offers cursor pagination for Club, Plus and Pro. Larger lobby and chat archives, abandoned-game handling and production observability remain open. The [operator CLI](OPERATOR.md) handles reports, suspension, restoration, account export and confirmed deletion of local test accounts. Production deletion across providers, real purchases, entry fees and refunds require product and operations decisions.
 
 ## Member data export
 

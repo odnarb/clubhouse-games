@@ -6,7 +6,6 @@ import { buildFrames, type Frame, type FrameSet } from './gallery'
 import { PegGlyph } from './icons'
 import { ScreenPresetContext } from './preview'
 import { FeltPicker, FELTS } from './ui'
-import './fireside.css'
 
 const SCALE = 0.6
 

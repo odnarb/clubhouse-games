@@ -10,6 +10,7 @@ param(
   [string]$ImageTag='',
   [string]$WebOrigin='',
   [string]$ApiUrl='',
+  [string]$PublishedPlayStoreUrl='',
   [string]$ImpersonateServiceAccount,
   [switch]$SkipTests,
   [switch]$Apply
@@ -19,6 +20,9 @@ Set-GcpContext $ProjectId $Region $ImpersonateServiceAccount ([bool]$Apply)
 Assert-PublicAuth0Config $Auth0Domain $Auth0Audience
 foreach ($name in @($Service,$Repository)) { if ($name -notmatch '^[a-z][a-z0-9-]{0,61}[a-z0-9]$') { throw 'Invalid service/repository name.' } }
 if ($WebClientId -notmatch '^[A-Za-z0-9_-]+$') { throw 'WebClientId must be the public Auth0 SPA client ID.' }
+if ($PublishedPlayStoreUrl -and $PublishedPlayStoreUrl -cne 'https://play.google.com/store/apps/details?id=com.table121.cribbage') {
+  throw 'PublishedPlayStoreUrl must be the canonical Google Play listing for com.table121.cribbage.'
+}
 if (-not $ImageTag) { $ImageTag = 'local-' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss') }
 if ($ImageTag -notmatch '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$') { throw 'Invalid container image tag.' }
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
@@ -59,7 +63,11 @@ try {
   Invoke-GcpStep @('auth','configure-docker',"$Region-docker.pkg.dev")
   $buildArgs = @('build','--platform=linux/amd64','--pull','-t',$image,
     '--build-arg',"VITE_AUTH0_DOMAIN=$Auth0Domain",'--build-arg',"VITE_AUTH0_CLIENT_ID=$WebClientId",
-    '--build-arg',"VITE_AUTH0_AUDIENCE=$Auth0Audience",'--build-arg',"VITE_API_URL=$ApiUrl",'.')
+    '--build-arg',"VITE_AUTH0_AUDIENCE=$Auth0Audience",'--build-arg',"VITE_API_URL=$ApiUrl")
+  if ($PublishedPlayStoreUrl) {
+    $buildArgs += @('--build-arg',"VITE_PLAY_STORE_URL=$PublishedPlayStoreUrl",'--build-arg','VITE_PLAY_STORE_PUBLISHED=true')
+  }
+  $buildArgs += '.'
   Invoke-LocalCommand 'docker' $buildArgs -Execute:$Apply
   Invoke-LocalCommand 'docker' @('push',$image) -Execute:$Apply
   Invoke-GcpStep @('run','deploy',$Service,'--region',$Region,'--image',$image,'--platform=managed',

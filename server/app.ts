@@ -6,6 +6,7 @@ import { createAuthenticator, type Authenticate } from "./auth";
 import type { Config } from "./config";
 import { ApiFailure, requireThat } from "./errors";
 import { GameService } from "./service";
+import { localDeletionStatus, requestLocalDeletion, withdrawLocalDeletion } from "./account-deletion";
 import type { Store } from "./store";
 
 export function createApp(
@@ -103,6 +104,16 @@ export function createApp(
     "/api/me",
     wrap(async (_req, res) => service.me(actor(res))),
   );
+  if (config.devAuth && !config.production) {
+    app.get("/api/me/deletion", wrap(async (_req, res) => ({ request: await localDeletionStatus(store, actor(res)) })));
+    app.post("/api/me/deletion", wrap(async (req, res) => ({
+      request: await requestLocalDeletion(store, actor(res), body(req).confirmHandle),
+    })));
+    app.delete("/api/me/deletion", wrap(async (req, res) => {
+      await withdrawLocalDeletion(store, actor(res), body(req).requestId);
+      return { request: null };
+    }));
+  }
   app.get(
     "/api/coach",
     wrap(async (_req, res) => service.coaching.usage(actor(res))),
@@ -243,7 +254,7 @@ export function createApp(
   );
   app.get(
     "/api/history",
-    wrap(async (_req, res) => ({ history: await service.history(actor(res)) })),
+    wrap(async (req, res) => service.history(actor(res), req.query.cursor)),
   );
   app.post(
     "/api/reports",
@@ -272,6 +283,10 @@ export function createApp(
   app.post(
     "/api/tournaments/:id/cancel",
     wrap(async (req, res) => service.tournaments.cancel(actor(res), id(req))),
+  );
+  app.post(
+    "/api/tournaments/:id/schedule",
+    wrap(async (req, res) => service.tournaments.setSchedule(actor(res), id(req), body(req))),
   );
   app.post(
     "/api/tournaments/:id/start",

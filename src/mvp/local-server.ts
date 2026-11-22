@@ -8,11 +8,18 @@ const LocalServer = registerPlugin<{
   configure(options: { origin: string }): Promise<NativeSettings>;
   probe(options: { origin: string }): Promise<NativeResponse>;
   request(options: { path: string; method: string; token: string; body?: string }): Promise<NativeResponse>;
+  exportAccount(options: { origin: string; token: string }): Promise<{ status: number; uri?: string }>;
 }>("Table121Local");
 
 let connection = { available: false, origin: "" };
 let initialization: Promise<void> | undefined;
 export const localConnectionState = () => ({ ...connection });
+
+export async function localExportFile(token: string) {
+  if (!connection.available || !connection.origin || !/^dev:[a-zA-Z0-9_-]{1,40}$/.test(token))
+    throw new Error("Sign in to your local server to export your account.");
+  return LocalServer.exportAccount({ origin: connection.origin, token });
+}
 
 /** Native code independently rejects production builds and non-bundled origins. */
 export function initializeLocalConnection(): Promise<void> {

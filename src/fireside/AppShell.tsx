@@ -129,7 +129,7 @@ export function AppShell({ framed }: { framed: boolean }) {
   } as CSSProperties
 
   return (
-    <div ref={rootRef} className="fs-app" data-framed={framed} data-felt={world.settings.felt} style={style} onPointerDown={sounds.unlock} onKeyDown={sounds.unlock}>
+    <div ref={rootRef} className="fs-app" data-navigation={screen?.kind !== 'table'} data-framed={framed} data-felt={world.settings.felt} style={style} onPointerDown={sounds.unlock} onKeyDown={sounds.unlock}>
       {screen?.kind === 'table' ? (
         <TableScreen key={screen.id} tableId={screen.id} framed={framed} />
       ) : (

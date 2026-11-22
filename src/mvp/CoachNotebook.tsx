@@ -1,3 +1,4 @@
+import { lastItem } from "../last-item";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   CoachGameReview,
@@ -10,7 +11,6 @@ import { PlayingCard } from "../fireside/cards";
 import { IconChevronLeft, IconChevronRight } from "../fireside/icons";
 import { ClubApi, failureMessage } from "./api";
 import { Empty, ErrorNotice, useRemote } from "./ui";
-import "./coach-notebook.css";
 
 const dateLabel = (value: string) =>
   new Date(value).toLocaleDateString(undefined, {
@@ -56,7 +56,7 @@ export function CoachNotebook({
 function Notebook({ api }: { api: ClubApi }) {
   const [bookmarked, setBookmarked] = useState(false);
   const [pages, setPages] = useState<string[]>([]);
-  const cursor = pages.at(-1) ?? "";
+  const cursor = lastItem(pages) ?? "";
   const [selected, setSelected] = useState<CoachNotebookEntry | null>(null);
   const [review, setReview] = useState<CoachNotebookEntry | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -428,7 +428,7 @@ function GameReview({
   onOpen: (entry: CoachNotebookEntry) => void;
 }) {
   const [pages, setPages] = useState<string[]>([]);
-  const cursor = pages.at(-1) ?? "";
+  const cursor = lastItem(pages) ?? "";
   const load = useCallback(
     (signal: AbortSignal) =>
       api.request<CoachGameReview>(

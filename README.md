@@ -2,6 +2,8 @@
 
 A smartphone cribbage clubhouse built with React, Capacitor, Auth0, Express and Firestore. The Fireside design uses a wooden board, green felt, brass details and illustrated traditional cards. Android 12/API 31 is the minimum OS.
 
+The current local build is **0.2.6-mvp (8)**. Try scheduled tournaments, Club table styles and match archives, hand-by-hand scorecards, saved practice choices and account privacy controls. The [local acceptance record](docs/LOCAL-MVP-0.2.6.md) includes a two-phone walkthrough and tracks the remaining launch work.
+
 ## Application modes
 
 **Clubhouse** is the connected application: free registered memberships, profiles, friends, invitations, public/friends/private tables, two-player cribbage, table chat, match history and free tournament brackets. The server owns the shuffle, hidden hands, legal actions and scores. Clients receive only their permitted view and recover the latest game through polling and revision checks.

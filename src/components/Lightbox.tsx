@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
 import type { Concept } from '../concepts'
+import { syncDialogScroll } from './dialog-scroll'
 import { IconArrowLeft, IconArrowRight, IconClose, IconDownload } from './icons'
 
 type LightboxProps = {
@@ -21,6 +22,8 @@ export function Lightbox({ concepts, index, onChange }: LightboxProps) {
     if (!dialog) return
     if (open && !dialog.open) dialog.showModal()
     if (!open && dialog.open) dialog.close()
+    syncDialogScroll()
+    return syncDialogScroll
   }, [open])
 
   const close = () => dialogRef.current?.close()
@@ -46,7 +49,7 @@ export function Lightbox({ concepts, index, onChange }: LightboxProps) {
         if (event.key === 'ArrowLeft') step(-1)
       }}
       style={{ '--accent': concept?.accent } as CSSProperties}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-transparent p-0 text-paper backdrop:bg-[#080706]/90 backdrop:backdrop-blur-md"
+      className="m-0 h-(--app-height) max-h-none w-screen max-w-none bg-transparent p-0 text-paper backdrop:bg-[#080706]/90 backdrop:backdrop-blur-md"
     >
       {concept && (
         <div className="flex h-full flex-col">
@@ -84,7 +87,7 @@ export function Lightbox({ concepts, index, onChange }: LightboxProps) {
               alt={concept.alt}
               width={1024}
               height={1536}
-              className="max-h-[calc(100dvh-10rem)] w-auto max-w-full rounded-2xl object-contain shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)] motion-safe:animate-fade-in"
+              className="max-h-[calc(var(--app-height)-10rem)] w-auto max-w-full rounded-2xl object-contain shadow-[0_40px_120px_-30px_rgba(0,0,0,0.9)] motion-safe:animate-fade-in"
             />
           </div>
 

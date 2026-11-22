@@ -2,6 +2,8 @@ import type { Card } from "../src/game/cards";
 import type { GameEvent, PegPair, Phase, Player, ShowStep } from "../src/game/engine";
 import type { CoachAdvice } from "../src/game/coach";
 import type { MembershipPlanTier } from "./membership-plans";
+import type { TableFelt } from "./table-styles";
+import type { HandLedger } from "../src/game/scorecard";
 
 export type Seat = Player;
 export type Visibility = "public" | "friends" | "private";
@@ -31,7 +33,7 @@ export type Member = {
   skill?: SkillRating;
 };
 export type MemberSettings = {
-  felt: "green" | "red" | "blue";
+  felt: TableFelt;
   hints: boolean;
   sound: boolean;
   haptics: boolean;
@@ -144,6 +146,7 @@ export type ChatMessage = {
   createdAt: string;
 };
 export type MatchRecord = {
+  scorecard?: HandLedger[];
   id: string;
   tableId: string;
   gameNo: number;
@@ -156,6 +159,8 @@ export type MatchRecord = {
   completedAt: string;
   matchType?: MatchType;
 };
+export const MATCH_HISTORY_PAGE_SIZE = 50;
+export type MatchHistoryPage = { history: MatchRecord[]; nextCursor: string | null };
 export type CreateTableInput = {
   requestId?: string;
   name: string;
@@ -245,6 +250,8 @@ export type Tournament = {
   spectators: boolean;
   matchType?: MatchType;
   entryFee: 0;
+  scheduledStartAt?: string | null;
+  scheduleRevision?: number;
   status: "registering" | "running" | "complete" | "cancelled";
   entrants: Member[];
   invitedMemberIds: string[];
@@ -265,6 +272,12 @@ export type CreateTournamentInput = {
   spectators: boolean;
   matchType?: MatchType;
   entryFee?: 0;
+  scheduledStartAt?: string | null;
+};
+
+export type TournamentScheduleInput = {
+  scheduledStartAt: string | null;
+  scheduleRevision: number;
 };
 
 /** Authenticated member's own portable data. Never includes any private game state. */

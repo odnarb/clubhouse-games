@@ -6,7 +6,7 @@ import { BackupStore, contained } from "./backup-store.mjs";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url)).replace(/[\\/]$/, "");
 const stateRoot = path.join(projectRoot, ".cache", "lan");
-const store = new BackupStore(stateRoot);
+const store = new BackupStore(stateRoot, { checkoutRoot: projectRoot });
 const command = process.argv[2] ?? "list";
 const ownership = (mode) => execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(projectRoot, "scripts", "dev", "backup-ownership.ps1"), "-ProjectRoot", projectRoot, "-Mode", mode], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 
@@ -60,12 +60,13 @@ try {
     const selected = await store.readOptional("backup-resume.json");
     const rows = await store.list();
     process.stdout.write(JSON.stringify({ selected: selected?.id ?? null, snapshots: rows }, null, 2) + "\n");
-  } else if (command === "restore") process.stdout.write(JSON.stringify(await store.restore(process.argv[3] ?? "", () => ownership("stopped"))) + "\n");
+  } else if (command === "copy") process.stdout.write(JSON.stringify(await store.copyTo(process.argv[3], process.argv[4])) + "\n");
+  else if (command === "restore") process.stdout.write(JSON.stringify(await store.restore(process.argv[3], () => ownership("stopped"), process.argv[4])) + "\n");
   else if (command === "recover-lock") { await store.recoverLock(() => ownership("stopped")); process.stdout.write("Recovered the interrupted-operation lock; snapshots were preserved.\n"); }
   else if (command === "selected" || command === "selected-for-start") {
     const selected = command === "selected-for-start" ? await store.locked(() => store.selected()) : await store.selected();
     if (selected) process.stdout.write(selected + "\n");
-  } else throw new Error("Use snapshot, list, restore <snapshot-id>, selected, watch or recover-lock.");
+  } else throw new Error("Use snapshot, list, copy <id> <folder>, restore <id> [folder], selected, watch or recover-lock.");
 } catch (error) {
   process.stderr.write(`${error.stderr ? String(error.stderr).trim() : error.message}\n`);
   process.exitCode = 1;

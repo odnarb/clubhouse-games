@@ -25,9 +25,10 @@ import {
   IconTrophy,
 } from "../fireside/icons";
 import { ClubApi, requestId } from "./api";
+import { canScheduleTournament } from "../../shared/membership-plans";
+import { EditTournamentSchedule, ScheduledTime, StartTimeField } from "./TournamentSchedule";
 import { ClubDialog, Empty, ErrorNotice, Initials, useRemote } from "./ui";
 import { useRetryableAction } from "./useRetryableAction";
-import "./tournament-screens.css";
 
 function Ticket({ used = false }: { used?: boolean }) {
   return (
@@ -120,6 +121,7 @@ function FutureEntryPreview({ kind, onClose }: { kind: "member" | "paid"; onClos
   const paid = kind === "paid";
   return (
     <ClubDialog
+      className="tour-entry-dialog"
       title={paid ? "Review entry" : "Use 1 member entry?"}
       onClose={onClose}
       footer={
@@ -324,6 +326,8 @@ export function Tournaments({
   );
   const remote = useRemote(load, 5000);
   const creationId = useRef<string | null>(null);
+  const [startLocal, setStartLocal] = useState("");
+  const canSchedule = canScheduleTournament(me.membership.tier);
   const [input, setInput] = useState<CreateTournamentInput>({
     name: "",
     visibility: "public",
@@ -418,7 +422,12 @@ export function Tournaments({
           onSubmit={(event) => {
             event.preventDefault();
             creationId.current ??= requestId();
-            const body = { ...input, requestId: creationId.current };
+            const body = {
+              ...input,
+              requestId: creationId.current,
+              scheduledStartAt:
+                canSchedule && startLocal ? new Date(startLocal).toISOString() : null,
+            };
             void operation.run(
               () => api.request<Tournament>("/api/tournaments", { method: "POST", body }),
               (created) => {
@@ -450,7 +459,7 @@ export function Tournaments({
                   <IconLock />
                 </h2>
                 <span className="re-badge">Club · Planned</span>
-                <p>Season and scheduling tools.</p>
+                <p>Organize a series of events.</p>
               </div>
             </div>
             <div className="re-felt-panel tour-host-summary">
@@ -459,7 +468,7 @@ export function Tournaments({
                 <strong>Free entry · Tournament honours</strong>
                 <p>
                   {input.size} players, single elimination, to {input.target}. Your seat is
-                  included. Start when all seats are filled.
+                  included. The host starts the bracket.
                 </p>
               </div>
             </div>
@@ -486,6 +495,16 @@ export function Tournaments({
                 onChange={(event) => editCreation({ name: event.target.value })}
               />
             </label>
+            {canSchedule && (
+              <StartTimeField
+                value={startLocal}
+                onChange={(value) => {
+                  creationId.current = null;
+                  operation.clear();
+                  setStartLocal(value);
+                }}
+              />
+            )}
             <div className="tour-host-pairs">
               <ChoiceGroup
                 label="Players"
@@ -623,6 +642,7 @@ export function Tournaments({
             className="re-button tour-host-button"
             onClick={() => {
               creationId.current = null;
+              setStartLocal("");
               operation.clear();
               setCreating(true);
             }}
@@ -692,6 +712,11 @@ export function Tournaments({
                   </span>
                   <SeatPips size={event.size} taken={event.entrants.length} />
                 </div>
+                {event.scheduledStartAt && event.status === "registering" && (
+                  <p className="tour-scheduled-line">
+                    <IconClock /> Scheduled for <ScheduledTime at={event.scheduledStartAt} />
+                  </p>
+                )}
                 <div className="tour-event-footer">
                   <p>
                     <IconTrophy />
@@ -758,6 +783,12 @@ export function Tournaments({
                 <IconEye />
                 {tournament.spectators ? "Spectators welcome" : "Players only"}
               </p>
+              {tournament.scheduledStartAt && (
+                <p className="tour-scheduled-line">
+                  <IconClock />
+                  Scheduled for <ScheduledTime at={tournament.scheduledStartAt} />
+                </p>
+              )}
               {tournament.status === "cancelled" && (
                 <p className="club-notice" role="status">
                   This tournament was cancelled by its host. Registration is closed.
@@ -807,7 +838,9 @@ export function Tournaments({
                       >
                         {tournament.canStart
                           ? "Start tournament"
-                          : `Waiting for ${tournament.size - tournament.entrants.length} players`}
+                          : tournament.entrants.length === tournament.size
+                            ? "Waiting for start time"
+                            : `Waiting for ${tournament.size - tournament.entrants.length} players`}
                       </button>
                       <button
                         className="club-danger"
@@ -827,6 +860,20 @@ export function Tournaments({
                   )}
                 </div>
               )}
+              {tournament.status === "registering" &&
+                tournament.hostId === me.member.id &&
+                (canSchedule || tournament.scheduledStartAt) && (
+                  <EditTournamentSchedule
+                    key={tournament.id}
+                    tournament={tournament}
+                    eligible={canSchedule}
+                    busy={busy}
+                    clearError={operation.clear}
+                    save={(body, done) => {
+                      void mutate(tournament.id, "schedule", body, done);
+                    }}
+                  />
+                )}
             </div>
             <h2 className="re-section-title tour-section-gap">Players</h2>
             <div className="tour-players">
@@ -932,6 +979,7 @@ export function Tournaments({
       ) : null}
       {reviewEvent && (
         <ClubDialog
+          className="tour-entry-dialog"
           title="Join this free event?"
           onClose={() => {
             setReviewId(null);
@@ -977,8 +1025,15 @@ export function Tournaments({
           <div className="tour-preview-detail">
             <IconBracket />
             <p>
-              <strong>When play begins</strong>The host starts the tournament once all{" "}
-              {reviewEvent.size} seats are filled.
+              <strong>When play begins</strong>
+              {reviewEvent.scheduledStartAt ? (
+                <>
+                  Scheduled for <ScheduledTime at={reviewEvent.scheduledStartAt} />. The host starts
+                  once all {reviewEvent.size} seats fill and that time arrives.
+                </>
+              ) : (
+                <>The host starts the tournament once all {reviewEvent.size} seats are filled.</>
+              )}
             </p>
           </div>
           <div className="tour-preview-detail">

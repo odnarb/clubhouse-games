@@ -9,7 +9,6 @@ import type {
 import { MEMBERSHIP_PLANS } from "../../shared/membership-plans";
 import { ApiFailure, ClubApi, failureMessage, requestId } from "./api";
 import { ClubDialog, ErrorNotice, useRemote } from "./ui";
-import "./coach.css";
 
 export function CoachPanel({
   table,
@@ -121,7 +120,7 @@ function CoachDialog({
     setError(null);
   };
   return (
-    <ClubDialog title="AI coach" onClose={onClose}>
+    <ClubDialog className="coach-dialog" title="AI coach" onClose={onClose}>
       <div className="coach-content">
         <p className="coach-intro">Understand your options, then make your own play.</p>
         {!allowed ? (

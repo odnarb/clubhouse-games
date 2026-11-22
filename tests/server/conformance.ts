@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { type TestContext } from "node:test";
 import { GameService } from "../../server/service";
+import { registerPrivacyConformance } from "./privacy-conformance";
 import type { Store } from "../../server/store";
 import type { CreateTableInput, CreateTournamentInput, TableSnapshot } from "../../shared/protocol";
 import type {
@@ -22,6 +23,7 @@ export function registerConformance(
   label: string,
   storeFactory: (t: TestContext) => Promise<Store>,
 ) {
+  registerPrivacyConformance(label, storeFactory);
   async function fixture(t: TestContext, count = 4) {
     const store = await storeFactory(t);
     let time = Date.parse("2026-11-20T18:00:00Z");
@@ -67,6 +69,56 @@ export function registerConformance(
       tx.set("members", actor, { ...member, membership: { ...member.membership, tier } });
     });
   }
+
+  test(`${label}: match archives and club styles follow the signed-in member's current tier`, async (t) => {
+    const f = await fixture(t, 2),
+      [a, b] = f.ids;
+    await assert.rejects(
+      f.service.updateMe(a, { settings: { felt: "spruce" } }),
+      isCode("CLUB_STYLE_REQUIRED"),
+    );
+    await testTier(f, a, "club");
+    assert.equal(
+      (await f.service.updateMe(a, { settings: { felt: "spruce" } })).settings.felt,
+      "spruce",
+    );
+    const completedAt = "2026-11-21T10:00:00.000Z";
+    await f.store.transact(async (tx) => {
+      for (let i = 0; i < 102; i++) {
+        const id = `record-${String(i).padStart(3, "0")}`;
+        tx.set("matchRecords", id, {
+          id,
+          memberId: a,
+          opponentId: b,
+          tableId: "table",
+          gameNo: i + 1,
+          you: 61,
+          them: 45,
+          won: true,
+          skunk: false,
+          reason: "completed",
+          completedAt,
+        });
+      }
+    });
+    const first = await f.service.history(a);
+    const second = await f.service.history(a, first.nextCursor);
+    const last = await f.service.history(a, second.nextCursor);
+    assert.equal(first.history.length, 50);
+    assert.equal(second.history.length, 50);
+    assert.equal(last.history.length, 2);
+    assert.equal(last.nextCursor, null);
+    assert.equal(
+      new Set([...first.history, ...second.history, ...last.history].map((r) => r.id)).size,
+      102,
+    );
+    await testTier(f, b, "pro");
+    await assert.rejects(f.service.history(b, first.nextCursor), isCode("INVALID_CURSOR"));
+    await testTier(f, a, "free");
+    assert.equal((await f.service.me(a)).settings.felt, "green");
+    assert.equal((await f.service.history(a)).nextCursor, null);
+    await assert.rejects(f.service.history(a, first.nextCursor), isCode("CLUB_HISTORY_REQUIRED"));
+  });
 
   test(`${label}: coaching checks membership, seating, tournament exclusion and turn before charging`, async (t) => {
     const f = await fixture(t, 3),
@@ -714,6 +766,120 @@ export function registerConformance(
     );
   });
 
+  test(`${label}: scheduled tournaments honor membership, time, host edits and retried requests`, async (t) => {
+    const f = await fixture(t),
+      [host, ...guests] = f.ids;
+    const initial = "2026-11-20T18:15:00.000Z",
+      later = "2026-11-20T18:30:00.000Z";
+    const input = {
+      name: "Evening club cup",
+      size: 4,
+      target: 61,
+      spectators: true,
+      visibility: "public",
+      requestId: rid(),
+      scheduledStartAt: initial,
+    } as const;
+    await assert.rejects(
+      f.service.tournaments.create(host, input),
+      isCode("ORGANIZER_MEMBERSHIP_REQUIRED"),
+    );
+    await testTier(f, host, "club");
+    for (const time of ["invalid", "2026-02-31T20:00:00.000Z", "2026-11-20T17:00:00.000Z"])
+      await assert.rejects(
+        f.service.tournaments.create(host, { ...input, scheduledStartAt: time }),
+        isCode("INVALID_START_TIME"),
+      );
+    const event = await f.service.tournaments.create(host, input);
+    assert.equal(event.scheduledStartAt, initial);
+    await assert.rejects(
+      f.service.tournaments.setRegistration(host, event.id, false),
+      isCode("HOST_SEAT_REQUIRED"),
+    );
+    await assert.rejects(
+      f.service.tournaments.create(host, { ...input, scheduledStartAt: later }),
+      isCode("IDEMPOTENCY_CONFLICT"),
+    );
+    const change = { scheduledStartAt: later, scheduleRevision: 0 };
+    await assert.rejects(
+      f.service.tournaments.setSchedule(guests[0], event.id, change),
+      isCode("FORBIDDEN"),
+    );
+    for (const guest of guests) await f.service.tournaments.setRegistration(guest, event.id, true);
+    const changed = await f.service.tournaments.setSchedule(host, event.id, change);
+    assert.equal(changed.scheduleRevision, 1);
+    assert.equal(changed.canStart, false);
+    assert.equal(
+      (await f.service.tournaments.setSchedule(host, event.id, change)).revision,
+      changed.revision,
+    );
+    await assert.rejects(
+      f.service.tournaments.setSchedule(host, event.id, { ...change, scheduledStartAt: null }),
+      isCode("SCHEDULE_CONFLICT"),
+    );
+    await assert.rejects(f.service.tournaments.start(host, event.id), isCode("TOO_EARLY"));
+    f.advance(30 * 60_000);
+    const due = await f.service.tournaments.get(host, event.id);
+    assert.equal(due.status, "registering");
+    assert.equal(due.canStart, true);
+    await testTier(f, host, "free");
+    assert.equal((await f.service.tournaments.create(host, input)).scheduledStartAt, later);
+    assert.equal((await f.service.tournaments.start(host, event.id)).status, "running");
+    await assert.rejects(
+      f.service.tournaments.setSchedule(host, event.id, {
+        scheduledStartAt: null,
+        scheduleRevision: 1,
+      }),
+      isCode("REGISTRATION_CLOSED"),
+    );
+  });
+
+  test(`${label}: on-demand tournaments and existing schedules survive a host plan change`, async (t) => {
+    const f = await fixture(t, 1),
+      [host] = f.ids;
+    const event = await f.service.tournaments.create(host, {
+      name: "Club gathering",
+      size: 4,
+      target: 121,
+      spectators: true,
+      visibility: "public",
+    });
+    const time = "2026-11-20T20:00:00.000Z";
+    assert.equal(event.scheduledStartAt, null);
+    for (const [i, tier] of (["club", "plus", "pro"] as const).entries()) {
+      await testTier(f, host, tier);
+      const change = await f.service.tournaments.setSchedule(host, event.id, {
+        scheduledStartAt: time,
+        scheduleRevision: i * 2,
+      });
+      await testTier(f, host, "free");
+      await assert.rejects(
+        f.service.tournaments.setSchedule(host, event.id, {
+          scheduledStartAt: "2026-11-20T21:00:00.000Z",
+          scheduleRevision: change.scheduleRevision!,
+        }),
+        isCode("ORGANIZER_MEMBERSHIP_REQUIRED"),
+      );
+      assert.equal(
+        (
+          await f.service.tournaments.setSchedule(host, event.id, {
+            scheduledStartAt: null,
+            scheduleRevision: change.scheduleRevision!,
+          })
+        ).scheduledStartAt,
+        null,
+      );
+    }
+    await f.service.tournaments.cancel(host, event.id);
+    await assert.rejects(
+      f.service.tournaments.setSchedule(host, event.id, {
+        scheduledStartAt: time,
+        scheduleRevision: 6,
+      }),
+      isCode("REGISTRATION_CLOSED"),
+    );
+  });
+
   test(`${label}: discovery finds older visible tables and tournaments beyond full hidden pages`, async (t) => {
     const f = await fixture(t, 2);
     const [viewer, host] = f.ids;
@@ -871,7 +1037,34 @@ export function registerConformance(
     assert.equal(Math.max(latest.scores.you, latest.scores.opp), 61);
     assert.equal((await f.service.me(a)).stats.played, 1);
     assert.equal((await f.service.me(b)).stats.played, 1);
-    assert.equal((await f.service.history(a)).length, 1);
+    const records = await Promise.all(
+      [a, b].map(async (actor) => {
+        const { history } = await f.service.history(actor);
+        assert.equal(history.length, 1);
+        const record = history[0];
+        assert.ok(record.scorecard?.length);
+        for (const [column, score] of [
+          ["you", record.you],
+          ["opp", record.them],
+        ] as const) {
+          const total: number = record.scorecard.reduce(
+            (sum, hand) =>
+              sum + Object.values(hand[column]).reduce((points, entry) => points + entry, 0),
+            0,
+          );
+          assert.equal(total, score);
+        }
+        return record;
+      }),
+    );
+    assert.deepEqual(
+      records[0].scorecard!.map((hand) => hand.you),
+      records[1].scorecard!.map((hand) => hand.opp),
+    );
+    assert.equal(
+      JSON.stringify(await f.service.memberProfile(a, b)).includes('"scorecard"'),
+      false,
+    );
     const req = { requestId: rid(), revision: latest.revision };
     const waiting = await f.service.rematch(a, id, req);
     assert.equal(waiting.status, "finished");

@@ -2,7 +2,11 @@
 
 Updated November 21, 2026. This extension adds Club Plus/Pro comparisons, an engine-based coach for eligible casual games, a phone/tablet download path and a more realistic cribbage board. The user's reference to the “chess board” was interpreted as Table121's existing cribbage board. No chess mode is introduced.
 
-**Later local follow-through:** version 0.2.5 supersedes the remote Android wrapper described below with bundled screens, offline practice and configurable local connections. The Pro notebook and completed casual-game coached-decision reviews are now implemented. Automatic database snapshots are active. See [LOCAL-MVP-NEXT-PASS.md](LOCAL-MVP-NEXT-PASS.md) for current behavior; the 0.2.4 package/runtime evidence below is historical. Other proposed membership perks remain unfinished.
+Version 0.2.6 includes bundled screens, configurable local connections, offline practice review and automatic database snapshots. The current acceptance record covers the APKs and local Club benefits. The 0.2.4 package evidence below is historical. [Local delivery](LOCAL-MVP-0.2.6.md)
+
+## Single-event scheduling
+
+Club, Club Plus and Club Pro hosts can set, reschedule or clear a single tournament's start time while registration is open. Guests see the date in their device's time zone before joining. The host starts a full bracket once the appointed time arrives. Basic on-demand hosting and entry remain free. A host who returns to Free can keep an existing date or clear it. Season and member-entry benefits in the original plan comparison below remain proposals.
 
 ## Membership status
 
@@ -11,11 +15,11 @@ The membership page is available at `/membership` before sign-in and through the
 | Plan | Price shown | Proposed monthly coach analyses | Other benefits shown |
 | --- | --- | ---: | --- |
 | Free | $0 | 0 | Existing core play, private tables, free tournaments, profile/history and guided interaction hints |
-| Club | $7.99 USD/month, proposed | 0 | Proposed four noncash member-event entries, organizer tools, extra styles and deeper history |
-| Club Plus | $14.99 USD/month, proposed | 20 | Proposed eight noncash member-event entries and Club benefits |
-| Club Pro | To be confirmed | 100 | Proposed coaching notebook, practice review tools and Club/Plus benefits; event allowance to be confirmed |
+| Club | $7.99 USD/month, proposed | 0 | Scheduled events, two extra table styles and deeper history. Four monthly member-event entries are proposed. |
+| Club Plus | $14.99 USD/month, proposed | 20 | Club benefits and casual-game coaching. Eight monthly member-event entries are proposed. |
+| Club Pro | To be confirmed | 100 | Plus benefits, private coaching notebook and coached-decision review. Event allowance is undecided. |
 
-The 20/100 quotas and existing Club/Plus prices are working proposals, not approved commercial terms. Member-event allowances, organizer tools, extra paid styles, expanded history, a coaching notebook and practice review tools are previews. They are not delivered by choosing a plan. Existing free tournaments are functional and do not consume these proposed allowances.
+The monthly 20/100 quotas and the displayed Club/Plus prices are working proposals. Member-event allowances remain subject to approval. Free tournaments accept entries independently of these allowances. Single-event scheduling is available to eligible hosts, and Pro players can use the coaching notebook and completed casual-game review.
 
 The coach itself is implemented for eligible, seated Plus/Pro test members at connected casual tables. It analyzes a player's current discard or pegging decision, explains legal options and offers alternatives. It never plays for the member. Every tournament and rated game is excluded by the server. Monthly usage, retry protection and authorization are enforced on the backend; client profile changes cannot grant access. [AI-COACH.md](AI-COACH.md) is the authoritative description of the engine, quota accounting, privacy and restricted local test-plan command.
 
@@ -62,6 +66,8 @@ No live Play Store listing is configured. The page displays “Coming soon to Go
 VITE_PLAY_STORE_URL=https://play.google.com/store/apps/details?id=com.table121.cribbage
 VITE_PLAY_STORE_PUBLISHED=true
 ```
+
+For the Cloud Run website, the local deployment command supplies both values when given `-PublishedPlayStoreUrl`. [Deployment instructions](DEPLOYMENT.md)
 
 Set these only after the matching listing is published and verified. The URL is restricted to this app's Google Play details page, following the package-name format in [Android's store-link documentation](https://developer.android.com/distribute/marketing-tools/linking-to-google-play). Without a local APK, a configured published store link also becomes the QR destination. The example is configuration syntax, not evidence that a listing exists. No store upload, publication or release signing was performed by this feature.
 

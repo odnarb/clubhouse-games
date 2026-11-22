@@ -317,6 +317,17 @@ test("HTTP API authenticates every API route, validates JSON, rejects disallowed
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   assert.equal((await fetch(`${base}/api/me`)).status, 401);
+  assert.equal((await fetch(`${base}/api/me/deletion`)).status, 401);
+  const owner = await (await request("/api/me", "dev:privacy")).json();
+  const { request: deletion } = await (await request("/api/me/deletion", "dev:privacy", "POST", {
+    confirmHandle: owner.member.handle, memberId: "some-other-member",
+  })).json();
+  assert.equal(deletion.id, owner.member.id);
+  assert.equal((await (await request("/api/me/deletion", "dev:other")).json()).request, null);
+  await request("/api/me/deletion", "dev:other", "DELETE", { requestId: deletion.requestId });
+  assert.equal((await (await request("/api/me/deletion", "dev:privacy")).json()).request.requestId, deletion.requestId);
+  const withdrawn = await request("/api/me/deletion", "dev:privacy", "DELETE", { requestId: deletion.requestId });
+  assert.deepEqual(await withdrawn.json(), { request: null });
   assert.equal((await fetch(`${base}/healthz`)).status, 200);
   const proxied = await new Promise<{
     status: number | undefined;

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import QRCode from "qrcode";
 import { privateLanHost } from "./config";
-import "./app-downloads.css";
 
 type Build = {
   url: string;

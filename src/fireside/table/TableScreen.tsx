@@ -1,3 +1,4 @@
+import { lastItem } from '../../last-item'
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { newDeck, shuffle, type Card } from '../../game/cards'
 import { canPlay, cardValueFits, type GameEvent, type GameState, type Player } from '../../game/engine'
@@ -185,7 +186,7 @@ export function TableScreen({ tableId, framed }: { tableId: string; framed: bool
       game.hand, game.phase, audioSeat,
       Boolean(audioSeat && !game.discarded[audioSeat]),
       Boolean(audioSeat && !game.peg.done && game.peg.turn === audioSeat),
-      game.events.at(-1)?.id ?? -1,
+      lastItem(game.events)?.id ?? -1,
     ) : null,
   } : null, { enabled: world.settings.sound && !preset, source: table })
   useIncomingMessageSounds(`practice:${tableId}:${ME_ID}`, table?.chat.filter(line => line.from !== ME_ID).map(line => String(line.id)) ?? null,
@@ -398,7 +399,7 @@ export function TableScreen({ tableId, framed }: { tableId: string; framed: bool
         scopeRef={rootRef}
         enabled={world.settings.hints !== false && !sheet && seated}
         target={hintTarget}
-        refreshKey={`${table.id}:${table.gameNo}:${game?.phase}:${game?.hand}:${game?.events.at(-1)?.id}:${selected.join(',')}`}
+        refreshKey={`${table.id}:${table.gameNo}:${game?.phase}:${game?.hand}:${lastItem(game?.events)?.id}:${selected.join(',')}`}
       />
       {sheet === 'menu' && (
         <TableMenu

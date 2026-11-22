@@ -32,6 +32,20 @@ Exports exhaust document-ID pages rather than truncating at UI history limits. I
 
 Membership mutations change only `active`/`suspended`; they cannot grant roles. Suspending a player does not invent an opponent win or delete an active match. The other player can leave/forfeit; a complete abandoned-game/adjudication policy remains future work.
 
-## Account deletion remains coordinated work
+## Local test-account deletion
 
-Account deletion is intentionally not a partial Firestore delete. A complete lifecycle must revoke/delete or unlink the Auth0 identity, prevent automatic reprovisioning, resolve active games/tournaments, apply retention rules to shared chat/results/reports, and remove or anonymize personal records consistently. That work remains explicit follow-up. Suspension, restoration and export are implemented now.
+A signed-in local member opens **You → Settings → Request account deletion**, types their current handle, and submits. The member can export their data and withdraw the request while it is pending. Each new request receives a fresh ID visible in Settings. The local server host processes requests on this PC because local test names are passwordless. Confirm with the person using the test account and match the ID shown in their Settings to the operator listing before running the erasure command.
+
+```powershell
+$env:FIRESTORE_EMULATOR_HOST = '127.0.0.1:8085'
+node server-dist/operator.mjs deletion-requests --project demo-table121 --operator "Brandon"
+node server-dist/operator.mjs erase-local-account --project demo-table121 --confirm demo-table121 --operator "Brandon" --member MEMBER_ID --id REQUEST_ID
+```
+
+Both identifiers come from the pending request. Once processing begins, the local identity is permanently retired on the current database. Open tables and registering/running tournaments must be left, cancelled or completed first. A rejected eligibility check leaves the request pending and the member can keep playing.
+
+The operator command clears the profile, handle, membership benefits and personal statistics. It removes the member's chats, match records, coaching analyses/choices/usage, friendship and invitation records, and their ID from other members' block lists. The live database keeps the internal member ID to resolve opponents' shared results and brackets. The member's historical seat name is replaced with “Former player.” Shared table and event titles, other members' content, moderation reports and operator audit records are retained. Short-lived rate-limit buckets expire through normal maintenance.
+
+The same command resumes interrupted cleanup. Run `deletion-requests --status processing` with the same project and operator options to find interrupted requests. Repeating a completed request returns the existing completion receipt. The commands require a loopback Firestore emulator, a `demo-*` project and a nonproduction environment.
+
+Existing snapshots, earlier exported files and offline practice on the phone have independent lifecycles. Restoring a snapshot from before erasure can restore personal data and the previous login. Reconcile erasures before reopening such a restore or use a verified post-erasure snapshot. Live Auth0 deletion, provider-side revocation and production retention decisions require a separate workflow.

@@ -35,6 +35,7 @@ export type CoachDecisionDoc = {
 
 export type MemberDoc = {
   id: string;
+  erasedAt?: string;
   authSubject: string;
   displayName: string;
   handle: string;
@@ -110,6 +111,7 @@ export type ReportDoc = {
   reviewNote?: string;
 };
 export type RecordDoc = {
+  scorecard?: import("../src/game/scorecard").HandLedger[];
   id: string;
   memberId: string;
   tableId: string;
@@ -141,6 +143,8 @@ export type TournamentDoc = {
   spectators: boolean;
   matchType?: MatchType;
   entryFee: 0;
+  scheduledStartAt?: string | null;
+  scheduleRevision?: number;
   status: "registering" | "running" | "complete" | "cancelled";
   entrantIds: string[];
   invitedMemberIds: string[];

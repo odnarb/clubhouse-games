@@ -150,7 +150,7 @@
     url("../assets/fireside/walnut.webp") center / cover;
   border-color: #b5934c66;
 }
-.club-content:has(> .re-page) {
+.club-content[data-reimagined="true"] {
   background: #140d08;
 }
 .club-content.has-membership {

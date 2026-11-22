@@ -1,7 +1,6 @@
 import { memo, useId, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import walnut from "../assets/fireside/walnut.webp";
 import type { PegPair, Player } from "../game/engine";
-import "./realistic-board.css";
 
 // Board geometry in SVG units: a stadium-shaped track, two lanes of 120 holes in groups of five.
 const W = 1000;

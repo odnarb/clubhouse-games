@@ -127,6 +127,8 @@ test('a WebView reload retains active cards, settings, friends, chat, history, a
   const second = browser(first.storage)
   const after = plain(second.api.getWorld())
   assert.deepEqual(after.tables.lakeside.game, before.tables.lakeside.game)
+  assert.deepEqual(after.tables.lakeside.practiceHands, before.tables.lakeside.practiceHands)
+  assert.equal(after.tables.lakeside.practiceHands?.[0].kept.length, 4)
   assert.deepEqual(after.settings, before.settings)
   assert.deepEqual(after.friends, before.friends)
   assert.equal(after.friends.filter((id) => id === 'priya').length, 1)
@@ -145,6 +147,40 @@ test('a WebView reload retains active cards, settings, friends, chat, history, a
   assert.ok(resumed.starter)
   assert.equal(resumed.phase, 'pegging')
   assert.deepEqual(plain(resumed.hands.you), before.tables.lakeside.game!.hands.you)
+})
+
+test('completed practice saves only personal decisions and starts a clean review on rematch', () => {
+  const session = browser()
+  session.api.joinTable('lakeside')
+  let table = session.api.getWorld().tables.lakeside
+  const seat = table.seats.you === 'me' ? 'you' : 'opp'
+  const ownTurns: Array<{ count: number; id: string | null }> = []
+  for (let moves = 0; moves < 2000 && table.status === 'playing'; moves++) {
+    const game = table.game!
+    const step = nextAutoStep(game, { you: 'bot', opp: 'bot' }, true)
+    assert.ok(step)
+    const action = step.action
+    if ((action.type === 'play' || action.type === 'go') && action.player === seat)
+      ownTurns.push({ count: game.peg.count, id: action.type === 'play' ? action.cardId : null })
+    session.api.act(table.id, action)
+    table = session.api.getWorld().tables.lakeside
+  }
+  assert.equal(table.status, 'finished')
+  assert.equal(session.api.flushWorld(), true)
+  const restored = browser(session.storage)
+  const record = plain(restored.api.getWorld().history[0])
+  assert.equal(record.reason, 'completed')
+  assert.ok(record.practiceHands && record.practiceHands.length > 1)
+  assert.deepEqual(record.practiceHands.flatMap(hand => hand.turns.map(turn => ({
+    count: turn.count, id: turn.card?.id ?? null,
+  }))), ownTurns)
+  for (const hand of record.practiceHands) {
+    assert.equal(new Set([...hand.kept, ...hand.discarded].map(card => card.id)).size, 6)
+    assert.ok(hand.turns.every(turn => !turn.card || hand.kept.some(card => card.id === turn.card!.id)))
+  }
+  restored.api.rematch('lakeside')
+  assert.deepEqual(plain(restored.api.getWorld().tables.lakeside.practiceHands), [])
+  assert.deepEqual(plain(restored.api.getWorld().history[0]), record)
 })
 
 test('older saves gain enabled hints without losing the active game or other preferences', () => {

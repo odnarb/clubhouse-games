@@ -2,11 +2,13 @@ package com.table121.cribbage;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -14,6 +16,8 @@ import java.util.concurrent.Executors;
 @CapacitorPlugin(name = "Table121Local")
 public class Table121LocalPlugin extends Plugin {
     private final ExecutorService requests = Executors.newFixedThreadPool(3);
+    private File exportDirectory() { return new File(getContext().getCacheDir(), "account-exports"); }
+    @Override public void load() { requests.execute(() -> LocalAccountExport.expire(exportDirectory())); }
 
     private boolean enabled() {
         return BuildConfig.DEBUG && getConfig().getBoolean("enabled", false) &&
@@ -73,6 +77,24 @@ public class Table121LocalPlugin extends Plugin {
             LocalServerPolicy.request(path, method, token, body);
             requests.execute(() -> perform(call, origin, path, method, token, body));
         } catch (Exception error) { call.reject("The local API request is not allowed.", error); }
+    }
+
+    @PluginMethod public void exportAccount(PluginCall call) {
+        try {
+            requireEnabled();
+            final String origin = selectedOrigin();
+            if (origin.isEmpty() || !origin.equals(call.getString("origin"))) throw new IllegalStateException("Choose the current server.");
+            final String token = call.getString("token");
+            requests.execute(() -> {
+                try {
+                    LocalAccountExport.Result result = LocalAccountExport.download(origin, token, exportDirectory());
+                    JSObject response = new JSObject();
+                    response.put("status", result.status());
+                    if (result.file() != null) response.put("uri", Uri.fromFile(result.file()).toString());
+                    call.resolve(response);
+                } catch (Exception error) { call.reject("The export could not be saved. Check Wi-Fi and free storage.", error); }
+            });
+        } catch (Exception error) { call.reject("Choose the current local server before exporting.", error); }
     }
 
     private void perform(PluginCall call, String origin, String path, String method, String token, String body) {

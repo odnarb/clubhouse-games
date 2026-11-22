@@ -25,10 +25,11 @@ import {
   IconUser,
 } from "../fireside/icons";
 import { ClubApi } from "./api";
+import { ScheduledTime } from "./TournamentSchedule";
 import { AccountSettings } from "./screens";
+import { MatchHistory } from "./MatchHistory";
 import { ClubDialog, Empty, ErrorNotice, Initials, useRemote } from "./ui";
 import { useRetryableAction } from "./useRetryableAction";
-import "./player-screens.css";
 import { CoachNotebook } from "./CoachNotebook";
 import { LocalServerSettings } from "./LocalServerSettings";
 
@@ -532,6 +533,11 @@ export function Friends({ api, me, onOpen, onProfileChange, onOpenTournament }: 
         {invitationSheet}
       </section>
     );
+  const activity = remote.data;
+  const hasActivity = Boolean(activity && (
+    activity.incoming.length || activity.outgoing.length ||
+    activity.invites.length || activity.tournamentInvites?.length
+  ));
   return (
     <section className="re-page ps-page ps-friends-page">
       <header className="re-header ps-header">
@@ -586,7 +592,7 @@ export function Friends({ api, me, onOpen, onProfileChange, onOpenTournament }: 
           {notice}
         </p>
       )}
-      <div className="ps-friends-columns">
+      <div className="ps-friends-columns" data-activity={hasActivity}>
         <div>
           {results && (
             <section>
@@ -627,7 +633,7 @@ export function Friends({ api, me, onOpen, onProfileChange, onOpenTournament }: 
             <SectionTitle icon={<IconFriends />} aside="Tap a name for their profile">
               Your circle
             </SectionTitle>
-            <div className="ps-friend-list re-panel">
+            <div className="ps-friend-list re-panel" data-single={remote.data?.friends.length === 1}>
               {remote.data?.friends.map((person) => (
                 <div key={person.id} className="ps-friend-row">
                   <button className="ps-friend-profile" onClick={() => openMember(person)}>
@@ -795,6 +801,7 @@ export function Friends({ api, me, onOpen, onProfileChange, onOpenTournament }: 
                         {event.entrants.length} of {event.size} players · to {event.target} · Free
                         entry
                       </small>
+                      {event.scheduledStartAt && <small><ScheduledTime at={event.scheduledStartAt} /></small>}
                     </span>
                     <IconChevronRight />
                   </button>
@@ -937,7 +944,7 @@ export function Profile({
   onSignOut: () => void;
   onMembership?: () => void;
 }) {
-  const [section, setSection] = useState<"overview" | "notebook" | "settings">("overview");
+  const [section, setSection] = useState<"overview" | "notebook" | "settings" | "history">("overview");
   useEffect(() => {
     if (section === "overview") return;
     const back = (event: Event) => {
@@ -951,14 +958,15 @@ export function Profile({
     window.addEventListener("table121:back", back, true);
     return () => window.removeEventListener("table121:back", back, true);
   }, [section]);
-  if (section === "notebook")
+  if (section === "notebook" || section === "history")
     return (
       <section className="re-page ps-page ps-notebook-page">
         <button className="ps-back" onClick={() => setSection("overview")}>
           <IconChevronLeft />
           Your seat
         </button>
-        <CoachNotebook api={api} me={me} onMembership={onMembership} />
+        {section === "notebook" ? <CoachNotebook api={api} me={me} onMembership={onMembership} />
+          : <MatchHistory key={me.member.id + me.membership.tier} api={api} />}
       </section>
     );
   return (
@@ -996,6 +1004,9 @@ export function Profile({
             <IconChevronRight />
           </button>
           <ProfileData api={api} memberId={me.member.id} />
+          <button className="re-button-secondary" onClick={() => setSection("history")}>
+            Full match history <IconChevronRight />
+          </button>
           {onMembership && (
             <button className="ps-membership-link re-panel" onClick={onMembership}>
               <div>
@@ -1009,7 +1020,7 @@ export function Profile({
       ) : (
         <div className="ps-settings-pane">
           <LocalServerSettings />
-          <AccountSettings api={api} me={me} onChange={onChange} onSignOut={onSignOut} />
+          <AccountSettings api={api} me={me} onChange={onChange} onSignOut={onSignOut} onHistory={() => setSection("history")} />
         </div>
       )}
     </section>

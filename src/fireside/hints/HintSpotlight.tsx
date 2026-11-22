@@ -1,6 +1,5 @@
 import { useId, useLayoutEffect, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import './hints.css'
 
 type Rect = { x: number; y: number; width: number; height: number; radius: number }
 type Layout = { width: number; height: number; scope: Rect; targets: Rect[]; context: Rect[] }

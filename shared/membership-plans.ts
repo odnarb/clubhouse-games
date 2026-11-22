@@ -1,6 +1,9 @@
 /** Proposed commercial plan metadata. Selecting a plan never grants an entitlement. */
 export type MembershipPlanTier = "free" | "club" | "plus" | "pro";
 
+export const canScheduleTournament = (tier: MembershipPlanTier) =>
+  tier === "club" || tier === "plus" || tier === "pro";
+
 /** Monthly UTC-calendar allowances used by the server's local membership test mode. */
 export const MONTHLY_COACH_ALLOWANCE: Readonly<Record<MembershipPlanTier, number>> = Object.freeze({
   free: 0,

@@ -3,6 +3,9 @@ import { ClubCoaching, coachDecisionId, coachPosition } from "./coaching";
 import { hash, pairId } from "./ids";
 import { freshGame, makeTable, seatOf, seats, secureShuffle } from "./table-setup";
 import { ClubTournaments } from "./tournaments";
+import { personalScorecard } from "../src/game/scorecard";
+import { MATCH_HISTORY_PAGE_SIZE } from "../shared/protocol";
+import { canUseFelt, isTableFelt } from "../shared/table-styles";
 import { randomInt, randomUUID } from "node:crypto";
 import { newDeck } from "../src/game/cards";
 import { cardValueFits, gameReducer, other, scoreOf } from "../src/game/engine";
@@ -13,10 +16,10 @@ import type {
   CreateTableInput,
   FriendRequest,
   MatchRecord,
+  MatchHistoryPage,
   Me,
   Member,
   MemberProfile,
-  MemberSettings,
   MutationRequest,
   SocialSnapshot,
   TableAction,
@@ -66,6 +69,7 @@ export class GameService {
     await this.store.transact(async (tx) => {
       const existing = await tx.get<MemberDoc>("members", id);
       if (existing) {
+        requireThat(!existing.erasedAt, 410, "ACCOUNT_DELETED", "This local account has been closed. Choose a different test name to start again.");
         requireThat(
           existing.authSubject === identity.subject,
           403,
@@ -114,7 +118,7 @@ export class GameService {
     return {
       member: this.access.publicMember(m),
       membership: m.membership,
-      settings: m.settings,
+      settings: { ...m.settings, felt: isTableFelt(m.settings.felt) && canUseFelt(m.membership.tier, m.settings.felt) ? m.settings.felt : "green" },
       stats: m.stats,
       blockedMemberIds: m.blockedMemberIds,
       blockedMembers,
@@ -126,7 +130,11 @@ export class GameService {
       await this.access.member(tx, id);
       await this.access.rate(tx, id, "export", 2);
     });
-    return exportMemberData(this.store, id, this.now());
+    const exported = await exportMemberData(this.store, id, this.now());
+    // A paginated export may overlap the operator retiring this identity.
+    const current = await this.access.member(this.store, id);
+    requireThat(!current.erasedAt, 410, "ACCOUNT_DELETED", "This local account has been closed.");
+    return exported;
   }
   async updateMe(id: string, input: Record<string, unknown>): Promise<Me> {
     await this.store.transact(async (tx) => {
@@ -166,13 +174,9 @@ export class GameService {
         );
         const settings = input.settings as Record<string, unknown>;
         if (settings.felt !== undefined) {
-          requireThat(
-            ["green", "red", "blue"].includes(settings.felt as string),
-            400,
-            "INVALID_INPUT",
-            "Unknown felt.",
-          );
-          m.settings.felt = settings.felt as MemberSettings["felt"];
+          requireThat(isTableFelt(settings.felt), 400, "INVALID_INPUT", "Unknown felt.");
+          requireThat(canUseFelt(m.membership.tier, settings.felt), 403, "CLUB_STYLE_REQUIRED", "This table style is included with Club membership.");
+          m.settings.felt = settings.felt;
         }
         for (const key of [
           "hints",
@@ -472,7 +476,8 @@ export class GameService {
     requireThat(actor !== otherId, 400, "INVALID_INPUT", "You cannot block yourself.");
     await this.store.transact(async (tx) => {
       const me = await this.access.active(tx, actor);
-      await this.access.member(tx, otherId);
+      const target = await this.access.member(tx, otherId);
+      if (blocked && target.erasedAt) throw notFound();
       me.blockedMemberIds = blocked
         ? [...new Set([...me.blockedMemberIds, otherId])]
         : me.blockedMemberIds.filter((id) => id !== otherId);
@@ -512,7 +517,8 @@ export class GameService {
     };
   }
   async table(actor: string, id: string): Promise<TableSnapshot> {
-    const t = await this.access.getTable(this.store, actor, id),
+    const reader = requestReader(this.store);
+    const t = await this.access.getTable(reader, actor, id),
       seat = seatOf(t, actor),
       game = t.game;
     const availableActions: TableSnapshot["availableActions"] = [];
@@ -532,13 +538,16 @@ export class GameService {
       }
       if (game?.phase === "show" && !t.acknowledged.includes(seat))
         availableActions.push("continue");
-      if (t.status === "finished" && !t.tournamentId && !t.rematchRequested.includes(seat))
-        availableActions.push("rematch");
+      if (t.status === "finished" && !t.tournamentId && !t.rematchRequested.includes(seat)) {
+        const opponent = t.seats[other(seat)];
+        if (opponent && (await this.access.member(reader, opponent)).membership.status === "active")
+          availableActions.push("rematch");
+      }
     } else if (t.status === "waiting" && !t.seats.opp) availableActions.push("join");
     const ownHand =
       !seat || !game ? [] : game.phase === "pegging" ? game.peg.remaining[seat] : game.hands[seat];
     return {
-      ...(await this.summary(t)),
+      ...(await this.summary(t, reader)),
       seat,
       availableActions,
       legalCardIds,
@@ -825,6 +834,7 @@ export class GameService {
         "REMATCH_UNAVAILABLE",
         "A rematch is not available here.",
       );
+      await this.access.active(tx, t.seats[other(seat)]!);
       requireThat(
         !(await this.access.blocked(tx, t.seats.you!, t.seats.opp!)),
         403,
@@ -868,6 +878,7 @@ export class GameService {
       };
       const id = `${t.id}_${t.gameNo}_${memberId}`;
       const record: RecordDoc = {
+        ...(g.scorecard?.length ? { scorecard: personalScorecard(g.scorecard, seat) } : {}),
         id,
         memberId,
         opponentId,
@@ -1051,16 +1062,32 @@ export class GameService {
       from: this.access.publicMember(await this.access.member(this.store, actor)),
     };
   }
-  async history(actor: string): Promise<MatchRecord[]> {
+  async history(actor: string, cursor?: unknown): Promise<MatchHistoryPage> {
     const reader = requestReader(this.store);
-    await this.access.active(reader, actor);
+    const member = await this.access.active(reader, actor);
+    const archive = member.membership.tier !== "free";
+    let afterSort;
+    if (cursor !== undefined) {
+      requireThat(archive, 403, "CLUB_HISTORY_REQUIRED", "Earlier games are included with Club membership.");
+      requireThat(typeof cursor === "string" && /^[\w-]{1,250}$/.test(cursor), 400, "INVALID_CURSOR", "Open your latest results to start again.");
+      const anchor = await reader.get<RecordDoc>("matchRecords", cursor);
+      requireThat(anchor?.memberId === actor, 400, "INVALID_CURSOR", "Open your latest results to start again.");
+      afterSort = { id: cursor, value: anchor.completedAt };
+    }
     const records = await reader.list<RecordDoc>("matchRecords", {
       filters: [{ field: "memberId", op: "==", value: actor }],
       orderBy: "completedAt",
       direction: "desc",
-      limit: 50,
+      afterSort,
+      limit: archive ? MATCH_HISTORY_PAGE_SIZE + 1 : MATCH_HISTORY_PAGE_SIZE,
     });
-    return Promise.all(records.map((r) => this.matchRecord(r, reader)));
+    const page = records.slice(0, MATCH_HISTORY_PAGE_SIZE);
+    return {
+      history: await Promise.all(page.map(async r => ({
+        ...await this.matchRecord(r, reader), ...(r.scorecard ? { scorecard: r.scorecard } : {}),
+      }))),
+      nextCursor: records.length > page.length ? page[page.length - 1].id : null,
+    };
   }
   private async matchRecord(r: RecordDoc, reader: Reader = this.store): Promise<MatchRecord> {
     return {

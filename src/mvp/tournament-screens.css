@@ -549,6 +549,24 @@
   gap: 19px;
   order: 1;
 }
+.tour-schedule-form {
+  margin-top: 16px;
+}
+.tour-schedule-toggle {
+  margin-top: 12px;
+}
+.tour-scheduled-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--re-ink, #f3e9d2);
+}
+.tour-scheduled-line svg {
+  width: 16px;
+  height: 16px;
+}
+.tour-schedule-form > label,
 .tour-host-fields > label,
 .tour-host-fields legend {
   display: grid;
@@ -559,6 +577,7 @@
   letter-spacing: 0.045em;
   color: #d6c496;
 }
+.tour-schedule-form input,
 .tour-host-fields input:not([type="checkbox"]),
 .tour-host-fields select {
   min-height: 48px;
@@ -1183,120 +1202,120 @@
     max-width: 160px;
   }
 }
-.club-dialog:has(.tour-entry-event) {
+.club-dialog.tour-entry-dialog {
   inset: auto 0 0;
   margin-inline: auto;
   background: linear-gradient(155deg, #332315, #160e08 70%);
   border-color: #bc9c5866;
   border-radius: 24px 24px 0 0;
   color: #f3e9d2;
-  max-height: calc(100dvh - 20px - env(safe-area-inset-top, 0px));
+  max-height: calc(var(--app-height) - 20px - env(safe-area-inset-top, 0px));
 }
-.club-dialog:has(.tour-entry-event) > header {
+.club-dialog.tour-entry-dialog > header {
   padding: 13px 15px 12px 22px;
   border-color: #bc9c5844;
 }
-.club-dialog:has(.tour-entry-event) > header h2 {
+.club-dialog.tour-entry-dialog > header h2 {
   font-size: 30px;
 }
-.club-dialog:has(.tour-entry-event) > footer {
+.club-dialog.tour-entry-dialog > footer {
   background: #1b1109;
   border-color: #bc9c5844;
   padding: 12px 20px max(14px, env(safe-area-inset-bottom));
 }
-.club-dialog:has(.tour-entry-event) .club-dialog-body {
+.club-dialog.tour-entry-dialog .club-dialog-body {
   scrollbar-color: #92743e #1a110a;
   scrollbar-width: thin;
 }
-.club-dialog:has(.tour-entry-event)::backdrop {
+.club-dialog.tour-entry-dialog::backdrop {
   background: #0b0805c9;
 }
-.club-dialog:has(.tour-entry-event) button:disabled {
+.club-dialog.tour-entry-dialog button:disabled {
   opacity: 0.62;
 }
-.club-dialog:has(.tour-entry-event) :focus-visible {
+.club-dialog.tour-entry-dialog :focus-visible {
   outline: 3px solid #f1d38b;
   outline-offset: 3px;
 }
 @media (orientation: landscape) and (min-width: 700px) {
-  .club-dialog:has(.tour-entry-event) {
+  .club-dialog.tour-entry-dialog {
     inset: 12px 0;
     margin: auto;
     width: min(730px, calc(100% - 28px));
-    max-height: calc(100dvh - 24px);
+    max-height: calc(var(--app-height) - 24px);
     border-radius: 18px;
     border-bottom: 1px solid #bc9c5866;
   }
-  .club-dialog:has(.tour-entry-event) > header {
+  .club-dialog.tour-entry-dialog > header {
     padding-block: 7px;
   }
-  .club-dialog:has(.tour-entry-event) > header h2 {
+  .club-dialog.tour-entry-dialog > header h2 {
     font-size: 28px;
   }
-  .club-dialog:has(.tour-entry-event) .club-dialog-body {
+  .club-dialog.tour-entry-dialog .club-dialog-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 16px;
     padding: 16px 20px;
   }
-  .club-dialog:has(.tour-entry-event) .club-dialog-body > .tour-entry-event,
-  .club-dialog:has(.tour-entry-event) .club-dialog-body > .tour-free-entry,
-  .club-dialog:has(.tour-entry-event) .club-dialog-body > .tour-ticket-change,
-  .club-dialog:has(.tour-entry-event) .club-dialog-body > .tour-receipt {
+  .club-dialog.tour-entry-dialog .club-dialog-body > .tour-entry-event,
+  .club-dialog.tour-entry-dialog .club-dialog-body > .tour-free-entry,
+  .club-dialog.tour-entry-dialog .club-dialog-body > .tour-ticket-change,
+  .club-dialog.tour-entry-dialog .club-dialog-body > .tour-receipt {
     margin: 0;
   }
-  .club-dialog:has(.tour-entry-event) .tour-preview-band {
+  .club-dialog.tour-entry-dialog .tour-preview-band {
     grid-column: 1/-1;
     margin: 0;
   }
-  .club-dialog:has(.tour-entry-event) .tour-fine-print,
-  .club-dialog:has(.tour-entry-event) .club-error,
-  .club-dialog:has(.tour-entry-event) .club-notice {
+  .club-dialog.tour-entry-dialog .tour-fine-print,
+  .club-dialog.tour-entry-dialog .club-error,
+  .club-dialog.tour-entry-dialog .club-notice {
     grid-column: 1/-1;
   }
-  .club-dialog:has(.tour-receipt) .tour-receipt {
+  .club-dialog.tour-entry-dialog .tour-receipt {
     grid-column: 2;
     grid-row: 2/span 2;
   }
-  .club-dialog:has(.tour-receipt) .tour-assurances {
+  .club-dialog.tour-entry-dialog .tour-receipt ~ .tour-assurances {
     grid-column: 1;
   }
-  .club-dialog:has(.tour-entry-event) > footer {
+  .club-dialog.tour-entry-dialog > footer {
     padding: 9px 20px;
   }
-  .club-dialog:has(.tour-entry-event) .tour-preview-detail {
+  .club-dialog.tour-entry-dialog .tour-preview-detail {
     padding: 0 0 12px;
   }
-  .club-dialog:has(.tour-entry-event) .tour-medallion {
+  .club-dialog.tour-entry-dialog .tour-medallion {
     width: 44px;
     height: 44px;
   }
-  .club-dialog:has(.tour-entry-event) .tour-entry-event {
+  .club-dialog.tour-entry-dialog .tour-entry-event {
     gap: 10px;
     align-self: start;
   }
-  .club-dialog:has(.tour-entry-event) .tour-entry-event h3 {
+  .club-dialog.tour-entry-dialog .tour-entry-event h3 {
     font-size: 25px;
   }
-  .club-dialog:has(.tour-entry-event) .tour-ticket-change {
+  .club-dialog.tour-entry-dialog .tour-ticket-change {
     padding: 16px;
   }
-  .club-dialog:has(.tour-entry-event) .tour-ticket-change h3 {
+  .club-dialog.tour-entry-dialog .tour-ticket-change h3 {
     letter-spacing: 0.02em;
   }
-  .club-dialog:has(.tour-entry-event) .tour-ticket-change p strong {
+  .club-dialog.tour-entry-dialog .tour-ticket-change p strong {
     font-size: 34px;
   }
-  .club-dialog:has(.tour-entry-event) .tour-ticket-change > div {
+  .club-dialog.tour-entry-dialog .tour-ticket-change > div {
     gap: 8px;
   }
-  .club-dialog:has(.tour-entry-event) .tour-ticket-change p {
+  .club-dialog.tour-entry-dialog .tour-ticket-change p {
     font-size: 17px;
   }
-  .club-dialog:has(.tour-entry-event) .tour-review-footer > p {
+  .club-dialog.tour-entry-dialog .tour-review-footer > p {
     font-size: 13px;
   }
-  .club-dialog:has(.tour-entry-event) .tour-assurances li {
+  .club-dialog.tour-entry-dialog .tour-assurances li {
     font-size: 17px;
   }
 }

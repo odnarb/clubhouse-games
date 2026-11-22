@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { scoreOf } from "../src/game/engine";
-import type { Member, Tournament, CreateTournamentInput } from "../shared/protocol";
+import { canScheduleTournament, type MembershipPlanTier } from "../shared/membership-plans";
+import type {
+  Member,
+  Tournament,
+  CreateTournamentInput,
+  TournamentScheduleInput,
+} from "../shared/protocol";
 import type { ClubAccess } from "./access";
 import { bool, requestId, requireThat, text } from "./errors";
 import { hash } from "./ids";
@@ -8,6 +14,30 @@ import type { TableDoc, TournamentDoc } from "./model";
 import { requestReader, type Reader, type Store, type Transaction } from "./store";
 import { visibleRecent } from "./discovery";
 import { freshGame, makeTable, matchType, secureShuffle, visibility } from "./table-setup";
+
+function startTime(value: unknown): string | null {
+  if (value === null) return null;
+  requireThat(
+    typeof value === "string" &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
+      Number.isFinite(Date.parse(value)) &&
+      new Date(value).toISOString() === value,
+    400,
+    "INVALID_START_TIME",
+    "Choose a valid date and time.",
+  );
+  return value;
+}
+
+function requireFutureStart(value: string, tier: MembershipPlanTier, now: string) {
+  requireThat(
+    canScheduleTournament(tier),
+    403,
+    "ORGANIZER_MEMBERSHIP_REQUIRED",
+    "Scheduled starts are included with Club membership.",
+  );
+  requireThat(value > now, 400, "INVALID_START_TIME", "Choose a start time in the future.");
+}
 
 export class ClubTournaments {
   constructor(
@@ -61,6 +91,8 @@ export class ClubTournaments {
       spectators: t.spectators,
       matchType: t.matchType ?? "casual",
       entryFee: 0,
+      scheduledStartAt: t.scheduledStartAt ?? null,
+      scheduleRevision: t.scheduleRevision ?? 0,
       status: t.status,
       entrants,
       invitedMemberIds: t.invitedMemberIds,
@@ -71,7 +103,11 @@ export class ClubTournaments {
       revision: t.revision,
       canRegister:
         t.status === "registering" && t.entrantIds.length < t.size && !t.entrantIds.includes(actor),
-      canStart: t.hostId === actor && t.status === "registering" && t.entrantIds.length === t.size,
+      canStart:
+        t.hostId === actor &&
+        t.status === "registering" &&
+        t.entrantIds.length === t.size &&
+        (!t.scheduledStartAt || t.scheduledStartAt <= this.now()),
     };
   }
   async list(actor: string) {
@@ -104,13 +140,14 @@ export class ClubTournaments {
       "INVALID_INPUT",
       "Choose 61 or 121 points.",
     );
+    const scheduledStartAt = startTime(input.scheduledStartAt ?? null);
     const creationRequest = input.requestId === undefined ? null : requestId(input.requestId);
     const id = creationRequest
         ? `tr_${hash(`tournament:${actor}:${creationRequest}`).slice(0, 40)}`
         : `tr_${randomUUID()}`,
       at = this.now();
     await this.store.transact(async (tx) => {
-      await this.access.active(tx, actor);
+      const host = await this.access.active(tx, actor);
       const t: TournamentDoc = {
         id,
         name: text(input.name, "Tournament name", 3, 40),
@@ -121,6 +158,8 @@ export class ClubTournaments {
         spectators: bool(input.spectators, "Spectators"),
         matchType: matchType(input.matchType),
         entryFee: 0,
+        scheduledStartAt,
+        scheduleRevision: 0,
         status: "registering",
         entrantIds: [actor],
         invitedMemberIds: [],
@@ -139,6 +178,7 @@ export class ClubTournaments {
             visibility: t.visibility,
             spectators: t.spectators,
             entryFee: 0,
+            ...(scheduledStartAt ? { scheduledStartAt } : {}),
           }),
         );
         const existing = await tx.get<TournamentDoc>("tournaments", id);
@@ -153,7 +193,48 @@ export class ClubTournaments {
         }
         t.creationFingerprint = fingerprint;
       }
+      if (scheduledStartAt) requireFutureStart(scheduledStartAt, host.membership.tier, this.now());
       await this.access.rate(tx, actor, "tournament", 3);
+      tx.set("tournaments", id, t);
+    });
+    return this.get(actor, id);
+  }
+  async setSchedule(actor: string, id: string, input: TournamentScheduleInput) {
+    const next = startTime(input.scheduledStartAt);
+    const expected = input.scheduleRevision;
+    requireThat(
+      Number.isSafeInteger(expected) && expected >= 0,
+      400,
+      "INVALID_INPUT",
+      "Supply the current schedule revision.",
+    );
+    await this.store.transact(async (tx) => {
+      const t = await this.access.getTournament(tx, actor, id);
+      requireThat(t.hostId === actor, 403, "FORBIDDEN", "Only the host can change the start time.");
+      const revision = t.scheduleRevision ?? 0;
+      const current = t.scheduledStartAt ?? null;
+      if (next === current && (revision === expected || revision === expected + 1)) return;
+      requireThat(
+        t.status === "registering",
+        409,
+        "REGISTRATION_CLOSED",
+        "Start times can only change during registration.",
+      );
+      requireThat(
+        revision === expected,
+        409,
+        "SCHEDULE_CONFLICT",
+        "The schedule changed. Reopen the editor to use the latest time.",
+      );
+      const now = this.now();
+      if (next) {
+        const host = await this.access.member(tx, actor);
+        requireFutureStart(next, host.membership.tier, now);
+      }
+      t.scheduledStartAt = next;
+      t.scheduleRevision = revision + 1;
+      t.revision++;
+      t.updatedAt = now;
       tx.set("tournaments", id, t);
     });
     return this.get(actor, id);
@@ -167,6 +248,13 @@ export class ClubTournaments {
         "REGISTRATION_CLOSED",
         "Registration has closed.",
       );
+      requireThat(
+        register || t.hostId !== actor,
+        409,
+        "HOST_SEAT_REQUIRED",
+        "The host holds a seat. Cancel the tournament to close registration.",
+      );
+      if (register === t.entrantIds.includes(actor)) return;
       if (register) {
         requireThat(
           !(await this.access.blocked(tx, actor, t.hostId)),
@@ -174,15 +262,13 @@ export class ClubTournaments {
           "UNAVAILABLE",
           "This tournament is unavailable.",
         );
-        if (!t.entrantIds.includes(actor)) {
-          requireThat(
-            t.entrantIds.length < t.size,
-            409,
-            "TOURNAMENT_FULL",
-            "This tournament is full.",
-          );
-          t.entrantIds.push(actor);
-        }
+        requireThat(
+          t.entrantIds.length < t.size,
+          409,
+          "TOURNAMENT_FULL",
+          "This tournament is full.",
+        );
+        t.entrantIds.push(actor);
       } else t.entrantIds = t.entrantIds.filter((x) => x !== actor);
       t.revision++;
       t.updatedAt = this.now();
@@ -264,6 +350,12 @@ export class ClubTournaments {
         "This tournament was cancelled.",
       );
       requireThat(t.entrantIds.length === t.size, 409, "NOT_FULL", "Wait for every seat to fill.");
+      requireThat(
+        !t.scheduledStartAt || t.scheduledStartAt <= this.now(),
+        409,
+        "TOO_EARLY",
+        "Wait until the scheduled start time.",
+      );
       t.rounds = [{ matches: await this.createRound(tx, t, secureShuffle(t.entrantIds)) }];
       t.status = "running";
       t.revision++;

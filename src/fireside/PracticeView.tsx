@@ -1,9 +1,10 @@
+import { lastItem } from "../last-item";
 import { useWorld } from "../online/world";
 import { AppShell } from "./AppShell";
 
 export default function PracticeView({ onExit }: { onExit: () => void }) {
   const world = useWorld();
-  const atTable = world.nav.stack.at(-1)?.kind === "table";
+  const atTable = lastItem(world.nav.stack)?.kind === "table";
   return (
     <div className="club-practice" aria-label="Offline practice">
       {!atTable && (

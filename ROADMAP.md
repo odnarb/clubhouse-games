@@ -6,16 +6,19 @@ Updated November 21, 2026. This tracker distinguishes source implementation, loc
 
 The [November 21 code and simplicity audit](docs/CODE-AUDIT.md) records the independent review, fixes, measurements and outstanding acceptance work.
 
-Version **0.2.5-mvp (code 7)** consolidates the local Android edition: its screens and offline practice are bundled, and the PC server address can be changed in settings. Club Pro now has a real private coaching notebook and completed casual-game review. The LAN launcher takes automatic verified database snapshots. The physical S10e has not been updated in this pass; its last verified installed build remains 0.2.3. See [docs/LOCAL-MVP-NEXT-PASS.md](docs/LOCAL-MVP-NEXT-PASS.md) for this delivery and remaining local work.
+Version **0.2.6-mvp (code 8)** adds hand-by-hand scoring, saved offline practice choices, Club match archives, two Club table styles and scheduled tournaments. Local account holders can request deletion or withdraw their request. Android streams account exports to a shareable file. The [local delivery and acceptance record](docs/LOCAL-MVP-0.2.6.md) tracks this build and the remaining release gates. The physical Galaxy S10e was disconnected during this pass.
 
 The local launcher serves private-network browsers and the bundled local Android test edition without Auth0, Stripe or GCP configuration. API/emulator stay on loopback. Snapshots run every five minutes and on controlled shutdown; startup verifies the selected snapshot before import. The `/download` page provides the APK and QR. Local test identities remain separate from production authentication. The latest scoped notebook browser critique is **SHIP, 8.5/10** after its findings were resolved; this is not a whole-product or physical-device score.
 
 | ID | Status | Delivered behavior / remaining gate |
 |---|---|---|
+| REVIEW-02 | Implemented | New completed games record pegging, hand, crib and heels points by hand. Offline personal games also save the player's discards, starter and pegging choices. Existing saves remain usable. |
+| CLUB-03 | Implemented | Club and above can page beyond 50 private match records, select two additional table styles and schedule a tournament start. Free includes access to the latest 50 records and on-demand hosting. |
+| PRIV-02 | Local implementation | Members can request or withdraw deletion. A trusted operator confirms the exact request on the emulator. Provider deletion and production operations still require deployment and owner policy. |
 | APP-03 | Implemented; native verification recorded in ANDROID.md | Bundled local UI and offline practice, configurable private server, local identity persistence per server, guarded native API transport; production builds reject local capabilities. Production Auth0 persistence remains separate. |
-| BACKUP-01 | Implemented; live export/restart/isolated restore verified | Five-minute immutable snapshots, checksums, bounded retention, stopped-stack restore selection and rollback, safe path/ownership guards. Same-PC recovery only; external backup remains future work. |
-| NOTE-01 | Implemented; browser and Firestore verified | Pro notebook with private notes/bookmarks, pagination, saved own-hand context and actual chosen action. Completed casual-game reviews cover recorded coached decisions only. No quota charge for rereading, no tournament/rated advice, no full replay or offline-practice review. |
-| NET-06 | Emulator regression passed; physical acceptance pending | Corrected Android and LAN proxy connection handling. The final candidate returned 90/90 complete HTTP 200 responses on the actual Wi-Fi endpoint. Repeat a full game and mid-turn Wi-Fi interruption on the Android 12 phone. [Audit evidence](docs/CODE-AUDIT.md) |
+| BACKUP-01 | Implemented | Five-minute verified snapshots, bounded retention, stopped-stack restore and rollback. An operator can copy a verified snapshot to a private external directory and recover it onto another PC. The portable round-trip and interruption recovery passed with disposable fixtures. [Backup guide](docs/LOCAL-BACKUPS.md) |
+| NOTE-01 | Implemented; browser and Firestore verified | Pro notebook with private notes/bookmarks, pagination, saved own-hand context and actual chosen action. Completed connected casual-game reviews cover recorded coached decisions. Offline personal decisions and scorecards are covered by REVIEW-02. |
+| NET-06 | Android 12 emulator passed; physical acceptance pending | The stock API 31 WebView recovered the exact private hand and revision after a mid-turn network interruption, accepted a discard and finished the game. Repeat on the physical S10e and a second device. [Native evidence](docs/NATIVE-LOCAL-APP.md) |
 
 ## Club plans and Android delivery — November 21
 
@@ -32,7 +35,7 @@ Validation: **86 client tests + 48 server tests passed**, with no skips and real
 | APP-01 | Extended by APP-03 | Browser download promotion, exact APK routes, manifests and QR. Bundled local builds are usable after changing the server in-app; old remote builds still require a matching origin. Store CTA requires a verified published URL/flag. |
 | APP-02 | Superseded by APP-03 | Historical 0.2.4 remote development-server wrapper; retained evidence below. New local builds bundle their UI. |
 | BOARD-01 | Implemented; scoped review passed | Shared walnut cribbage board with waxed track, recessed holes, bevel, engraved marks and slimmer upright pegs. Scoring geometry and 61/121 rules retained. Checked in phone portrait/landscape captures; broader device acceptance remains open. |
-| CLUB-02 | Partially delivered by NOTE-01 | Notebook and coached-decision review work for Pro. Production purchases/entitlements, member-event allowances, organizer tools, paid styles, expanded match history and full/offline practice reviews remain previews or deferred. |
+| CLUB-02 | Extended by NOTE-01, CLUB-03 and REVIEW-02 | The Pro notebook, Club styles, deeper history, scheduling and offline review are implemented locally. Commercial entitlements, member-event allowances and season administration await product decisions. |
 
 ## Reimagined screen integration — November 21
 
@@ -98,8 +101,8 @@ The supplied seven-screen pack was incorporated into the connected app and bundl
 
 - [ ] **LIVE-01:** Select GCP project, Firestore location, region, Auth0 tenant/audience, SPA and Native clients. Use `docs/DEPLOYMENT.md` and `docs/AUTH0.md`; do not put secrets in the repo or app bundle.
 - [ ] **LIVE-02:** Run the local deployment scripts against those real resources. Confirm indexes READY, runtime IAM, private Function invocation, Auth0 callbacks and two-account smoke tests. Docker, gcloud and cloud credentials are not yet available in this workspace.
-- [ ] **LIVE-03:** Complete coordinated Auth0/Firestore account deletion and retention policies; supply privacy/terms/contact content. Self-export and trusted CLI report review/suspension are implemented and tested; operational staffing remains a launch decision.
-- [ ] **REL-01:** Establish release signing ownership and produce a release-signed artifact. Current APKs use a development key and are not store releases.
+- [ ] **LIVE-03** — Connect authenticated production deletion to Auth0 and Firestore, approve retention and backup handling, and supply privacy, terms and contact content. Local request, withdrawal, export and confirmed cleanup are implemented.
+- [ ] **REL-01** — Assign ownership of the Play upload key, sign the configured production bundle and install it through an internal track. The local release script built and strictly verified a disposable-key AAB. [Signing procedure](ANDROID.md)
 - [ ] **REL-02:** Broader device/WebView, accessibility, long-session, load, abuse-rate and reconnect testing; verify the actual release build.
 - [ ] **REL-03:** Prepare store listing, screenshots, data disclosures and internal testing before any public publication.
 

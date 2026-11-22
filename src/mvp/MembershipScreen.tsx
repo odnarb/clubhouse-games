@@ -6,7 +6,6 @@ import {
   type MembershipPlanTier,
 } from "../../shared/membership-plans";
 import { ClubDialog } from "./ui";
-import "./membership.css";
 
 type MarkKind =
   | "key"
@@ -105,12 +104,12 @@ const features: Record<MembershipPlanTier, readonly Feature[]> = {
       title: "4 member-event entries",
       detail: "Proposed monthly allowance for noncash events",
     },
-    { icon: "tools", title: "Organizer tools", detail: "Proposed season and scheduling options" },
-    { icon: "palette", title: "More table styles", detail: "Proposed extra felts and card backs" },
+    { icon: "tools", title: "Tournament scheduling", detail: "Set or change a start time while registration is open" },
+    { icon: "palette", title: "More table styles", detail: "Spruce and plum felts with matching club card backs" },
     {
       icon: "history",
       title: "Deeper match history",
-      detail: "Proposed expanded record of your games",
+      detail: "Browse your personal results beyond the latest 50 games",
     },
   ],
   plus: [

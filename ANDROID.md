@@ -2,11 +2,11 @@
 
 Package ID: `com.table121.cribbage`. App name: **Table121**. Minimum Android version: **Android 12 / API 31**. Compile and target SDK: **36**.
 
-Version **0.2.5-mvp (code 7)** bundles the local app's screens and offline practice, adds an in-app local-server setting and remembers local players per server. Pro members can use the coaching notebook and completed casual-game review. Both local and normal debug editions bundle their UI. No phone installation was requested in this pass; the S10e's last verified installed version remains 0.2.3.
+Version **0.2.6-mvp (code 8)** bundles the local app and offline practice. It adds scheduled tournaments, history and practice review, and streaming account export in the local edition. The Galaxy S10e's last verified installed version remains 0.2.3. [Current delivery and acceptance](docs/LOCAL-MVP-0.2.6.md)
 
 The standalone app bundles its web assets and supports offline bot practice. Production project/tenant settings remain TBD, so it shows an honest online-setup state. The explicitly built local edition instead uses passwordless local test identities against the PC's development stack. Production bundles still reject development authentication. See [local testing](docs/LOCAL-TESTING.md) for the test edition and [deployment](docs/DEPLOYMENT.md)/[Auth0](docs/AUTH0.md) before building a configured production app.
 
-## Current delivery — 0.2.5, November 21, 2026
+## Earlier delivery — 0.2.5, November 21, 2026
 
 Use [the local download page](http://192.168.1.243:5173/download) for the current APK and QR. The local edition bundles its screens and offline bot practice; **Local server** selects a private PC address for connected games. It no longer needs the Vite server to render or a new APK when the PC address changes. The PC is still required for multiplayer. The normal edition disables local connections and retains the unconfigured production-account state.
 
@@ -111,6 +111,29 @@ On a Windows machine whose network uses a locally trusted certificate authority,
 Gradle downloads and Android build state are kept under this project's `.cache/` directory. The local debug signing key lives at `.cache/signing/table121-debug.keystore`. Keep that file if you want subsequent development APKs to update an existing installation without uninstalling it. This is a development signing key, not a Play Store release key.
 
 The SDK is selected per project in `android/local.properties`; no system environment changes are required. This machine's complete SDK is under the user's `AppData/Local/Android/Sdk` directory, whereas its pre-existing `ANDROID_HOME` points to a separate command-line-tools directory.
+
+## Build a signed Android App Bundle for Google Play
+
+Install the tools and npm dependencies listed above. Supply the publisher's upload keystore and alias from outside the checkout. Before publishing a connected build, set the Auth0 **Native** client and HTTPS API values from `.env.android.example` in `.env.production.local` or in the build process environment. These values are public app configuration. With no tenant configured, the app offers offline practice.
+
+Run this from the repository root in PowerShell. The password prompt keeps the keystore password out of command history. If the private key has a different password, set `TABLE121_UPLOAD_KEY_PASSWORD` from a second secure prompt in the same way.
+
+```powershell
+$password = Read-Host 'Upload keystore password' -AsSecureString
+$env:TABLE121_UPLOAD_STORE_PASSWORD = [Net.NetworkCredential]::new('', $password).Password
+try {
+  ./scripts/bundle-android.ps1 -Keystore 'D:\keys\table121-upload.p12' -KeyAlias 'upload'
+} finally {
+  Remove-Item Env:TABLE121_UPLOAD_STORE_PASSWORD, Env:TABLE121_UPLOAD_KEY_PASSWORD -ErrorAction SilentlyContinue
+  $password.Dispose()
+}
+```
+
+The command runs TypeScript, Vite, Capacitor and Gradle `:app:bundleRelease` with local identity and LAN transport disabled. It checks the packaged application ID, configuration and web entry point, signs with the supplied key and verifies the signed bundle against that alias before replacing `artifacts/release/Table121-upload.aab`. It prints the SHA-256 digest. The SDK, Java, Node and Windows trust store options match the debug build command.
+
+In the final isolated 0.2.6/code 8 build, a disposable upload key signed a 12,316,467-byte bundle (SHA-256 `0a2b625ade7954592ec8bfd20e88b09032056e02e05c7c3bb90a309033336c2a`). Strict signature verification accepted the matching alias and rejected a different alias with exit code 32. All 68 packaged web assets matched an independent production build byte for byte. The single 253,195-byte stylesheet includes the Android 12 alignment fallback and contains no CSS cascade layers (SHA-256 `451ce202135aa57097bb9ef07af9849c63dcb2a19ef99096deaecc9877199c9b`). The check confirmed the bundle disabled inherited LAN development settings and restored the caller's environment afterward. The fixture key was removed and the bundle stayed in the test workspace.
+
+Choose a fresh `versionCode` in `android/app/build.gradle` for each Play upload. The publisher still needs to confirm the Play application ID and registered upload certificate, complete the listing and release declarations, and run the configured build through a Play testing track. Google Play signs the APKs it distributes through Play App Signing. [Android command-line builds](https://developer.android.com/build/building-cmdline) and [JDK jarsigner](https://docs.oracle.com/en/java/javase/21/docs/specs/man/jarsigner.html).
 
 ## Install on the Samsung phone
 

@@ -1,10 +1,8 @@
 import { useCallback, useRef, useState } from "react";
-import { Capacitor } from "@capacitor/core";
-import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
-import { Share } from "@capacitor/share";
+import { exportAccountData } from "./account-export";
+import { canUseFelt, TABLE_STYLES, type TableFelt } from "../../shared/table-styles";
 import type {
   CreateTableInput,
-  MatchRecord,
   Me,
   TableSnapshot,
   TableSummary,
@@ -12,6 +10,8 @@ import type {
 import { IconPlus } from "../fireside/icons";
 import { ClubApi, failureMessage, requestId } from "./api";
 import { ClubDialog, Empty, ErrorNotice, Initials, useRemote } from "./ui";
+import { AccountDeletion } from "./AccountDeletion";
+import { useSession } from "./session";
 import { useRetryableAction } from "./useRetryableAction";
 import { MEMBERSHIP_PLANS } from "../../shared/membership-plans";
 
@@ -262,13 +262,16 @@ export function AccountSettings({
   me,
   onChange,
   onSignOut,
+  onHistory,
 }: {
   api: ClubApi;
   me: Me;
   onChange: (me: Me) => void;
   onSignOut: () => void;
+  onHistory: () => void;
 }) {
   const [name, setName] = useState(me.member.displayName);
+  const { development } = useSession();
   const [handle, setHandle] = useState(me.member.handle);
   const [bio, setBio] = useState(me.member.bio);
   const [busy, setBusy] = useState(false);
@@ -276,11 +279,6 @@ export function AccountSettings({
   const [saved, setSaved] = useState(false);
   const [exportMessage, setExportMessage] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
-  const load = useCallback(
-    (signal: AbortSignal) => api.request<{ history: MatchRecord[] }>("/api/history", { signal }),
-    [api],
-  );
-  const history = useRemote(load, 20000);
   const patch = async (body: unknown) => {
     setBusy(true);
     setError(null);
@@ -299,34 +297,7 @@ export function AccountSettings({
     setExportError(null);
     setExportMessage(null);
     try {
-      const data = await api.request<unknown>("/api/me/export");
-      const json = JSON.stringify(data, null, 2);
-      if (Capacitor.isNativePlatform()) {
-        const file = await Filesystem.writeFile({
-          path: "table121-my-data.json",
-          data: json,
-          directory: Directory.Cache,
-          encoding: Encoding.UTF8,
-        });
-        await Share.share({
-          title: "Your Table 121 data",
-          files: [file.uri],
-          dialogTitle: "Save or share your account data",
-        });
-        setExportMessage(
-          "Your export was prepared. Choose where to save it in your device’s share menu.",
-        );
-      } else {
-        const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `table121-my-data-${new Date().toISOString().slice(0, 10)}.json`;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        setExportMessage("Your account data has been downloaded as JSON.");
-      }
+      setExportMessage(await exportAccountData(api));
     } catch (failure) {
       setExportError(failureMessage(failure));
     } finally {
@@ -428,7 +399,7 @@ export function AccountSettings({
       <h2>At your table</h2>
       <div className="club-form">
         <label>
-          Felt
+          Table felt and card back
           <select
             value={me.settings.felt}
             disabled={busy}
@@ -436,10 +407,14 @@ export function AccountSettings({
               void patch({ settings: { felt: event.target.value } });
             }}
           >
-            <option value="green">Fireside green</option>
-            <option value="red">Oxblood</option>
-            <option value="blue">Midnight blue</option>
+            {(Object.keys(TABLE_STYLES) as TableFelt[]).map(felt =>
+              <option value={felt} key={felt} disabled={!canUseFelt(me.membership.tier, felt)}>
+                {TABLE_STYLES[felt].name}{TABLE_STYLES[felt].club && me.membership.tier === "free" ? " · Club" : ""}
+              </option>)}
           </select>
+          <span className="club-style-preview fs-felt" data-felt={me.settings.felt} aria-hidden="true">
+            <span className="fs-card fs-card-back" />
+          </span>
         </label>
         {(
           [
@@ -476,31 +451,8 @@ export function AccountSettings({
           online tables.
         </p>
       </div>
-      <h2>Recent games</h2>
-      <ErrorNotice message={history.error} onRetry={history.refresh} />
-      <div className="club-list">
-        {history.data?.history.slice(0, 10).map((record) => (
-          <div key={record.id} className="club-history-row">
-            <div>
-              <strong>
-                {record.won ? "Won" : "Lost"} against {record.opponent.displayName}
-              </strong>
-              <small>
-                {new Date(record.completedAt).toLocaleDateString()}
-                {record.reason === "forfeit" ? " · Forfeit" : ""}
-              </small>
-            </div>
-            <strong>
-              {record.you}–{record.them}
-            </strong>
-          </div>
-        ))}
-      </div>
-      {history.data && !history.data.history.length && (
-        <Empty title="Your story starts with a game">
-          Your completed online games will appear here.
-        </Empty>
-      )}
+      <h2>Playing record</h2>
+      <button className="re-button-secondary" onClick={onHistory}>View match history</button>
       {!!me.blockedMemberIds.length && (
         <>
           <h2>Blocked members</h2>
@@ -562,6 +514,7 @@ export function AccountSettings({
           Sign out
         </button>
       </div>
+      {development && <AccountDeletion key={me.member.id} api={api} handle={me.member.handle} />}
     </section>
   );
 }

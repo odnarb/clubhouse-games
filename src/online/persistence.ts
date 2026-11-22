@@ -19,6 +19,13 @@ const list = (value: unknown, check: (item: any) => boolean, max = 10000): value
 const player = (value: unknown): value is Player => value === 'you' || value === 'opp'
 const pair = (value: unknown, check: (item: any) => boolean) => record(value) && check(value.you) && check(value.opp)
 const nullablePlayer = (value: unknown) => value === null || player(value)
+const points = (value: unknown) => record(value) && ['pegging', 'hand', 'crib', 'heels'].every(key => integer(value[key], 0, 121))
+const scorecard = (value: unknown) => value === undefined || list(value, row => record(row)
+  && integer(row.number, 1) && player(row.dealer) && points(row.you) && points(row.opp), 300)
+const practiceHands = (value: unknown) => value === undefined || list(value, row => record(row)
+  && integer(row.number, 1) && bool(row.ownCrib) && cards(row.kept) && row.kept.length === 4
+  && cards(row.discarded) && row.discarded.length === 2 && (row.starter === null || card(row.starter))
+  && list(row.turns, turn => record(turn) && integer(turn.count, 0, 31) && (turn.card === null || card(turn.card)), 12), 300)
 const card = (value: unknown): value is Card => record(value) && integer(value.rank, 1, 13)
   && oneOf(value.suit, ['S', 'H', 'D', 'C']) && value.id === `${value.rank}${value.suit}`
 const cards = (value: unknown): value is Card[] => list(value, card, 52)
@@ -32,7 +39,7 @@ function validGame(value: unknown): value is GameState {
     || !player(value.dealer) || !cards(value.deck) || !pair(value.hands, cards) || !cards(value.crib)
     || !pair(value.discarded, bool) || !(value.starter === null || card(value.starter))
     || !pair(value.pegs, (p) => record(p) && integer(p.a, -1, value.target) && integer(p.b, -1, value.target))
-    || !nullablePlayer(value.winner) || !integer(value.nextEventId)
+    || !nullablePlayer(value.winner) || !integer(value.nextEventId) || !scorecard(value.scorecard)
     || !list(value.events, (e) => record(e) && integer(e.id) && player(e.player) && text(e.label)
       && integer(e.points) && oneOf(e.kind, ['info', 'card', 'peg', 'say-go', 'go', 'last', 'heels', 'show']), 100)) return false
 
@@ -93,13 +100,14 @@ function validWorld(value: unknown): value is World {
     || value.stats.won > value.stats.played || value.stats.skunks > value.stats.won
     || !list(value.history, (h) => record(h) && text(h.id) && person(h.opponent) && integer(h.you, 0, 121)
       && integer(h.them, 0, 121) && bool(h.won) && bool(h.skunk) && text(h.when)
-      && (h.event === undefined || text(h.event)), 100)) return false
+      && practiceHands(h.practiceHands) && scorecard(h.scorecard) && (h.completedAt === undefined || (text(h.completedAt) && Number.isFinite(Date.parse(h.completedAt))))
+      && (h.reason === undefined || oneOf(h.reason, ['completed', 'forfeit'])) && (h.event === undefined || text(h.event)), 100)) return false
   const tableId = (id: unknown) => text(id) && has(value.tables, id)
   const tourneyId = (id: unknown) => text(id) && has(value.tournaments, id)
   if (!Object.entries(value.tables).every(([id, t]) => record(t) && t.id === id && text(t.name)
     && person(t.host) && pair(t.seats, (seat) => seat === null || person(seat)) && target(t.target)
     && oneOf(t.visibility, ['public', 'friends', 'private']) && bool(t.spectators) && integer(t.watchers)
-    && integer(t.gameNo) && (t.tournamentId === null || tourneyId(t.tournamentId))
+    && integer(t.gameNo) && practiceHands(t.practiceHands) && (t.tournamentId === null || tourneyId(t.tournamentId))
     && typeof t.pace === 'number' && t.pace > 0 && t.pace <= 10 && people(t.invited) && bool(t.searching)
     && list(t.chat, (line) => record(line) && integer(line.id) && person(line.from) && text(line.text) && integer(line.at), 100)
     && (t.status === 'waiting' ? t.game === null : validGame(t.game) && t.game.target === t.target

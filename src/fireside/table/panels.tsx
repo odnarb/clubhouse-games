@@ -1,3 +1,4 @@
+import { lastItem } from '../../last-item'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { other, scoreOf, type GameState, type Player } from '../../game/engine'
 import { itemLabel, type ScoreItem } from '../../game/scoring'
@@ -456,7 +457,7 @@ const PHRASES = ['Good luck!', 'Nice hand!', 'Ouch.', 'Well pegged.', 'Good game
 export function ChatSheet({ world, table, onClose }: { world: World; table: Table; onClose: () => void }) {
   const [draft, setDraft] = useState('')
   const latest = useRef<HTMLDivElement>(null)
-  useEffect(() => { latest.current?.scrollIntoView({ block: 'nearest' }) }, [table.chat.at(-1)?.id])
+  useEffect(() => { latest.current?.scrollIntoView({ block: 'nearest' }) }, [lastItem(table.chat)?.id])
   const send = (text: string) => {
     const trimmed = text.trim()
     if (!trimmed) return

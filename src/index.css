@@ -13,6 +13,24 @@
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 @import 'tailwindcss';
+/* Compile layer priorities across the entire app for Android 12's original WebView. */
+@import './fireside/fireside.css';
+@import './fireside/realistic-board.css';
+@import './fireside/hints/hints.css';
+@import './mvp/club.css';
+@import './mvp/reimagined.css';
+@import './mvp/player-screens.css';
+@import './mvp/coach.css';
+@import './mvp/coach-notebook.css';
+@import './mvp/local-server-settings.css';
+@import './mvp/tournament-screens.css';
+@import './mvp/membership.css';
+@import './mvp/app-downloads.css';
+
+:root { --app-height: 100vh; }
+@supports (height: 100dvh) {
+  :root { --app-height: 100dvh; }
+}
 
 @theme {
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
@@ -66,8 +84,8 @@
     background-color: var(--color-ink);
   }
 
-  /* Freeze page scroll while the lightbox dialog is open. */
-  html:has(dialog[open]) {
+  /* Freeze page scroll while a modal dialog is open. */
+  html[data-dialog-open] {
     overflow: hidden;
   }
 
@@ -81,5 +99,13 @@
 
   ::selection {
     background-color: rgb(236 230 220 / 0.22);
+  }
+}
+
+/* Android 12's original WebView supports transform but not individual translate. */
+@supports not (translate: 1px) {
+  .-translate-x-1\/2,
+  .-translate-y-1\/2 {
+    transform: translate(var(--tw-translate-x, 0px), var(--tw-translate-y, 0px));
   }
 }

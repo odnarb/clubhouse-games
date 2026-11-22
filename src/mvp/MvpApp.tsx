@@ -16,10 +16,9 @@ import { onlineConfig, useSession } from "./session";
 import { Empty, ErrorNotice, Initials, useRemote } from "./ui";
 import { TableList, TableRow } from "./screens";
 import { OnlineTable } from "./OnlineTable";
-import "./club.css";
-import "./reimagined.css";
 import { Friends, Profile } from "./PlayerScreens";
 import { Tournaments } from "./TournamentScreens";
+import { ScheduledTime } from "./TournamentSchedule";
 import { MembershipScreen } from "./MembershipScreen";
 import { AppDownloadPage, AppDownloadTeaser } from "./AppDownloads";
 import { LocalServerSettings } from "./LocalServerSettings";
@@ -261,7 +260,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
       <main className="club-app">
         <section className="club-page club-loading">
           <span className="club-eyebrow">Table 121</span>
-          <h1>{remote.error ? "Your seat is saved" : "Opening the clubhouse…"}</h1>
+          <h1>{remote.error ? "Unable to open the clubhouse" : "Opening the clubhouse…"}</h1>
           <ErrorNotice message={remote.error} onRetry={remote.refresh} />
           {remote.error && (
             <button
@@ -281,15 +280,19 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
       </main>
     );
   const me = remote.data;
+  const showNavigation = !table && !membership;
+  const reimaginedPage = membership || (!table && ["friends", "profile", "tournaments"].includes(tab));
   return (
     <main
       className="club-app"
+      data-navigation={showNavigation}
       onPointerDown={sounds.unlock}
       onKeyDown={sounds.unlock}
       data-felt={me.settings.felt}
     >
       <InvitationSounds key={me.member.id} api={api} memberId={me.member.id} />
       <div
+        data-reimagined={reimaginedPage}
         className={`club-content ${table ? "has-table" : ""} ${membership ? "has-membership" : ""}`}
       >
         {expired && (
@@ -360,7 +363,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
           />
         )}
       </div>
-      {!table && !membership && (
+      {showNavigation && (
         <nav className="club-navigation" aria-label="Clubhouse">
           {tabs.map(([id, label, Icon]) => (
             <button
@@ -468,6 +471,7 @@ function Lodge({
                     <p>
                       {event.entrants.length} of {event.size} players · Free entry
                     </p>
+                    {event.scheduledStartAt && <p><ScheduledTime at={event.scheduledStartAt} /></p>}
                   </div>
                   <IconChevronRight />
                 </button>

@@ -1,6 +1,8 @@
+import { lastItem } from '../last-item'
 import { cardValue, newDeck, shuffle, sortHand, type Card } from './cards'
 import { peggingPhrase, scoreHand, scorePegging, showPhrase, sumPoints, type HandScore } from './scoring'
 
+import { emptyHandPoints, type HandLedger } from './scorecard'
 export type Player = 'you' | 'opp'
 
 export const other = (player: Player): Player => (player === 'you' ? 'opp' : 'you')
@@ -61,6 +63,7 @@ export type GameState = {
   winner: Player | null
   events: GameEvent[]
   nextEventId: number
+  scorecard?: HandLedger[]
 }
 
 export type GameAction =
@@ -215,6 +218,8 @@ function deal(s: GameState, deck: Card[]) {
   s.show = null
   s.phase = 'discard'
   s.hand += 1
+  s.scorecard ??= []
+  s.scorecard.push({ number: s.hand, dealer: s.dealer, you: emptyHandPoints(), opp: emptyHandPoints() })
 }
 
 function emit(s: GameState, kind: GameEventKind, player: Player, points: number, label: string) {
@@ -225,7 +230,14 @@ function emit(s: GameState, kind: GameEventKind, player: Player, points: number,
 function award(s: GameState, player: Player, points: number, kind: GameEventKind, label: string) {
   if (points > 0) {
     const pegs = s.pegs[player]
-    const target = Math.min(s.target, Math.max(pegs.a, pegs.b) + points)
+    const previous = Math.max(pegs.a, pegs.b)
+    const target = Math.min(s.target, previous + points)
+    const row = lastItem(s.scorecard)
+    if (row?.number === s.hand) {
+      const category = kind === 'heels' ? 'heels' : kind !== 'show' ? 'pegging'
+        : s.show?.steps[s.show.index].isCrib ? 'crib' : 'hand'
+      row[player][category] += target - previous
+    }
     if (pegs.a <= pegs.b) pegs.a = target
     else pegs.b = target
   }

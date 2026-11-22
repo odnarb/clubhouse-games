@@ -5,6 +5,8 @@ import { Firestore } from "@google-cloud/firestore";
 import { FirestoreStore } from "./store";
 import { OperatorService } from "./operator-service";
 import { exportMemberData } from "./data-export";
+import { eraseRequestedLocalAccount } from "./account-deletion";
+import type { LocalDeletionRequest } from "../shared/account-deletion";
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -24,7 +26,7 @@ async function main() {
   });
   if (values.help) {
     console.log(
-      "Table121 trusted operator CLI\nCommands: reports, review-report, membership, export-member\nRequired: --project PROJECT --operator LABEL\nMutations also require --confirm PROJECT and --note REASON. See server/README.md.",
+      "Table121 trusted operator CLI\nCommands: reports, review-report, membership, export-member, deletion-requests, erase-local-account\nRequired: --project PROJECT --operator LABEL\nSee server/OPERATOR.md for command options and local-only deletion.",
     );
     return;
   }
@@ -38,9 +40,32 @@ async function main() {
   if (emulator && !project.startsWith("demo-"))
     throw new Error("Emulator operations require an explicit demo-* project.");
   const command = positionals[0];
-  if (!["reports", "review-report", "membership", "export-member"].includes(command))
+  if (
+    ![
+      "reports",
+      "review-report",
+      "membership",
+      "export-member",
+      "deletion-requests",
+      "erase-local-account",
+    ].includes(command)
+  )
     throw new Error("Unknown command; use --help.");
-  if (["review-report", "membership"].includes(command) && values.confirm !== project)
+  if (
+    ["deletion-requests", "erase-local-account"].includes(command) &&
+    (!emulator ||
+      process.env.NODE_ENV === "production" ||
+      process.env.K_SERVICE ||
+      process.env.FUNCTION_TARGET ||
+      process.env.GAE_ENV)
+  )
+    throw new Error(
+      "Local account deletion requires a nonproduction loopback emulator and demo-* project.",
+    );
+  if (
+    ["review-report", "membership", "erase-local-account"].includes(command) &&
+    values.confirm !== project
+  )
     throw new Error("Mutations require --confirm matching --project exactly.");
   const validId = (id: string | undefined) => {
     if (!id || !/^[a-zA-Z0-9_-]{1,100}$/.test(id))
@@ -53,6 +78,24 @@ async function main() {
   const service = new OperatorService(store, values.operator);
   try {
     let result: unknown;
+    if (command === "deletion-requests") {
+      const status = values.status || "pending";
+      if (!["pending", "processing", "completed"].includes(status))
+        throw new Error("Choose pending, processing or completed.");
+      const requests = await store.list<LocalDeletionRequest>("accountDeletions", {
+        filters: [{ field: "status", op: "==", value: status }],
+        limit: 100,
+        ...(values.after ? { afterId: validId(values.after) } : {}),
+      });
+      result = { requests, nextCursor: requests.length === 100 ? requests.at(-1)!.id : null };
+    }
+    if (command === "erase-local-account")
+      result = await eraseRequestedLocalAccount(
+        store,
+        validId(values.member),
+        validId(values.id),
+        values.operator,
+      );
     if (command === "reports")
       result = await service.reports(
         (values.status || "open") as "open",

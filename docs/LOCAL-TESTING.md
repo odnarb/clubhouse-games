@@ -31,6 +31,8 @@ The app bundles its screens and offline practice. Keep the PC awake and both dev
 
 The browser also offers a QR code and the secondary standalone download when both builds exist. Google Play is labeled coming soon until the published app listing is configured. See [membership and Android delivery](CLUB-AND-ANDROID-DELIVERY.md) for the download aliases and store settings.
 
+If a local build is interrupted while replacing an APK and its manifest, the download page can temporarily hide that edition. Rerun the same Android build command. The page restores the link when the size and checksum match.
+
 ## Try a game together
 
 1. On each phone, enter a different local player name. In **You**, set a recognizable display name and member handle. The local sign-in name and the searchable member handle are separate.
@@ -47,6 +49,8 @@ Club Plus/Pro coaching can be exercised by assigning an existing QA member a tes
 For an immediate test, sign in as `plus_demo` or `pro_demo`. These prepared shared test identities have 20 or 100 monthly analyses respectively, less any already used this UTC month. They are not password-protected or production subscriptions. Each person should use a different name to occupy a different seat. Open **AI assistant** during your own discard/pegging decision; creating a new local name normally creates a Free account until the trusted test-plan command assigns a tier.
 
 The current local database retains the QA accounts and games created during verification. Choose your own member name for personal testing. Fixture ownership and counts are recorded locally in `artifacts/lan-review/fixture-cleanup.json`; those records have been retained.
+
+To try scheduled tournaments, sign in with a test Club, Plus or Pro account and open **Tourneys → Host**. Enter a future local date and time, then open registration. Other players see the same instant in their own time zone. Open **Change start time** to reschedule, or clear the field to switch to an on-demand start. When the field fills and the time arrives, the host can start the bracket.
 
 ## Choose installed runtimes
 
@@ -73,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 -Stop
 
 Snapshots now run automatically every five minutes. `-Stop` finishes the backup helper, stops application writes, publishes a verified final snapshot, then stops the emulator. Startup verifies and imports the selected snapshot. A failed export preserves the previous snapshot and leaves the database running. See [LOCAL-BACKUPS.md](LOCAL-BACKUPS.md) for list, manual backup, restore and recovery commands.
 
-Use `-Stop` before shutting down or restarting the PC. Abrupt shutdown can lose changes since the last successful snapshot. Recovery copies are on this PC and do not protect against disk failure.
+Use `-Stop` before shutting down or restarting the PC. Abrupt shutdown can lose changes since the last successful snapshot. For recovery after losing the host disk, copy a verified snapshot to a private removable drive using the [portable backup commands](LOCAL-BACKUPS.md#recover-after-losing-the-host-pc).
 
 Logs are in `.cache/lan/{firestore,api,web}.{stdout,stderr}.log`. The process manifest records each service's PID, creation time and executable path; shutdown validates those identities and only stops those owned process trees. Do not delete the manifest while its services are running.
 

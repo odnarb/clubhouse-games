@@ -1,3 +1,4 @@
+import { lastItem } from "../last-item";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, Me, Member, TableAction, TableSnapshot } from "../../shared/protocol";
 import { other, type Player } from "../game/engine";
@@ -80,7 +81,7 @@ export function OnlineTable({
                 table.seat,
                 table.availableActions.includes("discard"),
                 table.availableActions.includes("play") || table.availableActions.includes("go"),
-                game.events.at(-1)?.id ?? -1,
+                lastItem(game.events)?.id ?? -1,
               )
             : null,
         }
@@ -97,7 +98,7 @@ export function OnlineTable({
   const lastEvent = useRef<{ table: string; game: number; id: number } | null>(null);
   useEffect(() => {
     if (!game || !table) return;
-    const newest = game.events.at(-1)?.id ?? -1;
+    const newest = lastItem(game.events)?.id ?? -1;
     const previous = lastEvent.current;
     lastEvent.current = { table: table.id, game: table.gameNo, id: newest };
     if (!previous || previous.table !== table.id || previous.game !== table.gameNo) return;
@@ -108,7 +109,7 @@ export function OnlineTable({
     } else if (events.some((event) => event.kind === "card")) {
       buzz(12);
     }
-    const spoken = events.filter((event) => event.kind !== "info").at(-1);
+    const spoken = lastItem(events.filter((event) => event.kind !== "info"));
     if (me.settings.voice && spoken) speak(spoken.label);
   }, [game, table?.gameNo, me.settings.voice]);
   useEffect(() => {
@@ -169,6 +170,9 @@ export function OnlineTable({
   const pegs = game
     ? { you: game.pegs[own], opp: game.pegs[rival] }
     : { you: { a: 0, b: -1 }, opp: { a: 0, b: -1 } };
+  const peggingEvent = game?.phase === "pegging"
+    ? lastItem(game.events.filter((event) => event.kind !== "info"))
+    : undefined;
   const status = !game
     ? "Invite a friend to take the other seat."
     : game.phase === "discard"
@@ -283,12 +287,7 @@ export function OnlineTable({
               </div>
               <p className="club-game-status" aria-live="polite" data-hint-context>
                 {pending ? "Sending your move…" : status}
-                {game.phase === "pegging" &&
-                  game.events.filter((event) => event.kind !== "info").at(-1) && (
-                    <small>
-                      {game.events.filter((event) => event.kind !== "info").at(-1)?.label}
-                    </small>
-                  )}
+                {peggingEvent && <small>{peggingEvent.label}</small>}
               </p>
               <div
                 className="club-hand"
@@ -613,7 +612,7 @@ function TableChat({
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
-  }, [remote.data?.messages.at(-1)?.id]);
+  }, [lastItem(remote.data?.messages)?.id]);
   return (
     <ClubDialog
       title="Table talk"

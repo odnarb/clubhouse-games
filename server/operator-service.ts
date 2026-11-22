@@ -70,6 +70,7 @@ export class OperatorService {
     return this.store.transact(async (tx) => {
       const member = await tx.get<MemberDoc>("members", memberId);
       if (!member) throw notFound();
+      requireThat(!member.erasedAt, 410, "ACCOUNT_DELETED", "A closed account cannot be reactivated.");
       tx.set("members", memberId, { ...member, membership: { ...member.membership, status } });
       tx.set("operatorAudit", randomUUID(), {
         action: "membership-status",

@@ -4,7 +4,7 @@
   --club-line: #c4ab7130;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
-  height: 100dvh;
+  height: var(--app-height);
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -719,7 +719,7 @@
   position: fixed;
   inset: auto 0 0 auto;
   width: min(560px, 100%);
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
+  max-height: calc(var(--app-height) - env(safe-area-inset-top, 0px) - 12px);
   margin: 0;
   padding: 0;
   border: 1px solid #aa925c66;
@@ -1126,8 +1126,48 @@
   background-color: #243c4c;
   background-blend-mode: luminosity;
 }
+.club-app [data-felt="spruce"] {
+  --felt: #184849;
+  --felt-deep: #0c2b2e;
+  --felt-hi: #356c68;
+  --back: #743620;
+}
+.club-app [data-felt="plum"] {
+  --felt: #493044;
+  --felt-deep: #2c192c;
+  --felt-hi: #705067;
+  --back: #283c31;
+}
+.club-app [data-felt="spruce"] .fs-card-back {
+  background-image: repeating-radial-gradient(ellipse at center, transparent 0 5px, #d9ae7680 5px 6px, transparent 6px 9px);
+  background-size: 17px 23px;
+}
+.club-app [data-felt="plum"] .fs-card-back {
+  background-image: repeating-linear-gradient(45deg, transparent 0 6px, #e3c1857d 6px 7px),
+    repeating-linear-gradient(-45deg, transparent 0 6px, #e3c1857d 6px 7px);
+}
+.club-style-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 58px;
+  border-radius: 5px;
+}
+.club-style-preview .fs-card {
+  width: 29px;
+  height: 40px;
+  font-size: 3px;
+  transform: rotate(-8deg);
+}
+.club-history-pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block: 14px;
+}
 .club-practice {
-  height: 100dvh;
+  height: var(--app-height);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1191,7 +1231,7 @@
   }
 }
 @media (orientation: landscape) and (max-height: 600px) {
-  .club-app:has(> .club-navigation) {
+  .club-app[data-navigation="true"] {
     flex-direction: row;
   }
   .club-content {
@@ -1239,7 +1279,7 @@
     overflow: auto;
   }
   .club-welcome-picture {
-    min-height: 100dvh;
+    min-height: var(--app-height);
     position: sticky;
     top: 0;
   }
@@ -1397,7 +1437,7 @@
     font-size: 32px;
   }
   .club-dialog {
-    max-height: calc(100dvh - 10px);
+    max-height: calc(var(--app-height) - 10px);
     width: min(560px, 85%);
   }
   .club-dialog-body {
@@ -1560,7 +1600,7 @@
     height: auto;
   }
   .club-board-wrap {
-    width: clamp(205px, calc(100dvh - 115px), 280px);
+    width: clamp(205px, calc(var(--app-height) - 115px), 280px);
     min-width: 0;
   }
   .club-board-scene > span {

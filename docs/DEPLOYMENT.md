@@ -126,6 +126,8 @@ The deployment prints the service URL and saves public metadata to `artifacts/de
 
 Rerun the Auth0 setup with the exact deployed origin before testing sign-in. If needed, redeploy with `-WebOrigin` set to that URL. Changing Auth0 client IDs, API URL or other `VITE_` variables requires rebuilding the website/APK; runtime server environment variables cannot change values already compiled into the client.
 
+When the Table121 listing is publicly available, add `-PublishedPlayStoreUrl 'https://play.google.com/store/apps/details?id=com.table121.cribbage'` to the deploy command. Use the canonical URL without tracking parameters. This builds the Google Play download button and matching QR code into the hosted website. Supply the option on subsequent deployments that should continue advertising Google Play. Omitting it builds the default “Coming soon” state.
+
 ## Deploy the maintenance Function
 
 ```powershell

@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import cascadeLayers from "@csstools/postcss-cascade-layers";
 import path from "node:path";
 import { Agent } from "node:http";
 import { localDownloads } from "./build-tools/downloads.ts";
@@ -23,7 +24,8 @@ export default defineConfig(({ mode }) => {
     base: "./",
     plugins: [react(), tailwindcss(), localDownloads(process.cwd(), localLan)],
     resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
-    build: { target: "chrome111" },
+    css: { postcss: { plugins: [cascadeLayers()] } },
+    build: { target: "chrome91", cssTarget: "chrome91" },
     server: {
       host: localLan ? "0.0.0.0" : "127.0.0.1",
       port: 5173,

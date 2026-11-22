@@ -1,7 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App as NativeApp } from "@capacitor/app";
-import "./fireside/fireside.css";
 import { MvpApp } from "./mvp/MvpApp";
 import { ClubSession } from "./mvp/session";
 import { setAudioActive } from "./fireside/audio";
@@ -59,7 +58,7 @@ class AppRecovery extends Component<{ children: ReactNode }, { failed: boolean }
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <main className="grid min-h-dvh place-content-center gap-5 bg-ember p-8 text-center text-ivory">
+      <main className="grid min-h-(--app-height) place-content-center gap-5 bg-ember p-8 text-center text-ivory">
         <h1 className="font-garamond text-4xl">Let’s reopen the lodge</h1>
         <p>The app could not restore this screen. Reopen it to reconnect.</p>
         <button className="fs-btn" onClick={() => window.location.reload()}>

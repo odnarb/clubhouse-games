@@ -1,6 +1,8 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 import { nextAutoStep, simulateGame, type Seats } from '../game/autoplay'
 import { shuffle } from '../game/cards'
+import { personalScorecard, type HandLedger } from '../game/scorecard'
+import { recordPracticeTurn, type PracticeHand } from './practice-review'
 import { createGame, gameReducer, other, scoreOf, type GameAction, type GameState, type Player } from '../game/engine'
 import { ME_ID, PEOPLE, type Person, type Presence } from './people'
 import { createWorldPersistence, loadWorld } from './persistence'
@@ -23,6 +25,7 @@ export type GameLength = 61 | 121
 export type ChatLine = { id: number; from: string; text: string; at: number }
 
 export type Table = {
+  practiceHands?: PracticeHand[]
   id: string
   name: string
   host: string
@@ -86,6 +89,10 @@ export type Settings = {
 }
 
 export type GameRecord = {
+  practiceHands?: PracticeHand[]
+  scorecard?: HandLedger[]
+  completedAt?: string
+  reason?: 'completed' | 'forfeit'
   id: string
   opponent: string
   you: number
@@ -225,6 +232,7 @@ function withGame(table: Table, people: Record<string, Person> = world.people): 
     status: 'playing',
     searching: false,
     gameNo: table.gameNo + 1,
+    practiceHands: [],
     game: createGame({ names: { you: name(table.seats.you), opp: name(table.seats.opp) }, target: table.target }),
   }
 }
@@ -351,11 +359,15 @@ export function act(tableId: string, action: GameAction) {
   if (!table?.game || table.status !== 'playing') return
   const game = gameReducer(table.game, action)
   if (game === table.game) return
-  if (game.phase === 'game-over') finishTable({ ...table, game })
-  else putTable({ ...table, game })
+  const seat = mySeat(table)
+  const updated = { ...table, game }
+  if (seat && !table.tournamentId)
+    updated.practiceHands = recordPracticeTurn(table.practiceHands ?? [], table.game, game, action, seat)
+  if (game.phase === 'game-over') finishTable(updated)
+  else putTable(updated)
 }
 
-function finishTable(table: Table) {
+function finishTable(table: Table, reason: 'completed' | 'forfeit' = 'completed') {
   const game = table.game
   if (!game) return
   const seat = mySeat(table)
@@ -363,7 +375,7 @@ function finishTable(table: Table) {
   let history = world.history
   if (seat && game.winner) {
     const won = game.winner === seat
-    const skunked = scoreOf(game, other(game.winner)) < game.target - 30
+    const skunked = reason === 'completed' && scoreOf(game, other(game.winner)) < game.target - 30
     stats = {
       played: stats.played + 1,
       won: stats.won + (won ? 1 : 0),
@@ -372,6 +384,10 @@ function finishTable(table: Table) {
     const opponent = table.seats[other(seat)]
     if (opponent) {
       const record: GameRecord = {
+        ...(table.practiceHands?.length ? { practiceHands: table.practiceHands } : {}),
+        completedAt: new Date().toISOString(),
+        reason,
+        ...(game.scorecard?.length ? { scorecard: personalScorecard(game.scorecard, seat) } : {}),
         id: newId('record'),
         opponent,
         you: scoreOf(game, seat),
@@ -526,7 +542,7 @@ export function leaveTable(tableId: string) {
   goBack()
   if (!table || !seat) return
   if (table.status === 'playing' && table.game) {
-    finishTable({ ...table, game: { ...table.game, phase: 'game-over', winner: other(seat) } })
+    finishTable({ ...table, game: { ...table.game, phase: 'game-over', winner: other(seat) } }, 'forfeit')
   } else if (table.status === 'waiting' && table.host === ME_ID) {
     dropTable(tableId)
   }

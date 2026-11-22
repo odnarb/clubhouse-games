@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IconX } from "../fireside/icons";
 import { ApiFailure, failureMessage } from "./api";
+import { syncDialogScroll } from "../components/dialog-scroll";
 
 export function useRemote<T>(
   load: ((signal: AbortSignal) => Promise<T>) | null,
@@ -76,11 +77,13 @@ export function ClubDialog({
   onClose,
   children,
   footer,
+  className,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  className?: string;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
@@ -90,6 +93,7 @@ export function ClubDialog({
     const dialog = ref.current;
     const previous = document.activeElement as HTMLElement | null;
     dialog?.showModal();
+    syncDialogScroll();
     const back = (event: Event) => {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -99,13 +103,14 @@ export function ClubDialog({
     return () => {
       window.removeEventListener("table121:back", back, true);
       dialog?.close();
+      syncDialogScroll();
       previous?.focus();
     };
   }, []);
   return (
     <dialog
       ref={ref}
-      className="club-dialog"
+      className={className ? `club-dialog ${className}` : "club-dialog"}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

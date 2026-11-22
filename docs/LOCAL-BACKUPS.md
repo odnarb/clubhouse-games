@@ -1,6 +1,6 @@
 # Local database snapshots and recovery
 
-The LAN launcher saves a Firestore emulator snapshot immediately after startup, then every five minutes. It keeps the latest 12 verified snapshots, the selected startup snapshot and the previous restore selection. These files stay on this PC under `.cache/lan/backups`; they are not cloud backups and do not protect against losing the disk.
+The LAN launcher saves a Firestore emulator snapshot immediately after startup, then every five minutes. It keeps the latest 12 verified snapshots, the selected startup snapshot and the previous restore selection under `.cache/lan/backups`. To recover after losing the host disk, use the portable copy command below to save a snapshot on a separate drive.
 
 Each snapshot is exported into a fresh staging directory, validated as a Firestore export, given a SHA-256 inventory, then renamed into its final directory. Only then is the next-start selection atomically updated. A failed export never overwrites a successful snapshot. The original `.cache/lan/firestore-data` directory is retained for compatibility and used only until a new snapshot is selected.
 
@@ -42,6 +42,27 @@ Restoring changes which saved database the next launch imports. It rolls back lo
 
 The restore command rejects paths, damaged snapshots, a running launcher or occupied local service ports. It saves the previous selection in `.cache/lan/backup-restore.json` and protects that snapshot from normal retention. To undo a restore, stop the stack and restore that previous ID. Any legacy `firestore-data` directory remains untouched.
 
+## Recover after losing the host PC
+
+Choose a private folder on a second drive you can disconnect. In the example below, `E:\Table121 Backups` is an existing folder on that drive. Exported snapshots contain player accounts, messages and coaching notes. Use a drive whose access and encryption you control.
+
+```powershell
+# On the source PC, get the ID of a verified snapshot.
+.\scripts\dev\backups.ps1 -List
+$snapshotId = 'snapshot-ID-from-the-list'
+.\scripts\dev\backups.ps1 -Copy $snapshotId -ToDirectory 'E:\Table121 Backups'
+
+# On the recovery PC, use the local checkout with its LAN stack stopped.
+# Set the same ID from the snapshot's folder name on the backup drive.
+$snapshotId = 'snapshot-ID-from-the-drive'
+.\scripts\dev\backups.ps1 -Restore $snapshotId -FromDirectory 'E:\Table121 Backups'
+.\scripts\dev\lan.ps1
+```
+
+The copy checks the source manifest and hashes the received files before publishing a folder named for the snapshot. Eject the drive through Windows after the command succeeds. Repeating a copy reuses an identical verified snapshot. A conflicting or damaged folder stops the operation. Interrupted transfers can leave a `.transfer-*` staging folder. Repeat the command with the original snapshot ID. Other snapshots on the drive stay available across local retention cycles.
+
+Import copies the verified snapshot into the recovery PC's backup store, then selects it for the normal startup import. It preserves the previous selection for rollback. A restore brings back the state from the snapshot's date, including accounts closed afterward. Reconcile those erasures before reopening the LAN server to players.
+
 ## Interrupted export or stale lock
 
 Exports and restores are serialized with `backup.lock`. If an export request loses its response, the emulator may still be writing, so the lock is deliberately retained and automatic retries cannot overlap that export.
@@ -61,6 +82,6 @@ Snapshots contain local players' data. Keep them private. Retention runs only af
 
 ## Verification
 
-Seven focused tests cover partial export failure, corrupted data, stopped-service restore requirements, retention and rollback preservation, traversal/junction rejection, interrupted-request locking and failure to publish the new selection. A real snapshot was also restored into a separate emulator on port 8095: all 11 saved collections loaded, including the Plus/Pro member fixtures. That test emulator was stopped afterward and did not modify the live server. Evidence is recorded in `artifacts/backup-restore-verification.json` and `artifacts/backup-restore-emulator.log`.
+The Windows backup suite covers local retention, rollback and interrupted publication, plus portable copy verification, damaged or conflicting destinations, stale staging folders, junctions and recovery into a separate store. The PowerShell copy and import commands were exercised in a temporary checkout with synthetic player data. Earlier emulator testing restored all 11 saved collections into a separate emulator on port 8095, including Plus/Pro member fixtures. Evidence from that emulator run is recorded in `artifacts/backup-restore-verification.json` and `artifacts/backup-restore-emulator.log`.
 
 The local launcher was stopped and restarted successfully with the new selected-snapshot flow. All three service health checks passed and the tracked backup helper completed its first automatic snapshot. This verifies normal restart and isolated restoration; power-loss recovery is protected by the atomic publication/failure tests rather than an intentional interruption of the user's running PC.

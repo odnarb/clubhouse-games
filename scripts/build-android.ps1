@@ -23,6 +23,24 @@ function Invoke-Checked {
   }
 }
 
+# A browser manifest reader or virus scanner can briefly hold a Windows sharing lock.
+function Publish-StagedFile([string]$Source, [string]$Destination) {
+  for ($attempt = 1; ; $attempt++) {
+    try {
+      if ([IO.File]::Exists($Destination)) {
+        [IO.File]::Replace($Source, $Destination, [NullString]::Value)
+      } else {
+        [IO.File]::Move($Source, $Destination)
+      }
+      return
+    } catch [IO.IOException] {
+      $code = $_.Exception.GetBaseException().HResult -band 0xffff
+      if ($code -notin 32,33 -or $attempt -ge 25) { throw }
+      Start-Sleep -Milliseconds 200
+    }
+  }
+}
+
 . (Join-Path $PSScriptRoot 'build-node.ps1')
 $nodeExe = Get-Table121BuildNode $NodeDirectory
 $NodeDirectory = Split-Path -Parent $nodeExe
@@ -115,11 +133,7 @@ try {
     # Replace complete files on the same volume. The manifest is published last.
     foreach ($suffix in $suffixes) {
       $target = "$destinationApk$suffix"
-      if ([IO.File]::Exists($target)) {
-        [IO.File]::Replace("$staged$suffix", $target, [NullString]::Value)
-      } else {
-        [IO.File]::Move("$staged$suffix", $target)
-      }
+      Publish-StagedFile "$staged$suffix" $target
     }
   } finally {
     foreach ($suffix in $suffixes) { [IO.File]::Delete("$staged$suffix") }

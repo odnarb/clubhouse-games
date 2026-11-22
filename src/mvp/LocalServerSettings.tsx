@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { failureMessage } from "./api";
 import { localConnectionState, saveLocalServer } from "./local-server";
 import { ClubDialog, ErrorNotice } from "./ui";
-import "./local-server-settings.css";
 
 export function LocalServerSettings() {
   const connection = localConnectionState();

@@ -21,7 +21,16 @@ function Invoke-RestMethod { throw 'Dry-run unexpectedly attempted HTTP.' }
 $project='demo-table121'
 & (Join-Path $root 'scripts/gcp/bootstrap.ps1') -ProjectId $project -DeployerMember 'user:deployer@example.com' *> $null
 & (Join-Path $root 'scripts/gcp/firestore.ps1') -ProjectId $project *> $null
-& (Join-Path $root 'scripts/gcp/deploy.ps1') -ProjectId $project -Auth0Domain 'example.us.auth0.com' -Auth0Audience 'https://api.table121.example' -WebClientId 'publicWebId' -ImageTag 'validation' *> $null
+$deploy=Join-Path $root 'scripts/gcp/deploy.ps1'
+$run=@{ProjectId=$project; Auth0Domain='example.us.auth0.com'; Auth0Audience='https://api.table121.example'; WebClientId='publicWebId'; ImageTag='validation'}
+$defaultPlan=(& $deploy @run *>&1 | Out-String)
+Assert-Infra ($defaultPlan -notmatch 'VITE_PLAY_STORE_') 'The default deploy must leave store distribution disabled.'
+$storeUrl='https://play.google.com/store/apps/details?id=com.table121.cribbage'
+$publishedPlan=(& $deploy @run -PublishedPlayStoreUrl $storeUrl *>&1 | Out-String)
+Assert-Infra ($publishedPlan.Contains("--build-arg VITE_PLAY_STORE_URL=$storeUrl --build-arg VITE_PLAY_STORE_PUBLISHED=true")) 'The opt-in Docker build must compile the Play listing and publication flag.'
+$rejected=$false
+try { & $deploy @run -PublishedPlayStoreUrl 'https://play.google.com/store/apps/details?id=other.app' *> $null } catch { $rejected=$true }
+Assert-Infra $rejected 'An unrelated Play listing must be rejected.'
 & (Join-Path $root 'scripts/gcp/deploy-function.ps1') -ProjectId $project -EnableSchedule *> $null
 & (Join-Path $root 'scripts/auth0/configure.ps1') -Domain 'example.us.auth0.com' -Audience 'https://api.table121.example' *> $null
 $rejected=$false

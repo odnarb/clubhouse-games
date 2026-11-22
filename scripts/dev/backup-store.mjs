@@ -63,10 +63,59 @@ export async function validateExport(directory, verifyChecksums = false) {
   return files;
 }
 
+function snapshotId(id) {
+  if (typeof id !== "string" || !snapshotPattern.test(id))
+    throw new Error("Choose a valid snapshot ID, not a path.");
+  return id;
+}
+
+async function verifiedSnapshot(parent, id) {
+  const directory = await contained(parent, path.join(parent, snapshotId(id)));
+  const manifest = await validateExport(directory, true);
+  if (manifest.id !== id) throw new Error("Snapshot identity does not match its directory.");
+  return { directory, manifest };
+}
+
+function overlaps(first, second) {
+  return [path.relative(first, second), path.relative(second, first)].some(relative =>
+    !path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`));
+}
+
+async function copyVerifiedSnapshot(sourceParent, destinationParent, id) {
+  const source = await verifiedSnapshot(sourceParent, id);
+  const destination = await contained(destinationParent, path.join(destinationParent, id));
+  async function checkExisting() {
+    if (!await exists(destination)) return false;
+    const existing = await verifiedSnapshot(destinationParent, id);
+    if (JSON.stringify(existing.manifest) !== JSON.stringify(source.manifest))
+      throw new Error("An existing snapshot has this ID and different content.");
+    return true;
+  }
+  if (await checkExisting()) return destination;
+  const staging = await fs.mkdtemp(await contained(destinationParent, path.join(destinationParent, ".transfer-")));
+  const stagedSnapshot = path.join(staging, id);
+  try {
+    await fs.cp(source.directory, stagedSnapshot, { recursive: true, force: false, errorOnExist: true });
+    const copied = await validateExport(stagedSnapshot, true);
+    if (JSON.stringify(copied) !== JSON.stringify(source.manifest)) throw new Error("Snapshot changed during copying.");
+    if (!await checkExisting()) {
+      // Staging is on the destination volume. Only a completed, verified copy receives the snapshot ID.
+      await fs.rename(stagedSnapshot, destination);
+    }
+    return destination;
+  } finally {
+    if (await exists(staging)) {
+      await inventory(staging);
+      await fs.rm(await contained(destinationParent, staging), { recursive: true });
+    }
+  }
+}
+
 export class BackupStore {
-  constructor(stateRoot, { retain = 12, now = () => new Date() } = {}) {
+  constructor(stateRoot, { retain = 12, now = () => new Date(), checkoutRoot = stateRoot } = {}) {
     if (!Number.isInteger(retain) || retain < 2 || retain > 100) throw new Error("Keep between 2 and 100 snapshots.");
     this.root = path.resolve(stateRoot);
+    this.checkoutRoot = path.resolve(checkoutRoot);
     this.directory = path.join(this.root, "backups");
     this.retain = retain;
     this.now = now;
@@ -165,15 +214,36 @@ export class BackupStore {
     if (manifest.id !== selection.id) throw new Error("Selected snapshot identity does not match.");
     return directory;
   }
-  async restore(id, assertStopped) {
-    if (!snapshotPattern.test(id)) throw new Error("Choose a snapshot ID shown by -List, not a path.");
+  async externalDirectory(input) {
+    if (typeof input !== "string" || !path.isAbsolute(input) || input.split(/[\\/]/).includes("..") ||
+        (process.platform === "win32" && !/^[a-z]:[\\/]/i.test(input)))
+      throw new Error("Choose an absolute path to a private local or removable-drive folder.");
+    const supplied = path.resolve(input);
+    await contained(supplied, path.join(supplied, ".transfer-check"));
+    if (!(await fs.stat(supplied)).isDirectory()) throw new Error("Choose an existing backup folder.");
+    const directory = await fs.realpath(supplied);
+    // Canonical paths also catch Windows short-name aliases for the checkout.
+    if (directory === path.parse(directory).root || overlaps(directory, await fs.realpath(this.checkoutRoot)) ||
+        (await exists(this.root) && overlaps(directory, await fs.realpath(this.root))))
+      throw new Error("Choose a backup folder outside the checkout and its storage directory.");
+    return directory;
+  }
+  async copyTo(id, external) {
+    snapshotId(id);
+    const target = await this.externalDirectory(external);
+    return this.locked(async () => ({ id, directory: await copyVerifiedSnapshot(this.directory, target, id) }));
+  }
+  async restore(id, assertStopped, external) {
+    snapshotId(id);
     await assertStopped();
     return this.locked(async () => {
-      const directory = await contained(this.directory, path.join(this.directory, id));
-      const manifest = await validateExport(directory, true);
-      if (manifest.id !== id) throw new Error("Snapshot identity does not match.");
+      if (external !== undefined) {
+        const source = await this.externalDirectory(external);
+        await copyVerifiedSnapshot(source, this.directory, id);
+      } else await verifiedSnapshot(this.directory, id);
       const previous = await this.readOptional("backup-resume.json");
       await assertStopped();
+      if (previous?.id === id) return { id, alreadySelected: true };
       // Never overwrite export data. Keep the previous selection as a rollback checkpoint.
       await this.atomicJson("backup-restore.json", { version: 1, restoredAt: this.now().toISOString(), previous, selected: id });
       await this.atomicJson("backup-resume.json", { version: 1, id, selectedAt: this.now().toISOString(), reason: "restore" });
