@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#123c30" />
+  <title>Table 121 · Membership sheet concept</title>
+  <link rel="stylesheet" href="./b.css" />
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true"><defs>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4Zm0 2H5v2a4 4 0 0 0 4 4m7-6h3v2a4 4 0 0 1-4 4m-3 1v5m-4 2h8m-6-2h4"/></symbol>
+    <symbol id="history" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 5v5h5m3-3v5l3 2"/></symbol>
+    <symbol id="cards" viewBox="0 0 24 24"><rect x="9" y="5" width="10" height="15" rx="1.5"/><path d="m6 17-3-1L6 2l10 2m-2 5 2 3-2 3-2-3 2-3Z"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="club" viewBox="0 0 24 24"><path d="M12 18c-2 1-3 1-4 1a4 4 0 1 1 1-7 4 4 0 1 1 6 0 4 4 0 1 1 1 7c-1 0-2 0-4-1Zm0 0v4m-3 0h6"/></symbol>
+  </defs></svg>
+  <main class="clubhouse" id="clubhouse" inert>
+    <header class="brandbar">
+      <img src="../../app-logo/table121-emerald-cards-v3.png" alt="" />
+      <span>TABLE 121</span><span class="room-label">The Clubhouse</span>
+    </header>
+    <section class="profile-context" aria-labelledby="profile-title">
+      <div class="identity">
+        <img class="avatar" src="../../../src/assets/fireside/nora.webp" alt="Example player portrait" />
+        <div><h1 id="profile-title">Maya Bennett</h1><p>Example player · Design preview</p></div>
+      </div>
+      <div class="profile-details"><p><span>Rating</span><strong>1,420</strong></p><p><span>Membership</span><strong>Free</strong></p></div>
+      <div class="profile-history"><h2>At the table</h2><p>Keep a little history.<br>Make a few good friends.</p><div class="profile-divider"></div><p class="history-label">Recent matches</p><div class="history-row"><span>Evening game</span><span>121 · 109</span></div><div class="history-row"><span>Clubhouse table</span><span>116 · 121</span></div></div>
+      <button class="reopen" id="reopen"><svg><use href="#club"/></svg>Explore Club membership</button>
+    </section>
+    <nav class="context-nav" aria-label="Preview navigation"><span>Lodge</span><span>Tables</span><span>Tourneys</span><span>Friends</span><span class="active">You</span></nav>
+  </main>
+  <div class="scrim" id="scrim"></div>
+  <section class="membership-sheet" id="membership-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <header class="sheet-header"><h2 id="sheet-title">Club membership</h2><button class="close" id="close-sheet" aria-label="Close membership preview"><svg><use href="#close"/></svg></button></header>
+    <div class="offer-view" id="offer-view">
+      <div class="sheet-scroll">
+        <div class="offer-column">
+          <div class="club-offer"><div class="offer-name"><svg><use href="#club"/></svg><span>Club</span></div><p class="price"><strong>$7.99</strong><span>/ month</span></p><p class="proposal">Proposed price &amp; benefits</p></div>
+          <div class="free-foundation"><div class="free-title"><h3>Free stays free</h3><span>$0</span></div><p>Everyday play, friends &amp; chat, ordinary rated matches, free rated tournaments, and basic profile stats.</p></div>
+        </div>
+        <div class="benefits-column"><h3 class="benefit-heading">A little more from the club</h3><ul class="benefits">
+          <li><svg><use href="#trophy"/></svg><div><strong>Member tournaments</strong><span>Entry included in the published schedule</span></div></li>
+          <li><svg><use href="#history"/></svg><div><strong>Deeper match history</strong><span>Review past games</span></div></li>
+          <li><svg><use href="#cards"/></svg><div><strong>Cosmetic table themes</strong><span>Boards, card backs &amp; pegs</span></div></li>
+        </ul><p class="rating-note"><svg><use href="#check"/></svg><span>Your rating is earned through play.<br>Membership never changes it.</span></p></div>
+      </div>
+      <footer class="sheet-footer"><svg class="scroll-cue" aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg><p class="free-assurance">Free play and rated matches stay free.</p><div class="purchase-line"><span>Club · Total</span><strong>$7.99 USD, billed monthly</strong></div><div class="footer-actions"><button class="primary" id="continue-club">Continue with Club<svg><use href="#arrow"/></svg></button><button class="free-action" id="keep-free">Keep playing free</button></div></footer>
+    </div>
+    <div class="review-view" id="review-view" hidden>
+      <div class="review-body"><svg class="review-club"><use href="#club"/></svg><h3>Your Club membership</h3><p>Member tournaments, deeper match history, and a table that feels like yours.</p><div class="review-total"><span>Proposed monthly total</span><strong>$7.99 USD, billed monthly</strong></div><p class="preview-note">Design preview only. No purchase or payment will be made.</p></div>
+      <footer class="review-footer"><button class="primary" id="back-offer">Back to membership</button><button class="free-action" id="review-free">Keep playing free</button></footer>
+    </div>
+  </section>
+  <div class="closed-message" id="closed-message" hidden>Free membership · Design preview</div>
+  <script src="./b.js"></script>
+</body>
+</html>

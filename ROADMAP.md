@@ -75,7 +75,7 @@ The supplied seven-screen pack was incorporated into the connected app and bundl
 | TRN-01 | Implemented; locally verified | Free four/eight-player knockout tournaments, visibility, invitations, registration, host start, match creation and bracket advancement. |
 | TRN-02 | Deferred by product scope | Paid entries/Stripe: checkout, verified webhooks, receipts, refunds, payment/entry reconciliation and agreed tournament rules. Paid entry is rejected by the current API. |
 | OPS-01 | Implemented; locally verified | Local Docker build/push/Cloud Run scripts, Firestore bootstrap/rules/indexes, private Function deployment/scheduling and Auth0 CLI provisioning. No CI/CD. |
-| OPS-02 | Private source repository | [odnarb/table121](https://github.com/odnarb/table121), branch `codex/mvp`. The local MVP pass, hints, sound pack and refined icon are included in source delivery. Credentials, signing keys, emulator data, caches and generated APKs are excluded. |
+| OPS-02 | Private source repository | [odnarb/table121-cribbage](https://github.com/odnarb/table121-cribbage), branch `codex/mvp`. The local MVP pass, hints, sound pack and refined icon are included in source delivery. Credentials, signing keys, emulator data, caches and generated APKs are excluded. |
 
 ## Solo play and visual follow-through
 

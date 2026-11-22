@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Table 121 · Membership comparison concept A</title>
+  <link rel="stylesheet" href="a.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="cup" viewBox="0 0 24 24"><path d="M7 4h10v5c0 4-2 6-5 6s-5-2-5-6V4Zm5 11v5m-4 0h8M7 6H4v3c0 2 1 3 4 3m9-6h3v3c0 2-1 3-4 3"/></symbol>
+    <symbol id="history" viewBox="0 0 24 24"><path d="M4 7v5h5M4.4 11A8 8 0 1 1 7 18m5-12v6l4 2"/></symbol>
+    <symbol id="cards" viewBox="0 0 24 24"><rect x="9" y="4" width="11" height="16" rx="2"/><path d="m6 5-3 1 3 15 3-1m6-12v8m-3-4h6"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3m2-16a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v3"/></symbol>
+    <symbol id="fair" viewBox="0 0 24 24"><path d="M12 3v18M4 7h16M7 7 3 14h8L7 7Zm10 0-4 7h8l-4-7ZM8 21h8"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </defs></svg>
+
+  <div class="membership-app">
+    <header class="topbar">
+      <button type="button" class="icon-button" aria-label="Back to the clubhouse" data-exit><svg><use href="#arrow"/></svg></button>
+      <span class="page-title">Membership</span>
+      <img class="brand" src="../../../design/app-logo/table121-emerald-cards-v3.png" alt="Table 121">
+    </header>
+
+    <main>
+      <section class="introduction" aria-labelledby="page-heading">
+        <h1 id="page-heading">Your seat.<br><em>A little more club.</em></h1>
+        <p class="lead">Free play and rated matches stay free.<br>Skill rating is always earned.</p>
+        <div class="plan-choice" role="group" aria-label="Compare memberships">
+          <button type="button" data-plan="free" aria-pressed="false"><span>Free</span><small>Current plan</small></button>
+          <button type="button" data-plan="club" aria-pressed="true"><span>Club</span><small>$7.99 / month</small><svg class="selected-check"><use href="#check"/></svg></button>
+        </div>
+      </section>
+
+      <section class="plan-details" aria-label="Selected membership benefits">
+        <div class="membership-paper" id="club-details">
+          <div class="plan-heading"><div><h2>Club membership</h2><p>Everything in Free, plus</p></div><span class="membership-mark" aria-label="Paid membership identifier">Club</span></div>
+          <div class="price"><span class="currency">$</span><strong>7.99</strong><span>/ month</span></div>
+          <ul class="benefits">
+            <li><svg><use href="#cup"/></svg><div><strong>Member tournaments</strong><span>Entry included in the published schedule</span></div></li>
+            <li><svg><use href="#history"/></svg><div><strong>A deeper view of your game</strong><span>Explore your match history</span></div></li>
+            <li><svg><use href="#cards"/></svg><div><strong>Make the table your own</strong><span>Boards, card backs and peg styles</span></div></li>
+          </ul>
+        </div>
+        <div class="membership-paper" id="free-details" hidden>
+          <div class="plan-heading"><div><h2>Free membership</h2><p>Your place in the clubhouse</p></div><span class="current-mark">Current</span></div>
+          <div class="price"><span class="currency">$</span><strong>0</strong><span>to play</span></div>
+          <ul class="benefits">
+            <li><svg><use href="#people"/></svg><div><strong>Everyday cribbage together</strong><span>Friends, chat and normal private tables</span></div></li>
+            <li><svg><use href="#cup"/></svg><div><strong>A free competitive path</strong><span>Rated matches and free tournaments</span></div></li>
+            <li><svg><use href="#history"/></svg><div><strong>Your earned playing record</strong><span>Skill rating and basic profile statistics</span></div></li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="purchase-footer">
+      <div class="billing"><span id="billing-label">$7.99 USD, billed monthly</span><small>Design preview · proposed price &amp; benefits</small></div>
+      <div class="footer-actions"><button type="button" class="continue-button" id="continue">Continue with Club <span aria-hidden="true">→</span></button><button type="button" class="free-button" data-exit>Keep playing free</button></div>
+    </footer>
+  </div>
+
+  <dialog id="review" aria-labelledby="review-heading">
+    <button type="button" class="icon-button close" aria-label="Close membership review" data-close="review"><svg><use href="#close"/></svg></button>
+    <h2 id="review-heading">Review Club membership</h2><p>Club · $7.99 USD per month</p>
+    <p class="preview-message">This is a design prototype. No purchase will be made and no payment information is collected.</p>
+    <button type="button" class="continue-button" data-close="review">Back to the design</button>
+  </dialog>
+  <dialog id="free-confirmation" aria-labelledby="free-heading">
+    <button type="button" class="icon-button close" aria-label="Close free membership preview" data-close="free-confirmation"><svg><use href="#close"/></svg></button>
+    <h2 id="free-heading">Your free seat is yours.</h2><p>In the app, this returns you to the clubhouse.</p><p class="preview-message">Prototype only. Your account has not changed.</p>
+    <button type="button" class="continue-button" data-close="free-confirmation">Back to the design</button>
+  </dialog>
+
+  <script>
+    let selected = 'club';
+    const continueButton = document.querySelector('#continue');
+    const main = document.querySelector('main');
+    const updateScrollCue = () => document.querySelector('.membership-app').classList.toggle('can-scroll', main.scrollHeight - main.clientHeight - main.scrollTop > 2);
+    main.addEventListener('scroll', updateScrollCue, { passive: true });
+    window.addEventListener('resize', updateScrollCue);
+    new ResizeObserver(updateScrollCue).observe(main);
+    document.fonts.ready.then(updateScrollCue);
+    document.querySelectorAll('[data-plan]').forEach(button => button.addEventListener('click', () => {
+      selected = button.dataset.plan;
+      document.querySelectorAll('[data-plan]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.plan === selected)));
+      document.querySelector('#club-details').hidden = selected !== 'club';
+      document.querySelector('#free-details').hidden = selected !== 'free';
+      document.querySelector('#billing-label').textContent = selected === 'club' ? '$7.99 USD, billed monthly' : 'Free membership · no subscription';
+      continueButton.innerHTML = selected === 'club' ? 'Continue with Club <span aria-hidden="true">→</span>' : 'Keep my free membership';
+      requestAnimationFrame(updateScrollCue);
+    }));
+    continueButton.addEventListener('click', () => document.querySelector(selected === 'club' ? '#review' : '#free-confirmation').showModal());
+    document.querySelectorAll('[data-exit]').forEach(button => button.addEventListener('click', () => document.querySelector('#free-confirmation').showModal()));
+    document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => document.getElementById(button.dataset.close).close()));
+  </script>
+</body>
+</html>

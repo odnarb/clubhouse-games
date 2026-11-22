@@ -80,4 +80,4 @@ All **57 runtime web assets** match the production `dist/` files byte for byte. 
 
 ## Source delivery
 
-The application was committed and pushed to the private repository [odnarb/table121](https://github.com/odnarb/table121), branch `codex/mvp`. The source implementation commit is `966d516`; remote HEAD was verified after push. Git required the Windows certificate store on this machine (`git -c http.sslBackend=schannel ...`); TLS verification remained enabled. No CI/CD workflows were added. Signing keys, credential files, node_modules, APKs and validation captures are excluded from Git.
+The application was committed and pushed to the private repository now named [odnarb/table121-cribbage](https://github.com/odnarb/table121-cribbage), branch `codex/mvp`. The source implementation commit is `966d516`; remote HEAD was verified after push. Git required the Windows certificate store on this machine (`git -c http.sslBackend=schannel ...`); TLS verification remained enabled. No CI/CD workflows were added. Signing keys, credential files, node_modules, APKs and validation captures are excluded from Git.

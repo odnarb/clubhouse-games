@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Table 121 · Membership design comparison</title>
+  <style>
+    @font-face{font-family:Geist;src:url('../../../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');font-weight:100 900}
+    @font-face{font-family:Garamond;src:url('../../../node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-latin-600-normal.woff2') format('woff2');font-weight:600}
+    *{box-sizing:border-box}body{margin:0;background:#e9e5dc;color:#282d26;font:14px/1.5 Geist,Arial,sans-serif}header{max-width:920px;margin:auto;padding:32px 24px 24px}.review-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#61695c}h1{font:600 42px/1 Garamond,Georgia,serif;margin:10px 0 12px}header p{margin:0;max-width:720px;color:#4c5548}nav{display:flex;gap:8px;margin-top:20px}nav button{min-height:44px;border:1px solid #959b8a;border-radius:6px;padding:8px 18px;background:transparent;color:#293a2e;font:inherit;cursor:pointer}nav button[aria-pressed=true]{background:#213e30;color:#f5f0e4;border-color:#213e30}button:focus-visible,a:focus-visible{outline:3px solid #a07224;outline-offset:3px}.comparison{display:grid;grid-template-columns:repeat(2,390px);justify-content:center;align-items:start;gap:40px;padding:0 24px 36px}.option{width:390px}.caption{display:flex;align-items:center;gap:11px;margin-bottom:12px}.letter{display:grid;place-items:center;width:32px;height:32px;background:#d7d7c9;border-radius:50%;font-weight:650;font-size:15px}h2{font-size:17px;line-height:1.3;margin:0;font-weight:600}.caption p{font-size:12px;color:#5d6558;margin:2px 0 0}.device{border:0;outline:1px solid #a0a28f;border-radius:20px;overflow:hidden;box-shadow:0 14px 32px #31372520;background:#10271f;width:390px;height:844px}iframe{width:100%;height:100%;border:0;display:block}.direct{color:#314d38;display:inline-block;padding:10px 0;text-underline-offset:3px}.footnote{max-width:872px;margin:0 auto 28px;padding:0 24px;color:#59614f;font-size:12px}body.landscape .comparison{grid-template-columns:844px;gap:22px}body.landscape .option{width:844px}body.landscape .device{width:844px;height:390px;border-radius:16px}body.landscape header{padding-bottom:22px}body.landscape h1{font-size:38px}
+    @media(max-width:900px){.comparison{grid-template-columns:390px;gap:24px}body.landscape .comparison{justify-content:start;overflow-x:auto}header{padding-top:24px}h1{font-size:36px}}@media(max-width:430px){.comparison{grid-template-columns:minmax(0,390px);padding:0 14px 24px}.option,.device{width:100%}.device{height:844px}.footnote{padding:0 16px}header{padding-left:16px;padding-right:16px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="review-label">Table 121 · Decision 01</div>
+    <h1>How should membership open?</h1>
+    <p>The same proposed Club offer, presented two ways. Choose the experience first; pricing and membership details remain open.</p>
+    <nav aria-label="Preview orientation">
+      <button type="button" data-orientation="portrait" aria-pressed="true">Portrait · 390 × 844</button>
+      <button type="button" data-orientation="landscape" aria-pressed="false">Landscape · 844 × 390</button>
+    </nav>
+  </header>
+  <main class="comparison">
+    <section class="option">
+      <div class="caption"><span class="letter">A</span><div><h2>Dedicated membership screen</h2><p>A focused destination to compare and choose.</p></div></div>
+      <div class="device"><iframe src="a.html" title="Option A — dedicated membership screen"></iframe></div>
+      <a class="direct" href="a.html" target="_blank" rel="noopener">Open A at your screen size ↗</a>
+    </section>
+    <section class="option">
+      <div class="caption"><span class="letter">B</span><div><h2>Contextual purchase sheet</h2><p>Explore the offer without leaving your place.</p></div></div>
+      <div class="device"><iframe src="b.html" title="Option B — contextual purchase sheet"></iframe></div>
+      <a class="direct" href="b.html" target="_blank" rel="noopener">Open B at your screen size ↗</a>
+    </section>
+  </main>
+  <p class="footnote">Interactive design previews only. $7.99/month is a proposed USD price. Buttons demonstrate local preview states; no purchase is made and no account changes.</p>
+  <script>
+    function orient(value){document.body.classList.toggle('landscape',value==='landscape');document.querySelectorAll('[data-orientation]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.orientation===value)));history.replaceState({},'',value==='landscape'?'?orientation=landscape':location.pathname)}
+    document.querySelectorAll('[data-orientation]').forEach(b=>b.addEventListener('click',()=>orient(b.dataset.orientation)));
+    if(new URLSearchParams(location.search).get('orientation')==='landscape') orient('landscape');
+  </script>
+</body>
+</html>
