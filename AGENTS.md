@@ -30,7 +30,7 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `docs/DEPLOYMENT.md`, `docs/AUTH0.md`, `ROADMAP.md`, `VALIDATION-MVP.md` - Setup, work tracker and verified coverage
 - `android/`, `capacitor.config.ts` - Android 12+ native host
 - `ANDROID.md`, `scripts/build-android.ps1` - Build, signing, installation and native verification
-- `package-lock.json` - Canonical dependency lock; use Node 24 (22+ supported) and npm
+- `package-lock.json` - Canonical dependency lock; use Node 24 (22.12+ supported) and npm
 
 ## Dependencies
 

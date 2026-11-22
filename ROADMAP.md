@@ -4,6 +4,8 @@ Updated November 21, 2026. This tracker distinguishes source implementation, loc
 
 ## Current delivery
 
+The [November 21 code and simplicity audit](docs/CODE-AUDIT.md) records the independent review, fixes, measurements and outstanding acceptance work.
+
 Version **0.2.5-mvp (code 7)** consolidates the local Android edition: its screens and offline practice are bundled, and the PC server address can be changed in settings. Club Pro now has a real private coaching notebook and completed casual-game review. The LAN launcher takes automatic verified database snapshots. The physical S10e has not been updated in this pass; its last verified installed build remains 0.2.3. See [docs/LOCAL-MVP-NEXT-PASS.md](docs/LOCAL-MVP-NEXT-PASS.md) for this delivery and remaining local work.
 
 The local launcher serves private-network browsers and the bundled local Android test edition without Auth0, Stripe or GCP configuration. API/emulator stay on loopback. Snapshots run every five minutes and on controlled shutdown; startup verifies the selected snapshot before import. The `/download` page provides the APK and QR. Local test identities remain separate from production authentication. The latest scoped notebook browser critique is **SHIP, 8.5/10** after its findings were resolved; this is not a whole-product or physical-device score.
@@ -13,7 +15,7 @@ The local launcher serves private-network browsers and the bundled local Android
 | APP-03 | Implemented; native verification recorded in ANDROID.md | Bundled local UI and offline practice, configurable private server, local identity persistence per server, guarded native API transport; production builds reject local capabilities. Production Auth0 persistence remains separate. |
 | BACKUP-01 | Implemented; live export/restart/isolated restore verified | Five-minute immutable snapshots, checksums, bounded retention, stopped-stack restore selection and rollback, safe path/ownership guards. Same-PC recovery only; external backup remains future work. |
 | NOTE-01 | Implemented; browser and Firestore verified | Pro notebook with private notes/bookmarks, pagination, saved own-hand context and actual chosen action. Completed casual-game reviews cover recorded coached decisions only. No quota charge for rereading, no tournament/rated advice, no full replay or offline-practice review. |
-| NET-06 | Open local reliability issue | Native emulator occasionally receives a truncated response through the LAN development proxy (`ProtocolException: unexpected end of stream`). Polling/retry recovers and incomplete JSON is never used as screen data. `Connection: close` improved one bounded read probe but did not eliminate the issue. Investigate the proxy/transport before calling native network acceptance complete. |
+| NET-06 | Emulator regression passed; physical acceptance pending | Corrected Android and LAN proxy connection handling. The final candidate returned 90/90 complete HTTP 200 responses on the actual Wi-Fi endpoint. Repeat a full game and mid-turn Wi-Fi interruption on the Android 12 phone. [Audit evidence](docs/CODE-AUDIT.md) |
 
 ## Club plans and Android delivery — November 21
 

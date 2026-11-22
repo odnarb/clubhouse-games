@@ -22,7 +22,7 @@ Cloud project and Auth0 tenant settings are intentionally unconfigured. A produc
 
 ## Local development
 
-Use Node 24 LTS (22+ supported), npm, and Java 21 for the Firestore emulator. The npm lockfile is canonical.
+Use Node 24 LTS (22.12+ supported), npm, and Java 21 for the Firestore emulator. The npm lockfile is canonical.
 
 ```powershell
 npm ci
@@ -63,7 +63,7 @@ The November 21 selected screen pack is integrated into the connected clubhouse.
 |---|---|
 | `src/mvp/` | Connected React screens, Auth0 session and typed API client |
 | `src/mvp/PlayerScreens.tsx`, `TournamentScreens.tsx`, `MembershipScreen.tsx` | Selected reimagined community, tournament and membership surfaces |
-| `src/mvp/AppDownloads.tsx`, `scripts/dev/downloads.ts` | Android download page, QR and exact local APK aliases |
+| `src/mvp/AppDownloads.tsx`, `build-tools/downloads.ts` | Android download page, QR and exact local APK aliases |
 | `src/mvp/CoachPanel.tsx`, `src/game/coach.ts`, `shared/membership-plans.ts` | Current-position guidance and shared proposed plan allowances |
 | `shared/protocol.ts` | Client/server contracts and safe public game state |
 | `server/` | Authentication, authorization, Firestore transactions, game/social/tournament API and maintenance |

@@ -4,7 +4,11 @@ import {
   type Transaction as FirestoreTransaction,
 } from "@google-cloud/firestore";
 
-export type Filter = { field: string; op: "==" | "array-contains" | ">=" | "<="; value: unknown };
+export type Filter = {
+  field: string;
+  op: "==" | "in" | "array-contains" | ">=" | "<=";
+  value: unknown;
+};
 export type Query = {
   filters?: Filter[];
   orderBy?: string;
@@ -18,6 +22,19 @@ export type Query = {
 export interface Reader {
   get<T>(collection: string, id: string): Promise<T | null>;
   list<T>(collection: string, query?: Query): Promise<T[]>;
+}
+
+/** Share document reads within one read-only response, including concurrent projections. */
+export function requestReader(source: Reader): Reader {
+  const reads = new Map<string, Promise<unknown>>();
+  return {
+    get<T>(collection: string, id: string): Promise<T | null> {
+      const key = `${collection}/${id}`;
+      if (!reads.has(key)) reads.set(key, source.get(collection, id));
+      return reads.get(key) as Promise<T | null>;
+    },
+    list: (collection, query) => source.list(collection, query),
+  };
 }
 export interface Transaction extends Reader {
   set<T extends object>(collection: string, id: string, value: T): void;
@@ -35,6 +52,7 @@ function select<T>(values: T[], query: Query = {}): T[] {
   let result = values.filter((value) =>
     (query.filters ?? []).every((f) => {
       const item = fieldValue(value, f.field);
+      if (f.op === "in") return Array.isArray(f.value) && f.value.includes(item);
       if (f.op === "array-contains") return Array.isArray(item) && item.includes(f.value);
       if (f.op === ">=") return item >= (f.value as any);
       if (f.op === "<=") return item <= (f.value as any);

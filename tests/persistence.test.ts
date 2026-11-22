@@ -277,6 +277,26 @@ test('quick-match searches, table invitations, and friend requests resume after 
   assert.equal(world.friends.filter((id) => id === 'hank').length, 1)
 })
 
+test('the last practice view pauses bot timers and disk writes until play resumes', () => {
+  const session = browser()
+  const leaveFirst = session.api.startWorld()
+  const leaveSecond = session.api.startWorld()
+  session.api.quickMatch()
+  const tableId = session.api.getWorld().nav.stack[0].id
+  leaveFirst()
+  leaveSecond()
+  const paused = plain(session.api.getWorld())
+  const writes = session.storage.writes
+  session.advance(60000)
+  session.pagehide()
+  assert.deepEqual(plain(session.api.getWorld()), paused)
+  assert.equal(session.storage.writes, writes)
+  const leaveResumed = session.api.startWorld()
+  session.advance(6500)
+  assert.equal(session.api.getWorld().tables[tableId].status, 'playing')
+  leaveResumed()
+})
+
 test('tournament invitation responses and explicit seat filling resume after restart', () => {
   const first = browser()
   const invited = first.api.hostTourney({ name: 'Friends cup', format: 'sit-and-go', target: 61, spectators: true, invite: ['margaret', 'walt', 'june'] })

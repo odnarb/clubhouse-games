@@ -2,10 +2,12 @@ import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer, request, type IncomingHttpHeaders } from "node:http";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createLocalDownloadMiddleware, localDownloads } from "../scripts/dev/downloads.ts";
+import { fileURLToPath } from "node:url";
+import { isFileLoadingAllowed, normalizePath, resolveConfig } from "vite";
+import { createLocalDownloadMiddleware, localDownloads } from "../build-tools/downloads.ts";
 
 const apk = Buffer.from("local APK fixture\u0000\u00ff");
 const metadata = {
@@ -142,6 +144,21 @@ test("missing and empty builds return 404, while the manifest omits them", async
   });
 });
 
+test("an interrupted publication cannot advertise the old digest for a replacement APK of the same length", async (t) => {
+  const { artifactDirectory, publish, call } = await fixture(t);
+  const file = path.join(artifactDirectory, aliases[0][1]);
+  const manifest = async () => JSON.parse((await call("/downloads/latest.json")).body.toString()).builds;
+  await publish(aliases[0][1]);
+  assert.equal((await manifest())[0].sha256, metadata.sha256);
+  const replacement = Buffer.alloc(apk.length, 42);
+  await writeFile(`${file}.next`, replacement);
+  await rename(`${file}.next`, file);
+  assert.deepEqual(await manifest(), []);
+  const sha256 = createHash("sha256").update(replacement).digest("hex");
+  await writeFile(`${file}.json`, JSON.stringify({ ...metadata, sha256 }));
+  assert.equal((await manifest())[0].sha256, sha256);
+});
+
 test("disabled local downloads always return 404 without falling through", async (t) => {
   const { publish, call } = await fixture(t, false);
   await publish(aliases[0][1]);
@@ -211,6 +228,8 @@ test("manifest rejects malformed metadata, stale size and nonprivate server URLs
     { ...metadata, sha256: "invalid" },
     { ...metadata, builtAt: "not-a-date" },
     { ...metadata, localServerUrl: "https://public.example" },
+    { ...metadata, localServerUrl: "http://0xc0a8012a:5173" },
+    { ...metadata, localServerUrl: "http://192.168.001.042:5173" },
     { ...metadata, localServerUrl: "http://192.168.1.243:5173/private/file" },
     { ...metadata, localServerUrl: "http://user:password@192.168.1.243:5173" },
     { ...metadata, localServerUrl: "http://192.168.1.243:5173/?secret=x" },
@@ -235,4 +254,14 @@ test("a directory cannot be published as an APK", async (t) => {
 
 test("download plugin attaches only to Vite serve", () => {
   assert.equal(localDownloads("unused", true).apply, "serve");
+});
+
+test("Vite serves the app while keeping operational files outside its file allow list", async () => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const config = await resolveConfig({ root }, "serve");
+  const allowed = (name: string) => isFileLoadingAllowed(config, normalizePath(path.join(root, name)));
+  for (const name of ["index.html", "src/main.tsx", "shared/protocol.ts", "public/icon.png"])
+    assert.equal(allowed(name), true, name);
+  for (const name of [".cache/lan/backup-resume.json", "artifacts/report.json", "android/debug.keystore", "firestore-debug.log", "server-dist/index.mjs.map", ".env", "src/.env"])
+    assert.equal(allowed(name), false, name);
 });

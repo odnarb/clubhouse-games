@@ -1,0 +1,71 @@
+package com.table121.cribbage;
+
+import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.ProtocolException;
+import java.net.Proxy;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+
+/** HTTP transport for requests admitted by LocalServerPolicy. */
+final class LocalServerHttp {
+    private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+    record Response(int status, String body) {}
+    static final class ResponseTooLarge extends IOException {}
+
+    static Response request(String origin, String path, String method, String token, String body) throws IOException {
+        URI target = URI.create(origin + path);
+        try {
+            return send(target, method, token, body);
+        } catch (EOFException | ProtocolException interrupted) {
+            // Android's fixed-length reader throws ProtocolException on an interrupted body.
+            // A write may already have committed. Only a read can be replayed here.
+            if (!method.equals("GET")) throw interrupted;
+            return send(target, method, token, body);
+        }
+    }
+
+    private static Response send(URI target, String method, String token, String body) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) target.toURL().openConnection(Proxy.NO_PROXY);
+        try {
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(12000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+            connection.setRequestMethod(method);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("Accept-Encoding", "identity");
+            if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
+            if (body != null) {
+                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+                connection.setRequestProperty("Content-Type", "application/json");
+                connection.setDoOutput(true);
+                connection.setFixedLengthStreamingMode(bytes.length);
+                try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
+            }
+            int status = connection.getResponseCode();
+            if (status >= 300 && status < 400) throw new IOException("Local API redirects are not allowed.");
+            long expected = connection.getContentLengthLong();
+            if (expected > MAX_RESPONSE_BYTES) throw new ResponseTooLarge();
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            try (InputStream input = status >= 400 ? connection.getErrorStream() : connection.getInputStream()) {
+                if (input != null) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        if (output.size() + read > MAX_RESPONSE_BYTES) throw new ResponseTooLarge();
+                        output.write(buffer, 0, read);
+                    }
+                }
+            }
+            if (expected >= 0 && expected != output.size()) throw new EOFException("Incomplete local server response.");
+            return new Response(status, output.toString(StandardCharsets.UTF_8.name()));
+        } finally {
+            connection.disconnect();
+        }
+    }
+}

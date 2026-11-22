@@ -81,7 +81,7 @@ Version **0.2.0-mvp (code 2)** built and signature-verified. The final APK is `a
 No phone was attached at that build's final ADB check, so version 0.2.0 was not installed on the S10e. The artifact path now contains the newer 0.2.1 build described above. The remaining historical records describe v0.1.
 ## Build on Windows
 
-Install the JavaScript dependencies with Node 22 or newer using `npm ci`. Use JDK 21 and an Android SDK containing platform 36 and Build Tools 36.0.0. Then run:
+Install the JavaScript dependencies with Node 22.12 or newer using `npm ci`. Use JDK 21 and an Android SDK containing platform 36 and Build Tools 36.0.0. Then run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1

@@ -56,7 +56,7 @@ If your PC has multiple network adapters, choose its private Wi-Fi or Ethernet I
 powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 -LanAddress 192.168.1.20
 ```
 
-Node 22+ and Java 21+ are required, plus installed project dependencies (`npm ci`). The script checks PATH and the installed Codex Node/Eclipse Adoptium locations. To choose other installations:
+Node 22.12+ and Java 21+ are required, plus installed project dependencies (`npm ci`). The script checks PATH and the installed Codex Node/Eclipse Adoptium locations. To choose other installations:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1 `

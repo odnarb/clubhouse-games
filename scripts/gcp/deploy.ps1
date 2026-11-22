@@ -46,8 +46,7 @@ try {
   if ($Apply) {
     $null = Get-Command docker -ErrorAction Stop
     $null = Get-Command node -ErrorAction Stop
-    $major = [int](& node -p 'process.versions.node.split(".")[0]')
-    if ($major -lt 22) { throw 'Use Node 22 or newer for local checks.' }
+    if ([version](& node -p 'process.versions.node') -lt [version]'22.12.0') { throw 'Use Node 22.12 or newer for local checks.' }
     Invoke-LocalCommand 'docker' @('info','--format','{{.ServerVersion}}') -Execute
     $null = Read-GcpValue @('projects','describe',$ProjectId,'--format=value(projectId)')
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $envPath) | Out-Null

@@ -23,15 +23,9 @@ function Invoke-Checked {
   }
 }
 
-if ($NodeDirectory) {
-  $nodeExe = Join-Path $NodeDirectory 'node.exe'
-} else {
-  $nodeExe = (Get-Command node -ErrorAction Stop).Source
-  $NodeDirectory = Split-Path -Parent $nodeExe
-}
-if (-not (Test-Path -LiteralPath $nodeExe)) { throw "Node was not found at $nodeExe." }
-$nodeMajor = [int]((& $nodeExe -p 'parseInt(process.versions.node)') | Select-Object -Last 1)
-if ($nodeMajor -lt 22) { throw 'Capacitor 8 needs Node 22 or newer. Pass -NodeDirectory with a current Node installation.' }
+. (Join-Path $PSScriptRoot 'build-node.ps1')
+$nodeExe = Get-Table121BuildNode $NodeDirectory
+$NodeDirectory = Split-Path -Parent $nodeExe
 if (-not $JavaHome) { throw 'Set JAVA_HOME or pass -JavaHome pointing to JDK 21.' }
 $javaExe = Join-Path $JavaHome 'bin/java.exe'
 $keytoolExe = Join-Path $JavaHome 'bin/keytool.exe'
@@ -42,7 +36,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $SdkPath 'platforms/android-36/andro
 $capacitorCli = Join-Path $projectRoot 'node_modules/@capacitor/cli/bin/capacitor'
 $viteCli = Join-Path $projectRoot 'node_modules/vite/bin/vite.js'
 $typescriptCli = Join-Path $projectRoot 'node_modules/typescript/bin/tsc'
-if (-not (Test-Path -LiteralPath $capacitorCli)) { throw 'Dependencies are missing. Run npm ci with Node 22+ first.' }
+if (-not (Test-Path -LiteralPath $capacitorCli)) { throw 'Dependencies are missing. Run npm ci with Node 22.12+ first.' }
 
 $priorEnvironment = @{}
 foreach ($name in 'PATH','JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_USER_HOME','GRADLE_USER_HOME','TABLE121_LOCAL_SERVER_URL','TABLE121_LOCAL_NATIVE','VITE_LOCAL_NATIVE') {
@@ -65,10 +59,8 @@ try {
   $env:GRADLE_USER_HOME = Join-Path $cacheRoot 'gradle'
   New-Item -ItemType Directory -Force -Path $cacheRoot,$artifactRoot,$env:ANDROID_USER_HOME,$env:GRADLE_USER_HOME | Out-Null
 
-  if (-not $SkipWebBuild) {
-    Invoke-Checked $nodeExe @($typescriptCli, '--noEmit')
-    Invoke-Checked $nodeExe @($viteCli, 'build')
-  }
+  Invoke-Checked $nodeExe @($typescriptCli, '--noEmit')
+  Invoke-Checked $nodeExe @($viteCli, 'build')
   if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'dist/index.html'))) {
     throw 'dist/index.html is missing. Build the web application before packaging.'
   }
@@ -100,14 +92,38 @@ try {
   $sourceApk = Join-Path $androidRoot 'app/build/outputs/apk/debug/app-debug.apk'
   $artifactName = if ($isLocalBuild) { 'Table121-Local-debug.apk' } else { 'Table121-MVP-debug.apk' }
   $destinationApk = Join-Path $artifactRoot $artifactName
-  Copy-Item -LiteralPath $sourceApk -Destination $destinationApk -Force
-  Invoke-Checked (Join-Path $SdkPath 'build-tools/36.0.0/apksigner.bat') @('verify','--verbose',$destinationApk)
-  $hash = (Get-FileHash -LiteralPath $destinationApk -Algorithm SHA256).Hash.ToLowerInvariant()
-  [IO.File]::WriteAllText("$destinationApk.sha256", "$hash  $artifactName`n", [Text.UTF8Encoding]::new($false))
   $buildInfo = Get-Content -LiteralPath (Join-Path $androidRoot 'app/build/outputs/apk/debug/output-metadata.json') -Raw | ConvertFrom-Json
   $packagedConfig = Get-Content -LiteralPath (Join-Path $androidRoot 'app/src/main/assets/capacitor.config.json') -Raw | ConvertFrom-Json
-  $manifest = [ordered]@{ version = $buildInfo.elements[0].versionName; versionCode = $buildInfo.elements[0].versionCode; bytes = (Get-Item -LiteralPath $destinationApk).Length; sha256 = $hash; builtAt = [DateTime]::UtcNow.ToString('o'); localServerUrl = $(if ($isLocalBuild -and $packagedConfig.plugins.Table121Local.defaultOrigin) { $packagedConfig.plugins.Table121Local.defaultOrigin } else { $null }); localRuntime = $(if ($isLocalBuild) { 'bundled' } else { $null }) }
-  [IO.File]::WriteAllText("$destinationApk.json", ($manifest | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+  $staged = Join-Path $artifactRoot ('.pending-' + [guid]::NewGuid().ToString('N') + '.apk')
+  $suffixes = @('', '.sha256', '.json')
+  try {
+    [IO.File]::Copy($sourceApk, $staged)
+    Invoke-Checked (Join-Path $SdkPath 'build-tools/36.0.0/apksigner.bat') @('verify','--verbose',$staged)
+    $hash = (Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash.ToLowerInvariant()
+    $manifest = [ordered]@{
+      version = $buildInfo.elements[0].versionName
+      versionCode = $buildInfo.elements[0].versionCode
+      bytes = (Get-Item -LiteralPath $staged).Length
+      sha256 = $hash
+      builtAt = [DateTime]::UtcNow.ToString('o')
+      localServerUrl = if ($isLocalBuild -and $packagedConfig.plugins.Table121Local.defaultOrigin) { $packagedConfig.plugins.Table121Local.defaultOrigin }
+      localRuntime = if ($isLocalBuild) { 'bundled' }
+    }
+    $utf8 = [Text.UTF8Encoding]::new($false)
+    [IO.File]::WriteAllText("$staged.sha256", "$hash  $artifactName`n", $utf8)
+    [IO.File]::WriteAllText("$staged.json", ($manifest | ConvertTo-Json), $utf8)
+    # Replace complete files on the same volume. The manifest is published last.
+    foreach ($suffix in $suffixes) {
+      $target = "$destinationApk$suffix"
+      if ([IO.File]::Exists($target)) {
+        [IO.File]::Replace("$staged$suffix", $target, [NullString]::Value)
+      } else {
+        [IO.File]::Move("$staged$suffix", $target)
+      }
+    }
+  } finally {
+    foreach ($suffix in $suffixes) { [IO.File]::Delete("$staged$suffix") }
+  }
   Write-Output "APK: $destinationApk"
   Write-Output "SHA-256: $hash"
 } finally {

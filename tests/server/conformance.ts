@@ -4,7 +4,13 @@ import test, { type TestContext } from "node:test";
 import { GameService } from "../../server/service";
 import type { Store } from "../../server/store";
 import type { CreateTableInput, CreateTournamentInput, TableSnapshot } from "../../shared/protocol";
-import type { CoachAnalysisDoc, InviteDoc, MemberDoc, TableDoc } from "../../server/model";
+import type {
+  CoachAnalysisDoc,
+  InviteDoc,
+  MemberDoc,
+  TableDoc,
+  TournamentDoc,
+} from "../../server/model";
 import { chooseDiscard, choosePlay } from "../../src/game/ai";
 import { runMaintenance } from "../../server/maintenance";
 import { OperatorService } from "../../server/operator-service";
@@ -68,7 +74,7 @@ export function registerConformance(
     const id = await activeTable(f),
       table = await f.service.table(a, id);
     await assert.rejects(
-      f.service.coach(a, id, { requestId: rid(), revision: table.revision }),
+      f.service.coaching.advise(a, id, { requestId: rid(), revision: table.revision }),
       isCode("COACH_MEMBERSHIP_REQUIRED"),
     );
     await f.service.updateMe(a, { membership: { tier: "pro" } });
@@ -80,11 +86,11 @@ export function registerConformance(
     await testTier(f, a, "plus");
     await testTier(f, spectator, "pro");
     await assert.rejects(
-      f.service.coach(spectator, id, { requestId: rid(), revision: table.revision }),
+      f.service.coaching.advise(spectator, id, { requestId: rid(), revision: table.revision }),
       isCode("COACH_PLAYER_ONLY"),
     );
     await assert.rejects(
-      f.service.coach(a, id, { requestId: rid(), revision: table.revision - 1 }),
+      f.service.coaching.advise(a, id, { requestId: rid(), revision: table.revision - 1 }),
       isCode("STALE_REVISION"),
     );
     await f.store.transact(async (tx) => {
@@ -92,7 +98,7 @@ export function registerConformance(
       tx.set("tables", id, { ...doc, tournamentId: "tournament-coach-exclusion" });
     });
     await assert.rejects(
-      f.service.coach(a, id, { requestId: rid(), revision: table.revision }),
+      f.service.coaching.advise(a, id, { requestId: rid(), revision: table.revision }),
       isCode("COACH_TOURNAMENT_DISABLED"),
     );
     await f.store.transact(async (tx) => {
@@ -100,7 +106,7 @@ export function registerConformance(
       tx.set("tables", id, { ...doc, tournamentId: null, matchType: "rated" });
     });
     await assert.rejects(
-      f.service.coach(a, id, { requestId: rid(), revision: table.revision }),
+      f.service.coaching.advise(a, id, { requestId: rid(), revision: table.revision }),
       isCode("COACH_CASUAL_ONLY"),
     );
     await f.store.transact(async (tx) => {
@@ -114,10 +120,10 @@ export function registerConformance(
     });
     const after = await f.service.table(a, id);
     await assert.rejects(
-      f.service.coach(a, id, { requestId: rid(), revision: after.revision }),
+      f.service.coaching.advise(a, id, { requestId: rid(), revision: after.revision }),
       isCode("COACH_NO_ACTION"),
     );
-    assert.equal((await f.service.coachUsage(a)).used, 0);
+    assert.equal((await f.service.coaching.usage(a)).used, 0);
     const opponent = await f.service.table(b, id);
     await f.service.action(b, id, {
       requestId: rid(),
@@ -131,7 +137,7 @@ export function registerConformance(
     const notTurn = pegging.game!.turn === pegging.seat ? b : a;
     await testTier(f, notTurn, "plus");
     await assert.rejects(
-      f.service.coach(notTurn, id, { requestId: rid(), revision: pegging.revision }),
+      f.service.coaching.advise(notTurn, id, { requestId: rid(), revision: pegging.revision }),
       isCode("COACH_NO_ACTION"),
     );
   });
@@ -144,14 +150,14 @@ export function registerConformance(
     const table = await f.service.table(a, id),
       input = { requestId: rid(), revision: table.revision };
     const results = await Promise.all([
-      f.service.coach(a, id, input),
-      f.service.coach(a, id, input),
-      f.service.coach(a, id, input),
+      f.service.coaching.advise(a, id, input),
+      f.service.coaching.advise(a, id, input),
+      f.service.coaching.advise(a, id, input),
     ]);
     assert(results.every((result) => result.usage.used === 1));
-    assert.equal((await f.service.coachUsage(a)).remaining, 19);
+    assert.equal((await f.service.coaching.usage(a)).remaining, 19);
     await assert.rejects(
-      f.service.coach(a, id, { ...input, revision: table.revision + 1 }),
+      f.service.coaching.advise(a, id, { ...input, revision: table.revision + 1 }),
       isCode("IDEMPOTENCY_CONFLICT"),
     );
     await f.store.transact(async (tx) => {
@@ -163,29 +169,29 @@ export function registerConformance(
       });
     });
     const race = await Promise.allSettled([
-      f.service.coach(a, id, { ...input, requestId: rid() }),
-      f.service.coach(a, id, { ...input, requestId: rid() }),
+      f.service.coaching.advise(a, id, { ...input, requestId: rid() }),
+      f.service.coaching.advise(a, id, { ...input, requestId: rid() }),
     ]);
     assert.equal(race.filter((result) => result.status === "fulfilled").length, 1);
     assert.equal(
       (race.find((result) => result.status === "rejected") as PromiseRejectedResult).reason.code,
       "COACH_LIMIT_REACHED",
     );
-    assert.equal((await f.service.coachUsage(a)).used, 20);
+    assert.equal((await f.service.coaching.usage(a)).used, 20);
     assert.equal(
-      (await f.service.coach(a, id, input)).usage.used,
+      (await f.service.coaching.advise(a, id, input)).usage.used,
       20,
       "a retry at the limit does not spend again",
     );
     await testTier(f, a, "pro");
-    assert.equal((await f.service.coachUsage(a)).remaining, 80);
+    assert.equal((await f.service.coaching.usage(a)).remaining, 80);
     f.advance(31 * 86400000);
-    const reset = await f.service.coachUsage(a);
+    const reset = await f.service.coaching.usage(a);
     assert.equal(reset.month, "2026-12");
     assert.equal(reset.remaining, 100);
     assert.equal(reset.resetsAt, "2027-01-01T00:00:00.000Z");
     assert.equal(
-      (await f.service.coach(a, id, input)).usage.used,
+      (await f.service.coaching.advise(a, id, input)).usage.used,
       0,
       "an old response replay in a new month remains free",
     );
@@ -199,7 +205,7 @@ export function registerConformance(
     const snapshot = await f.service.table(a, id),
       before = await f.store.get<TableDoc>("tables", id);
     const input = { requestId: rid(), revision: snapshot.revision };
-    const result = await f.service.coach(a, id, input);
+    const result = await f.service.coaching.advise(a, id, input);
     assert.deepEqual(
       result.advice,
       advisePosition({
@@ -230,7 +236,7 @@ export function registerConformance(
       tx.set("tables", id, { ...before!, tournamentId: "now-a-tournament" }),
     );
     await assert.rejects(
-      f.service.coach(a, id, input),
+      f.service.coaching.advise(a, id, input),
       isCode("COACH_TOURNAMENT_DISABLED"),
       "cached advice cannot bypass a tournament prohibition",
     );
@@ -238,7 +244,7 @@ export function registerConformance(
       tx.set("tables", id, { ...before!, seats: { you: null, opp: f.ids[1] } }),
     );
     await assert.rejects(
-      f.service.coach(a, id, input),
+      f.service.coaching.advise(a, id, input),
       isCode("COACH_PLAYER_ONLY"),
       "cached advice is not returned after losing a seat",
     );
@@ -248,21 +254,21 @@ export function registerConformance(
     const f = await fixture(t, 3),
       [a, b, outsider] = f.ids,
       id = await activeTable(f);
-    await assert.rejects(f.service.coachNotebook(a), isCode("NOTEBOOK_MEMBERSHIP_REQUIRED"));
+    await assert.rejects(f.service.coaching.notebook(a), isCode("NOTEBOOK_MEMBERSHIP_REQUIRED"));
     await testTier(f, a, "plus");
     const table = await f.service.table(a, id);
-    await f.service.coach(a, id, { requestId: rid(), revision: table.revision });
-    await assert.rejects(f.service.coachNotebook(a), isCode("NOTEBOOK_MEMBERSHIP_REQUIRED"));
+    await f.service.coaching.advise(a, id, { requestId: rid(), revision: table.revision });
+    await assert.rejects(f.service.coaching.notebook(a), isCode("NOTEBOOK_MEMBERSHIP_REQUIRED"));
     await testTier(f, a, "pro");
     await testTier(f, b, "pro");
     await testTier(f, outsider, "pro");
     for (let index = 0; index < 4; index++)
-      await f.service.coach(a, id, { requestId: rid(), revision: table.revision });
-    await f.service.coach(b, id, { requestId: rid(), revision: table.revision });
-    const usage = await f.service.coachUsage(a);
-    const first = await f.service.coachNotebook(a, { limit: "2" });
-    const second = await f.service.coachNotebook(a, { limit: "2", cursor: first.nextCursor });
-    const third = await f.service.coachNotebook(a, { limit: "2", cursor: second.nextCursor });
+      await f.service.coaching.advise(a, id, { requestId: rid(), revision: table.revision });
+    await f.service.coaching.advise(b, id, { requestId: rid(), revision: table.revision });
+    const usage = await f.service.coaching.usage(a);
+    const first = await f.service.coaching.notebook(a, { limit: "2" });
+    const second = await f.service.coaching.notebook(a, { limit: "2", cursor: first.nextCursor });
+    const third = await f.service.coaching.notebook(a, { limit: "2", cursor: second.nextCursor });
     const all = [...first.entries, ...second.entries, ...third.entries];
     assert.equal(all.length, 5);
     assert.equal(
@@ -273,45 +279,45 @@ export function registerConformance(
     assert.equal(third.nextCursor, null);
     assert(all.every((e) => e.gameNo === table.gameNo && e.tableId === id));
     assert(all.every((e) => e.ownHand.length === 6 && e.chosenAction === null && !e.completed));
-    assert.deepEqual((await f.service.coachNotebook(outsider)).entries, []);
+    assert.deepEqual((await f.service.coaching.notebook(outsider)).entries, []);
     await assert.rejects(
-      f.service.updateCoachNote(b, all[0].id, { note: "Someone else's note" }),
+      f.service.coaching.updateNote(b, all[0].id, { note: "Someone else's note" }),
       isCode("NOT_FOUND"),
     );
-    const saved = await f.service.updateCoachNote(a, all[0].id, {
+    const saved = await f.service.coaching.updateNote(a, all[0].id, {
       note: "  Save a five for later.  ",
       bookmarked: true,
     });
     assert.equal(saved.note, "Save a five for later.");
     assert.equal(saved.bookmarked, true);
     assert.deepEqual(
-      (await f.service.coachNotebook(a, { bookmarked: "true" })).entries.map((e) => e.id),
+      (await f.service.coaching.notebook(a, { bookmarked: "true" })).entries.map((e) => e.id),
       [saved.id],
     );
     await assert.rejects(
-      f.service.coachNotebook(a, { bookmarked: "true", cursor: first.nextCursor }),
+      f.service.coaching.notebook(a, { bookmarked: "true", cursor: first.nextCursor }),
       isCode("INVALID_CURSOR"),
     );
     await assert.rejects(
-      f.service.coachNotebook(b, { cursor: first.nextCursor }),
+      f.service.coaching.notebook(b, { cursor: first.nextCursor }),
       isCode("INVALID_CURSOR"),
     );
     await assert.rejects(
-      f.service.coachNotebook(a, { cursor: "garbage" }),
+      f.service.coaching.notebook(a, { cursor: "garbage" }),
       isCode("INVALID_CURSOR"),
     );
-    await assert.rejects(f.service.coachNotebook(a, { limit: "41" }), isCode("INVALID_INPUT"));
+    await assert.rejects(f.service.coaching.notebook(a, { limit: "41" }), isCode("INVALID_INPUT"));
     await assert.rejects(
-      f.service.updateCoachNote(a, saved.id, { note: "x".repeat(1001) }),
+      f.service.coaching.updateNote(a, saved.id, { note: "x".repeat(1001) }),
       isCode("INVALID_INPUT"),
     );
     await assert.rejects(
-      f.service.updateCoachNote(a, saved.id, { bookmarked: "true" }),
+      f.service.coaching.updateNote(a, saved.id, { bookmarked: "true" }),
       isCode("INVALID_INPUT"),
     );
-    await f.service.updateCoachNote(a, saved.id, { bookmarked: false });
-    assert.equal((await f.service.coachNotebook(a, { bookmarked: "true" })).entries.length, 0);
-    assert.deepEqual(await f.service.coachUsage(a), usage);
+    await f.service.coaching.updateNote(a, saved.id, { bookmarked: false });
+    assert.equal((await f.service.coaching.notebook(a, { bookmarked: "true" })).entries.length, 0);
+    assert.deepEqual(await f.service.coaching.usage(a), usage);
     const exported = await f.service.exportData(a);
     assert(exported.coaching.analyses.some((e) => e.note === saved.note));
     assert.equal(exported.coaching.analyses.length, 5);
@@ -322,7 +328,7 @@ export function registerConformance(
         membership: { ...member.membership, status: "suspended" },
       });
     });
-    await assert.rejects(f.service.coachNotebook(a), isCode("MEMBERSHIP_INACTIVE"));
+    await assert.rejects(f.service.coaching.notebook(a), isCode("MEMBERSHIP_INACTIVE"));
   });
 
   test(`${label}: saved casual review records accepted own decisions across opponent revisions and rematches`, async (t) => {
@@ -332,9 +338,12 @@ export function registerConformance(
     await testTier(f, a, "pro");
     await testTier(f, spectator, "pro");
     const table = await f.service.table(a, id);
-    const advice = await f.service.coach(a, id, { requestId: rid(), revision: table.revision });
+    const advice = await f.service.coaching.advise(a, id, {
+      requestId: rid(),
+      revision: table.revision,
+    });
     await assert.rejects(
-      f.service.coachGameReview(a, id, table.gameNo),
+      f.service.coaching.gameReview(a, id, table.gameNo),
       isCode("REVIEW_UNAVAILABLE"),
     );
     await assert.rejects(
@@ -345,7 +354,7 @@ export function registerConformance(
       }),
       isCode("INVALID_MOVE"),
     );
-    assert.equal((await f.service.coachNotebook(a)).entries[0].chosenAction, null);
+    assert.equal((await f.service.coaching.notebook(a)).entries[0].chosenAction, null);
     const opponent = await f.service.table(b, id);
     await f.service.action(b, id, {
       requestId: rid(),
@@ -360,13 +369,13 @@ export function registerConformance(
     };
     await f.service.action(a, id, input);
     await f.service.action(a, id, input);
-    const entry = (await f.service.coachNotebook(a)).entries[0];
+    const entry = (await f.service.coaching.notebook(a)).entries[0];
     assert.deepEqual(entry.chosenAction, input.action);
     assert.equal(entry.followedRecommendation, true);
     assert.deepEqual(entry.ownHand, table.game!.ownHand);
     const latest = await f.service.table(b, id);
     await f.service.leave(b, id, { requestId: rid(), revision: latest.revision });
-    const review = await f.service.coachGameReview(a, id, table.gameNo);
+    const review = await f.service.coaching.gameReview(a, id, table.gameNo);
     assert.equal(review.coverage, "coached-decisions-only");
     assert.equal(review.summaryScope, "page");
     assert.deepEqual(review.summary, {
@@ -381,7 +390,7 @@ export function registerConformance(
     assert(!JSON.stringify(review).includes('"hands"'));
     assert(!JSON.stringify(review).includes('"authSubject"'));
     await assert.rejects(
-      f.service.coachGameReview(spectator, id, table.gameNo),
+      f.service.coaching.gameReview(spectator, id, table.gameNo),
       isCode("REVIEW_UNAVAILABLE"),
     );
     for (const actor of [a, b]) {
@@ -390,11 +399,11 @@ export function registerConformance(
     }
     assert.equal((await f.service.table(a, id)).gameNo, table.gameNo + 1);
     assert.deepEqual(
-      (await f.service.coachGameReview(a, id, table.gameNo)).summary,
+      (await f.service.coaching.gameReview(a, id, table.gameNo)).summary,
       review.summary,
     );
     await assert.rejects(
-      f.service.coachGameReview(a, id, table.gameNo + 1),
+      f.service.coaching.gameReview(a, id, table.gameNo + 1),
       isCode("REVIEW_UNAVAILABLE"),
     );
     assert.deepEqual(
@@ -409,14 +418,14 @@ export function registerConformance(
       id = await activeTable(f);
     await testTier(f, a, "pro");
     const table = await f.service.table(a, id);
-    await f.service.coach(a, id, { requestId: rid(), revision: table.revision });
-    const entry = (await f.service.coachNotebook(a)).entries[0];
+    await f.service.coaching.advise(a, id, { requestId: rid(), revision: table.revision });
+    const entry = (await f.service.coaching.notebook(a)).entries[0];
     await f.store.transact(async (tx) => {
       const doc = (await tx.get<CoachAnalysisDoc>("coachAnalyses", entry.id))!;
       const { position, gameNo, decisionId, tableName, note, bookmarked, ...legacy } = doc;
       tx.set("coachAnalyses", doc.id, legacy);
     });
-    const legacy = (await f.service.coachNotebook(a)).entries[0];
+    const legacy = (await f.service.coaching.notebook(a)).entries[0];
     assert.deepEqual(legacy.ownHand, []);
     assert.equal(legacy.gameNo, null);
     assert.equal(legacy.chosenAction, null);
@@ -431,13 +440,13 @@ export function registerConformance(
         const doc = (await tx.get<TableDoc>("tables", id))!;
         tx.set("tables", id, { ...doc, ...change });
       });
-      assert.equal((await f.service.coachNotebook(a)).entries.length, 0);
+      assert.equal((await f.service.coaching.notebook(a)).entries.length, 0);
       await assert.rejects(
-        f.service.updateCoachNote(a, entry.id, { note: "No bypass" }),
+        f.service.coaching.updateNote(a, entry.id, { note: "No bypass" }),
         isCode("NOT_FOUND"),
       );
       await assert.rejects(
-        f.service.coachGameReview(a, id, table.gameNo),
+        f.service.coaching.gameReview(a, id, table.gameNo),
         isCode("COACH_CASUAL_ONLY"),
       );
     }
@@ -572,6 +581,12 @@ export function registerConformance(
     assert.equal(hidden.member.lastSeenAt, "");
     await f.service.updateMe(a, { settings: { showOnline: true } });
     await f.service.block(viewer, b, true);
+    await assert.rejects(f.service.table(viewer, tableId), isCode("NOT_FOUND"));
+    assert.equal(
+      (await f.service.tables(viewer, "public")).some((table) => table.id === tableId),
+      false,
+    );
+    assert.equal((await f.service.table(a, tableId)).id, tableId);
     assert.equal(
       (await f.service.memberProfile(viewer, a)).watchTableId,
       null,
@@ -639,7 +654,7 @@ export function registerConformance(
       isCode("RATING_NOT_ACTIVE"),
     );
     await assert.rejects(
-      f.service.createTournament(a, { ...input, size: 4, matchType: "rated" }),
+      f.service.tournaments.create(a, { ...input, size: 4, matchType: "rated" }),
       isCode("RATING_NOT_ACTIVE"),
     );
     assert.equal((await f.store.list("tables")).length, 0);
@@ -652,7 +667,7 @@ export function registerConformance(
       tx.set("tables", table.id, legacy);
     });
     assert.equal((await f.service.table(a, table.id)).matchType, "casual");
-    const event = await f.service.createTournament(a, { ...input, size: 4 });
+    const event = await f.service.tournaments.create(a, { ...input, size: 4 });
     assert.equal(event.matchType, "casual");
     assert.equal(
       (await f.service.memberProfile(a, a)).tournamentStats.played,
@@ -673,29 +688,62 @@ export function registerConformance(
       size: 4,
     };
     const created = await Promise.all([
-      f.service.createTournament(host, input),
-      f.service.createTournament(host, { ...input, name: "One club cup", entryFee: 0 }),
+      f.service.tournaments.create(host, input),
+      f.service.tournaments.create(host, { ...input, name: "One club cup", entryFee: 0 }),
     ]);
     assert.equal(created[0].id, created[1].id);
     assert.equal((await f.store.list("tournaments")).length, 1);
     assert(!Object.hasOwn(created[0], "creationFingerprint"));
     await assert.rejects(
-      f.service.createTournament(host, { ...input, size: 8 }),
+      f.service.tournaments.create(host, { ...input, size: 8 }),
       isCode("IDEMPOTENCY_CONFLICT"),
     );
     const rate = (await f.store.list<{ id: string; count: number }>("rateLimits")).find((value) =>
       value.id.startsWith(`${host}_tournament_`),
     );
     assert.equal(rate!.count, 1);
-    await f.service.cancelTournament(host, created[0].id);
-    const replay = await f.service.createTournament(host, input);
+    await f.service.tournaments.cancel(host, created[0].id);
+    const replay = await f.service.tournaments.create(host, input);
     assert.equal(replay.id, created[0].id);
     assert.equal(replay.status, "cancelled", "a retry must not recreate a cancelled registration");
-    assert.notEqual((await f.service.createTournament(other, input)).id, created[0].id);
+    assert.notEqual((await f.service.tournaments.create(other, input)).id, created[0].id);
     const { requestId: _key, ...legacy } = input;
     assert.notEqual(
-      (await f.service.createTournament(host, legacy)).id,
-      (await f.service.createTournament(host, legacy)).id,
+      (await f.service.tournaments.create(host, legacy)).id,
+      (await f.service.tournaments.create(host, legacy)).id,
+    );
+  });
+
+  test(`${label}: discovery finds older visible tables and tournaments beyond full hidden pages`, async (t) => {
+    const f = await fixture(t, 2);
+    const [viewer, host] = f.ids;
+    const options = {
+      name: "Discovery",
+      visibility: "public",
+      target: 61,
+      spectators: true,
+    } as const;
+    const table = await f.service.createTable(viewer, options);
+    const event = await f.service.tournaments.create(host, { ...options, size: 4 });
+    const tableDoc = (await f.store.get<TableDoc>("tables", table.id))!;
+    const tournamentDoc = (await f.store.get<TournamentDoc>("tournaments", event.id))!;
+    // Equal timestamps exercise the document-id tiebreaker across two full pages.
+    const updatedAt = "2026-11-21T18:00:00.000Z";
+    await f.store.transact(async (tx) => {
+      for (let i = 0; i < 201; i++) {
+        const id = `newer-${i}`;
+        tx.set("tables", id, { ...tableDoc, id, updatedAt, tournamentId: event.id });
+        tx.set("tournaments", id, { ...tournamentDoc, id, updatedAt, visibility: "private" });
+      }
+    });
+    for (const view of ["public", "mine"])
+      assert.deepEqual(
+        (await f.service.tables(viewer, view)).map((t) => t.id),
+        [table.id],
+      );
+    assert.deepEqual(
+      (await f.service.tournaments.list(viewer)).map((t) => t.id),
+      [event.id],
     );
   });
 
@@ -902,6 +950,9 @@ export function registerConformance(
       invite = await f.service.invite(a, privateTable.id, b);
     assert.equal((await f.service.social(b)).invites[0].id, invite.id);
     const joined = await f.service.respondInvite(b, invite.id, true);
+    assert.equal((await f.service.respondInvite(b, invite.id, true))?.revision, joined?.revision);
+    f.advance(2 * 86400000);
+    assert.equal((await f.service.respondInvite(b, invite.id, true))?.revision, joined?.revision);
     assert.equal(joined!.seat, "opp");
     const message = { requestId: rid(), text: "Hello from another account" };
     await f.service.sendMessage(a, privateTable.id, message);
@@ -984,15 +1035,15 @@ export function registerConformance(
   test(`${label}: tournament invitations are discoverable and cancelled registration stays final`, async (t) => {
     const f = await fixture(t),
       [host, joined, invited, stranger] = f.ids;
-    const event = await f.service.createTournament(host, {
+    const event = await f.service.tournaments.create(host, {
       name: "An evening cup",
       visibility: "private",
       size: 4,
       target: 61,
       spectators: true,
     });
-    await f.service.tournamentInvite(host, event.id, joined);
-    await f.service.tournamentInvite(host, event.id, invited);
+    await f.service.tournaments.invite(host, event.id, joined);
+    await f.service.tournaments.invite(host, event.id, invited);
     const inbox = (await f.service.social(invited)).tournamentInvites;
     assert.deepEqual(
       inbox.map((value) => value.id),
@@ -1002,14 +1053,19 @@ export function registerConformance(
     assert.equal(inbox[0].status, "registering");
     assert.deepEqual(inbox[0].rounds, []);
     assert.equal((await f.service.social(stranger)).tournamentInvites.length, 0);
-    await f.service.tournamentRegistration(joined, event.id, true);
+    await f.service.tournaments.setRegistration(joined, event.id, true);
     assert.equal((await f.service.social(joined)).tournamentInvites.length, 0);
-    await assert.rejects(f.service.cancelTournament(joined, event.id), isCode("FORBIDDEN"));
+    await assert.rejects(f.service.tournaments.cancel(joined, event.id), isCode("FORBIDDEN"));
     await f.service.block(invited, host, true);
+    await assert.rejects(f.service.tournaments.get(invited, event.id), isCode("NOT_FOUND"));
+    assert.equal(
+      (await f.service.tournaments.list(invited)).some((t) => t.id === event.id),
+      false,
+    );
     assert.equal((await f.service.social(invited)).tournamentInvites.length, 0);
     await f.service.block(invited, host, false);
     assert.equal((await f.service.social(invited)).tournamentInvites.length, 1);
-    const cancelled = await f.service.cancelTournament(host, event.id);
+    const cancelled = await f.service.tournaments.cancel(host, event.id);
     assert.equal(cancelled.status, "cancelled");
     assert.equal(cancelled.canStart, false);
     assert.equal(cancelled.canRegister, false);
@@ -1017,35 +1073,41 @@ export function registerConformance(
       cancelled.entrants.map((value) => value.id),
       [host, joined],
     );
-    assert.equal((await f.service.tournament(joined, event.id)).status, "cancelled");
-    assert.equal((await f.service.tournament(invited, event.id)).status, "cancelled");
+    assert.equal((await f.service.tournaments.get(joined, event.id)).status, "cancelled");
+    assert.equal((await f.service.tournaments.get(invited, event.id)).status, "cancelled");
     assert.equal((await f.service.social(invited)).tournamentInvites.length, 0);
-    assert.equal((await f.service.cancelTournament(host, event.id)).revision, cancelled.revision);
-    await assert.rejects(f.service.startTournament(host, event.id), isCode("REGISTRATION_CLOSED"));
+    assert.equal((await f.service.tournaments.cancel(host, event.id)).revision, cancelled.revision);
     await assert.rejects(
-      f.service.tournamentRegistration(invited, event.id, true),
+      f.service.tournaments.start(host, event.id),
       isCode("REGISTRATION_CLOSED"),
     );
-    await assert.rejects(f.service.tournamentInvite(host, event.id, stranger), isCode("FORBIDDEN"));
+    await assert.rejects(
+      f.service.tournaments.setRegistration(invited, event.id, true),
+      isCode("REGISTRATION_CLOSED"),
+    );
+    await assert.rejects(
+      f.service.tournaments.invite(host, event.id, stranger),
+      isCode("FORBIDDEN"),
+    );
   });
 
   test(`${label}: tournament start and cancellation cannot both win`, async (t) => {
     const f = await fixture(t),
       [host, ...guests] = f.ids;
-    const event = await f.service.createTournament(host, {
+    const event = await f.service.tournaments.create(host, {
       name: "One final decision",
       visibility: "public",
       size: 4,
       target: 61,
       spectators: true,
     });
-    for (const guest of guests) await f.service.tournamentRegistration(guest, event.id, true);
+    for (const guest of guests) await f.service.tournaments.setRegistration(guest, event.id, true);
     const results = await Promise.allSettled([
-      f.service.startTournament(host, event.id),
-      f.service.cancelTournament(host, event.id),
+      f.service.tournaments.start(host, event.id),
+      f.service.tournaments.cancel(host, event.id),
     ]);
     assert.equal(results.filter((value) => value.status === "fulfilled").length, 1);
-    const final = await f.service.tournament(host, event.id);
+    const final = await f.service.tournaments.get(host, event.id);
     assert.ok(final.status === "running" || final.status === "cancelled");
     assert.equal(final.rounds.length, final.status === "running" ? 1 : 0);
     assert.equal(
@@ -1058,7 +1120,7 @@ export function registerConformance(
     const f = await fixture(t, 5),
       [a, b, c, d, stranger] = f.ids;
     await assert.rejects(
-      f.service.createTournament(a, {
+      f.service.tournaments.create(a, {
         name: "No paid entries",
         visibility: "public",
         size: 4,
@@ -1068,20 +1130,20 @@ export function registerConformance(
       } as any),
       isCode("PAID_ENTRY_UNAVAILABLE"),
     );
-    const tournament = await f.service.createTournament(a, {
+    const tournament = await f.service.tournaments.create(a, {
       name: "Free club cup",
       visibility: "private",
       size: 4,
       target: 61,
       spectators: true,
     });
-    await assert.rejects(f.service.tournament(stranger, tournament.id), isCode("NOT_FOUND"));
+    await assert.rejects(f.service.tournaments.get(stranger, tournament.id), isCode("NOT_FOUND"));
     for (const player of [b, c, d]) {
-      await f.service.tournamentInvite(a, tournament.id, player);
-      await f.service.tournamentRegistration(player, tournament.id, true);
+      await f.service.tournaments.invite(a, tournament.id, player);
+      await f.service.tournaments.setRegistration(player, tournament.id, true);
     }
-    await assert.rejects(f.service.startTournament(b, tournament.id), isCode("FORBIDDEN"));
-    const started = await f.service.startTournament(a, tournament.id);
+    await assert.rejects(f.service.tournaments.start(b, tournament.id), isCode("FORBIDDEN"));
+    const started = await f.service.tournaments.start(a, tournament.id);
     assert.equal(started.rounds[0].length, 2);
     assert.equal(started.entryFee, 0);
     assert.equal(started.matchType, "casual");
@@ -1101,25 +1163,25 @@ export function registerConformance(
       "private achievements do not reveal hidden events",
     );
     await assert.rejects(
-      f.service.cancelTournament(a, tournament.id),
+      f.service.tournaments.cancel(a, tournament.id),
       isCode("TOURNAMENT_STARTED"),
     );
-    await f.service.startTournament(a, tournament.id);
-    assert.equal((await f.service.tournament(a, tournament.id)).rounds[0].length, 2);
+    await f.service.tournaments.start(a, tournament.id);
+    assert.equal((await f.service.tournaments.get(a, tournament.id)).rounds[0].length, 2);
     await Promise.all(
       started.rounds[0].map((match) =>
         f.service.leave(match.players[0].id, match.tableId, { requestId: rid() }),
       ),
     );
-    const final = await f.service.tournament(a, tournament.id);
+    const final = await f.service.tournaments.get(a, tournament.id);
     assert.equal(final.rounds.length, 2);
     assert.equal(final.rounds[1].length, 1);
     const match = final.rounds[1][0];
     await f.service.leave(match.players[0].id, match.tableId, { requestId: rid() });
-    const done = await f.service.tournament(a, tournament.id);
+    const done = await f.service.tournaments.get(a, tournament.id);
     assert.equal(done.status, "complete");
     await assert.rejects(
-      f.service.cancelTournament(a, tournament.id),
+      f.service.tournaments.cancel(a, tournament.id),
       isCode("TOURNAMENT_STARTED"),
     );
     assert.equal(done.champion!.id, match.players[1].id);

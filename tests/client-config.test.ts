@@ -321,21 +321,38 @@ test("API authorization expiry also invokes recovery, while forbidden does not",
   }
 });
 
-test("API request follows caller cancellation and handles empty responses", async () => {
+test("cancelling a stalled token acquisition never sends a request", async () => {
   const controller = new AbortController();
+  let tokens = 0;
+  const api = new ClubApi("", async () => {
+    tokens++;
+    return new Promise<string>(() => {});
+  }, async () => assert.fail("cancelled request reached the transport"));
+  const request = api.request("/api/me", { signal: controller.signal });
   controller.abort();
-  const api = new ClubApi(
-    "",
-    async () => "token",
-    async (_url, options) => {
-      assert.equal(options?.signal?.aborted, true);
-      return new Response(null, { status: 204 });
-    },
-  );
-  assert.equal(
-    await api.request("/api/friends/one", { method: "DELETE", signal: controller.signal }),
-    null,
-  );
+  await assert.rejects(request, { code: "connection_timeout" });
+  await assert.rejects(api.request("/api/me", { signal: controller.signal }), { code: "connection_timeout" });
+  assert.equal(tokens, 1);
+});
+
+test("a successful empty response returns null", async () => {
+  const api = new ClubApi("", async () => "token", async () => new Response(null, { status: 204 }));
+  assert.equal(await api.request("/api/friends/one", { method: "DELETE" }), null);
+});
+
+test("the local Android export limit directs members to their browser export", async () => {
+  const api = new ClubApi("", async () => "token", async () => {
+    throw Object.assign(new Error("Response too large"), { code: "response_too_large" });
+  });
+  await assert.rejects(api.request("/api/me/export"), { code: "response_too_large", message: /Export my data/ });
+});
+
+test("the request deadline includes time spent waiting for an access token", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const api = new ClubApi("", () => new Promise<string>(() => {}), async () => assert.fail());
+  const request = api.request("/api/me");
+  t.mock.timers.tick(15000);
+  await assert.rejects(request, { code: "connection_timeout" });
 });
 
 test("successful incomplete or null JSON responses never become typed null screen data", async () => {

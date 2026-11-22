@@ -57,7 +57,7 @@ All `/api` routes require a bearer token. `/healthz` is public. Development iden
 | `GET /api/tables/:id/chat`              | `{messages}`; latest 100 messages, chronological order                                |
 | `POST /api/tables/:id/chat`             | `{requestId,text}` → message                                                          |
 | `POST /api/tables/:id/invites`          | `{memberId}`; host only                                                               |
-| `POST /api/invites/:id/respond`         | `{accept:boolean}` → snapshot or null                                                 |
+| `POST /api/invites/:id/respond`         | Accept returns the current table snapshot. Decline returns HTTP 204.                  |
 | `GET /api/history`                      | `{history}`; latest 50 personal results                                               |
 | `POST /api/reports`                     | `{memberId,tableId?,reason}` → report ID; reports are not publicly readable           |
 | `GET /api/tournaments`                  | `{tournaments}` filtered by access                                                    |

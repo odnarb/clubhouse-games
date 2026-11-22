@@ -5,7 +5,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 function Assert-Infra([bool]$Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
-$files = @(Get-ChildItem -LiteralPath (Join-Path $root 'scripts/gcp'),(Join-Path $root 'scripts/auth0'),(Join-Path $root 'scripts/dev'),$PSScriptRoot -Filter '*.ps1' -File)
+$files = @(Get-ChildItem -LiteralPath (Join-Path $root 'scripts'),(Join-Path $root 'scripts/gcp'),(Join-Path $root 'scripts/auth0'),(Join-Path $root 'scripts/dev'),$PSScriptRoot -Filter '*.ps1' -File)
 foreach ($file in $files) {
   $tokens=$null; $parseErrors=$null
   $null=[System.Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$tokens,[ref]$parseErrors)

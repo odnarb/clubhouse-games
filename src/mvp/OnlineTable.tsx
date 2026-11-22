@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, Me, Member, TableAction, TableSnapshot } from "../../shared/protocol";
-import type { Player } from "../game/engine";
+import { other, type Player } from "../game/engine";
 import { cardName } from "../game/cards";
 import { Board } from "../fireside/Board";
 import { PlayingCard } from "../fireside/cards";
@@ -15,10 +15,10 @@ import {
   IconSend,
   IconSliders as IconSettings,
 } from "../fireside/icons";
-import { ApiFailure, ClubApi, failureMessage, requestId } from "./api";
+import { ApiFailure, ClubApi, requestId } from "./api";
 import { ClubDialog, Empty, ErrorNotice, Initials, timeLabel, useRemote } from "./ui";
+import { useRetryableAction } from "./useRetryableAction";
 
-const opposite = (seat: Player): Player => (seat === "you" ? "opp" : "you");
 export const newerTable = (previous: TableSnapshot | null, next: TableSnapshot) =>
   previous && previous.id === next.id && previous.revision > next.revision ? previous : next;
 
@@ -43,6 +43,7 @@ export function OnlineTable({
   );
   const remote = useRemote(load, 1500, newerTable);
   const table = remote.data;
+  const [sheet, setSheet] = useState<"chat" | "menu" | null>(null);
   const loadChat = useCallback(
     (signal: AbortSignal) =>
       api.request<{ messages: ChatMessage[] }>(`/api/tables/${encodeURIComponent(id)}/chat`, {
@@ -50,15 +51,16 @@ export function OnlineTable({
       }),
     [api, id],
   );
-  const chat = useRemote(loadChat, 2500);
+  const chatOpen = sheet === "chat";
+  const chat = useRemote(
+    table && (chatOpen || me.settings.sound) ? loadChat : null,
+    chatOpen ? 2500 : 12000,
+  );
   const [selected, setSelected] = useState<string[]>([]);
-  const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  const retry = useRef<(() => Promise<void>) | null>(null);
-  const [sheet, setSheet] = useState<"chat" | "menu" | null>(null);
+  const operation = useRetryableAction();
+  const { busy: pending, error: failure } = operation;
   const [coachOpen, setCoachOpen] = useState(false);
-  const [inviteId, setInviteId] = useState("");
-  const [friends, setFriends] = useState<Member[]>([]);
+  const [menuError, setMenuError] = useState<string | null>(null);
   const game = table?.game;
   useGameSounds(
     table
@@ -112,41 +114,23 @@ export function OnlineTable({
   useEffect(() => {
     setSelected([]);
   }, [game?.hand, game?.phase, id]);
-  useEffect(() => {
-    if (sheet !== "menu") return;
-    void api
-      .request<{ friends: Member[] }>("/api/social")
-      .then((result) => setFriends(result.friends))
-      .catch(() => {});
-  }, [sheet, api]);
   const perform = (path: string, body: unknown, leave = false) => {
-    const execute = async () => {
-      setPending(true);
-      setFailure(null);
-      try {
-        const result = await api.request<TableSnapshot>(path, { method: "POST", body });
+    void operation.run(
+      async () => {
+        try {
+          return await api.request<TableSnapshot>(path, { method: "POST", body });
+        } catch (error) {
+          if (error instanceof ApiFailure && error.status === 409) remote.refresh();
+          throw error;
+        }
+      },
+      (result) => {
         remote.setData((previous) => newerTable(previous, result));
         setSelected([]);
-        retry.current = null;
         onProfileChange();
         if (leave) onBack();
-      } catch (error) {
-        if (error instanceof ApiFailure && error.status === 409) {
-          retry.current = null;
-          remote.refresh();
-          setFailure(
-            "The table changed while you were choosing. Check the latest cards and try again.",
-          );
-        } else {
-          retry.current = execute;
-          setFailure(failureMessage(error));
-        }
-      } finally {
-        setPending(false);
-      }
-    };
-    retry.current = execute;
-    void execute();
+      },
+    );
   };
   const action = (value: TableAction) => {
     if (!table || pending) return;
@@ -176,7 +160,7 @@ export function OnlineTable({
     );
   const seat = table.seat;
   const own = seat ?? "you";
-  const rival = opposite(own);
+  const rival = other(own);
   const can = (name: string) =>
     !pending &&
     !remote.error &&
@@ -272,11 +256,9 @@ export function OnlineTable({
             message={failure ?? remote.error}
             onRetry={
               failure
-                ? retry.current
-                  ? () => {
-                      void retry.current?.();
-                    }
-                  : remote.refresh
+                ? operation.canRetry
+                  ? () => void operation.retry()
+                  : undefined
                 : remote.refresh
             }
           />
@@ -496,51 +478,8 @@ export function OnlineTable({
           <button className="fs-btn" onClick={() => setSheet("chat")}>
             <IconChat /> Open table chat
           </button>
-          {seat && table.status === "waiting" && (
-            <form
-              className="club-form"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                setPending(true);
-                setFailure(null);
-                try {
-                  await api.request(`/api/tables/${id}/invites`, {
-                    method: "POST",
-                    body: { memberId: inviteId },
-                  });
-                  setInviteId("");
-                  setSheet(null);
-                } catch (error) {
-                  setFailure(failureMessage(error));
-                } finally {
-                  setPending(false);
-                }
-              }}
-            >
-              <label>
-                Invite a friend
-                <select
-                  value={inviteId}
-                  onChange={(event) => setInviteId(event.target.value)}
-                  required
-                >
-                  <option value="">Choose a friend</option>
-                  {friends
-                    .filter(
-                      (friend) =>
-                        friend.id !== table.players.you?.id && friend.id !== table.players.opp?.id,
-                    )
-                    .map((friend) => (
-                      <option key={friend.id} value={friend.id}>
-                        {friend.displayName}
-                      </option>
-                    ))}
-                </select>
-              </label>
-              <button className="fs-btn" disabled={pending || !inviteId}>
-                Send invitation
-              </button>
-            </form>
+          {table.hostId === me.member.id && !table.tournamentId && table.status === "waiting" && (
+            <TableInvitation api={api} table={table} onSent={() => setSheet(null)} />
           )}
           <p className="club-muted">
             {table.spectators
@@ -557,7 +496,7 @@ export function OnlineTable({
               onClick={() => {
                 void navigator.clipboard
                   .writeText(table.id)
-                  .catch(() => setFailure("Select and copy the table code above."));
+                  .catch(() => setMenuError("Select and copy the table code above."));
               }}
             >
               Copy table code
@@ -581,10 +520,78 @@ export function OnlineTable({
               Leave table{game?.phase !== "game-over" && game ? " and forfeit" : ""}
             </button>
           )}
-          <ErrorNotice message={failure} />
+          <ErrorNotice
+            message={failure ?? menuError}
+            onRetry={operation.canRetry ? () => void operation.retry() : undefined}
+          />
         </ClubDialog>
       )}
     </section>
+  );
+}
+
+function TableInvitation({
+  api,
+  table,
+  onSent,
+}: {
+  api: ClubApi;
+  table: TableSnapshot;
+  onSent: () => void;
+}) {
+  const [friendId, setFriendId] = useState("");
+  const load = useCallback(
+    (signal: AbortSignal) => api.request<{ friends: Member[] }>("/api/social", { signal }),
+    [api],
+  );
+  const friends = useRemote(load, 30000);
+  const operation = useRetryableAction();
+  return (
+    <form
+      className="club-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (friendId)
+          void operation.run(
+            () =>
+              api.request(`/api/tables/${table.id}/invites`, {
+                method: "POST",
+                body: { memberId: friendId },
+              }),
+            onSent,
+          );
+      }}
+    >
+      <label>
+        Invite a friend
+        <select
+          value={friendId}
+          required
+          disabled={operation.busy}
+          onChange={(event) => {
+            setFriendId(event.target.value);
+            operation.clear();
+          }}
+        >
+          <option value="">Choose a friend</option>
+          {friends.data?.friends
+            .filter(
+              (friend) =>
+                friend.id !== table.players.you?.id && friend.id !== table.players.opp?.id,
+            )
+            .map((friend) => (
+              <option key={friend.id} value={friend.id}>
+                {friend.displayName}
+              </option>
+            ))}
+        </select>
+      </label>
+      <ErrorNotice message={operation.error} />
+      <ErrorNotice message={friends.error} onRetry={friends.refresh} />
+      <button className="fs-btn" disabled={operation.busy || !friendId}>
+        Send invitation
+      </button>
+    </form>
   );
 }
 
@@ -602,30 +609,11 @@ function TableChat({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [failedMessage, setFailedMessage] = useState<{ requestId: string; text: string } | null>(
-    null,
-  );
+  const operation = useRetryableAction();
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
   }, [remote.data?.messages.at(-1)?.id]);
-  const send = async (payload: { requestId: string; text: string }) => {
-    setPending(true);
-    setError(null);
-    try {
-      await api.request(`/api/tables/${table.id}/chat`, { method: "POST", body: payload });
-      setDraft("");
-      setFailedMessage(null);
-      remote.refresh();
-    } catch (failure) {
-      setFailedMessage(payload);
-      setError(failureMessage(failure));
-    } finally {
-      setPending(false);
-    }
-  };
   return (
     <ClubDialog
       title="Table talk"
@@ -635,8 +623,15 @@ function TableChat({
           className="club-composer"
           onSubmit={(event) => {
             event.preventDefault();
-            if (draft.trim() && !pending && !failedMessage)
-              void send({ requestId: requestId(), text: draft.trim() });
+            if (!draft.trim() || operation.busy || operation.canRetry) return;
+            const body = { requestId: requestId(), text: draft.trim() };
+            void operation.run(
+              () => api.request(`/api/tables/${table.id}/chat`, { method: "POST", body }),
+              () => {
+                setDraft("");
+                remote.refresh();
+              },
+            );
           }}
         >
           <input
@@ -644,14 +639,17 @@ function TableChat({
             placeholder="Message the table…"
             value={draft}
             maxLength={240}
-            onChange={(event) => setDraft(event.target.value)}
-            disabled={pending || Boolean(failedMessage)}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              operation.clear();
+            }}
+            disabled={operation.busy || operation.canRetry}
             enterKeyHint="send"
           />
           <button
             className="fs-btn"
             aria-label="Send message"
-            disabled={pending || !draft.trim() || Boolean(failedMessage)}
+            disabled={operation.busy || !draft.trim() || operation.canRetry}
           >
             <IconSend />
           </button>
@@ -659,21 +657,21 @@ function TableChat({
       }
     >
       <ErrorNotice
-        message={error ?? remote.error}
+        message={operation.error ?? remote.error}
         onRetry={
-          failedMessage
-            ? () => {
-                void send(failedMessage);
-              }
+          operation.error
+            ? operation.canRetry
+              ? () => void operation.retry()
+              : undefined
             : remote.refresh
         }
       />
-      {failedMessage && (
+      {operation.canRetry && (
         <button
           className="club-text-button"
           onClick={() => {
-            setFailedMessage(null);
-            setError(null);
+            setDraft("");
+            operation.clear();
           }}
         >
           Discard unsent message

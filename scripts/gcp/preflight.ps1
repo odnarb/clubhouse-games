@@ -4,7 +4,7 @@ param([Parameter(Mandatory)][string]$ProjectId, [string]$Region='us-central1', [
 Set-GcpContext $ProjectId $Region $ImpersonateServiceAccount $true
 foreach ($tool in 'node','npm','docker','gcloud') { $command = Get-Command $tool -ErrorAction Stop; Write-Host "$tool found: $($command.Source)" }
 $nodeVersion = & node --version
-if ([int]((& node -p 'process.versions.node.split(".")[0]')) -lt 22) { throw 'Node 22+ is required.' }
+if ([version](& node -p 'process.versions.node') -lt [version]'22.12.0') { throw 'Node 22.12 or newer is required.' }
 Write-Host "Node: $nodeVersion"
 Invoke-LocalCommand 'docker' @('info','--format','{{.ServerVersion}}') -Execute
 $project = Read-GcpValue @('projects','describe',$ProjectId,'--format=value(projectId)')

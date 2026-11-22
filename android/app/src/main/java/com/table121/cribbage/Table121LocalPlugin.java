@@ -7,11 +7,6 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -81,45 +76,15 @@ public class Table121LocalPlugin extends Plugin {
     }
 
     private void perform(PluginCall call, String origin, String path, String method, String token, String body) {
-        HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) URI.create(origin + path).toURL().openConnection(java.net.Proxy.NO_PROXY);
-            connection.setConnectTimeout(8000);
-            connection.setReadTimeout(12000);
-            connection.setInstanceFollowRedirects(false);
-            connection.setUseCaches(false);
-            connection.setRequestMethod(method);
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("Accept-Encoding", "identity");
-            // Local dev proxies can close their upstream connection between polls.
-            // Avoid reusing an idle pooled socket for authoritative game requests.
-            connection.setRequestProperty("Connection", "close");
-            if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
-            if (body != null) {
-                byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-                connection.setRequestProperty("Content-Type", "application/json");
-                connection.setDoOutput(true);
-                connection.setFixedLengthStreamingMode(bytes.length);
-                try (java.io.OutputStream output = connection.getOutputStream()) { output.write(bytes); }
-            }
-            int status = connection.getResponseCode();
-            if (status >= 300 && status < 400) throw new IllegalStateException("Local API redirects are not allowed.");
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            InputStream stream = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-            if (stream != null) try (InputStream input = stream) {
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    if (output.size() + read > 4 * 1024 * 1024) throw new IllegalStateException("Response too large.");
-                    output.write(buffer, 0, read);
-                }
-            }
+            LocalServerHttp.Response response = LocalServerHttp.request(origin, path, method, token, body);
             JSObject result = new JSObject();
-            result.put("status", status);
-            result.put("body", output.toString(StandardCharsets.UTF_8.name()));
+            result.put("status", response.status());
+            result.put("body", response.body());
             call.resolve(result);
+        } catch (LocalServerHttp.ResponseTooLarge error) {
+            call.reject("The local server response exceeds 4 MiB.", "response_too_large", error);
         } catch (Exception error) { call.reject("Cannot reach the local clubhouse. Check Wi-Fi and the server address.", error); }
-        finally { if (connection != null) connection.disconnect(); }
     }
 
     @Override protected void handleOnDestroy() { requests.shutdownNow(); }

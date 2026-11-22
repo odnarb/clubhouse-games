@@ -38,3 +38,17 @@ export function requestId(value: unknown): string {
   );
   return value;
 }
+
+export const validateId = (id: string) => {
+  requireThat(
+    typeof id === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(id),
+    400,
+    "INVALID_ID",
+    "Invalid identifier.",
+  );
+  return id;
+};
+export const bool = (v: unknown, label: string) => {
+  requireThat(typeof v === "boolean", 400, "INVALID_INPUT", `${label} must be true or false.`);
+  return v;
+};

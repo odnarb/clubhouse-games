@@ -105,16 +105,16 @@ export function createApp(
   );
   app.get(
     "/api/coach",
-    wrap(async (_req, res) => service.coachUsage(actor(res))),
+    wrap(async (_req, res) => service.coaching.usage(actor(res))),
   );
   app.post(
     "/api/tables/:id/coach",
-    wrap(async (req, res) => service.coach(actor(res), id(req), body(req))),
+    wrap(async (req, res) => service.coaching.advise(actor(res), id(req), body(req))),
   );
   app.get(
     "/api/coach/notebook",
     wrap(async (req, res) =>
-      service.coachNotebook(actor(res), {
+      service.coaching.notebook(actor(res), {
         cursor: req.query.cursor,
         limit: req.query.limit,
         bookmarked: req.query.bookmarked,
@@ -123,12 +123,12 @@ export function createApp(
   );
   app.patch(
     "/api/coach/notebook/:id",
-    wrap(async (req, res) => service.updateCoachNote(actor(res), id(req), body(req))),
+    wrap(async (req, res) => service.coaching.updateNote(actor(res), id(req), body(req))),
   );
   app.get(
     "/api/coach/review/:id/:gameNo",
     wrap(async (req, res) =>
-      service.coachGameReview(actor(res), id(req), req.params.gameNo, {
+      service.coaching.gameReview(actor(res), id(req), req.params.gameNo, {
         cursor: req.query.cursor,
         limit: req.query.limit,
       }),
@@ -236,7 +236,9 @@ export function createApp(
     wrap(async (req, res) => {
       const input = body(req);
       requireThat(typeof input.accept === "boolean", 400, "INVALID_INPUT", "Specify accept.");
-      return service.respondInvite(actor(res), id(req), input.accept);
+      const table = await service.respondInvite(actor(res), id(req), input.accept);
+      if (table === null) return res.status(204).end();
+      return table;
     }),
   );
   app.get(
@@ -249,35 +251,35 @@ export function createApp(
   );
   app.get(
     "/api/tournaments",
-    wrap(async (_req, res) => ({ tournaments: await service.tournaments(actor(res)) })),
+    wrap(async (_req, res) => ({ tournaments: await service.tournaments.list(actor(res)) })),
   );
   app.post(
     "/api/tournaments",
-    wrap(async (req, res) => service.createTournament(actor(res), body(req))),
+    wrap(async (req, res) => service.tournaments.create(actor(res), body(req))),
   );
   app.get(
     "/api/tournaments/:id",
-    wrap(async (req, res) => service.tournament(actor(res), id(req))),
+    wrap(async (req, res) => service.tournaments.get(actor(res), id(req))),
   );
   app.post(
     "/api/tournaments/:id/register",
-    wrap(async (req, res) => service.tournamentRegistration(actor(res), id(req), true)),
+    wrap(async (req, res) => service.tournaments.setRegistration(actor(res), id(req), true)),
   );
   app.post(
     "/api/tournaments/:id/withdraw",
-    wrap(async (req, res) => service.tournamentRegistration(actor(res), id(req), false)),
+    wrap(async (req, res) => service.tournaments.setRegistration(actor(res), id(req), false)),
   );
   app.post(
     "/api/tournaments/:id/cancel",
-    wrap(async (req, res) => service.cancelTournament(actor(res), id(req))),
+    wrap(async (req, res) => service.tournaments.cancel(actor(res), id(req))),
   );
   app.post(
     "/api/tournaments/:id/start",
-    wrap(async (req, res) => service.startTournament(actor(res), id(req))),
+    wrap(async (req, res) => service.tournaments.start(actor(res), id(req))),
   );
   app.post(
     "/api/tournaments/:id/invites",
-    wrap(async (req, res) => service.tournamentInvite(actor(res), id(req), body(req).memberId)),
+    wrap(async (req, res) => service.tournaments.invite(actor(res), id(req), body(req).memberId)),
   );
   app.use("/api", (_req, res) =>
     res.status(404).json({
@@ -304,8 +306,8 @@ export function createApp(
       res.sendFile(path.join(dist, "index.html"));
     });
   }
-  const onError: ErrorRequestHandler = (error, _req, res, _next) => {
-    if (res.headersSent) return;
+  const onError: ErrorRequestHandler = (error, _req, res, next) => {
+    if (res.headersSent) return next(error);
     const known = error instanceof ApiFailure;
     const status = known
       ? error.status

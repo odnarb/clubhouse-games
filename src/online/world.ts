@@ -276,17 +276,38 @@ function tick() {
 }
 
 let clock = 0
+let activeViews = 0
 function flushWhenHidden() {
   if (document.visibilityState === 'hidden') flushWorld()
 }
+function flushWhenInactive(event: Event) {
+  if ((event as CustomEvent<boolean>).detail === false) flushWorld()
+}
 export function startWorld() {
-  if (clock) return
-  window.addEventListener('pagehide', flushWorld)
-  document.addEventListener('visibilitychange', flushWhenHidden)
-  clock = window.setInterval(tick, 250)
-  resumePendingWork()
-  tick()
-  scheduleStory()
+  if (++activeViews === 1) {
+    window.addEventListener('pagehide', flushWorld)
+    window.addEventListener('table121:app-active', flushWhenInactive)
+    document.addEventListener('visibilitychange', flushWhenHidden)
+    clock = window.setInterval(tick, 250)
+    resumePendingWork()
+    tick()
+    scheduleStory()
+    flushWorld()
+  }
+  return () => {
+    if (--activeViews === 0) stopWorld()
+  }
+}
+
+function stopWorld() {
+  window.clearInterval(clock)
+  clock = 0
+  timers.forEach((timer) => window.clearTimeout(timer))
+  timers.clear()
+  pending.clear()
+  window.removeEventListener('pagehide', flushWorld)
+  window.removeEventListener('table121:app-active', flushWhenInactive)
+  document.removeEventListener('visibilitychange', flushWhenHidden)
   flushWorld()
 }
 
@@ -320,15 +341,7 @@ function scheduleStory() {
   later(38000, inviteFromMargaret)
 }
 
-if (import.meta.hot) {
-  import.meta.hot.dispose(() => {
-    flushWorld()
-    window.clearInterval(clock)
-    timers.forEach((timer) => window.clearTimeout(timer))
-    window.removeEventListener('pagehide', flushWorld)
-    document.removeEventListener('visibilitychange', flushWhenHidden)
-  })
-}
+if (import.meta.hot) import.meta.hot.dispose(stopWorld)
 
 // ---------------------------------------------------------------- gameplay
 
@@ -874,7 +887,7 @@ export function resetDemo() {
   // Reset must reach disk before an immediate native close or error-boundary reload.
   flushWorld()
   listeners.forEach((listener) => listener())
-  scheduleStory()
+  if (clock) scheduleStory()
 }
 
 // ---------------------------------------------------------------- seed

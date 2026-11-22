@@ -29,7 +29,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'server-dist/function.mjs') -Destination (Join-Path $stage 'function.mjs') -Force
     # npm lockfiles have a packages[""] key, which Windows PowerShell's JSON
     # conversion cannot represent. Read only the needed locked versions in Node.
-    $dependencyJson = & node -p "JSON.stringify(Object.fromEntries(['@google-cloud/functions-framework','@google-cloud/firestore','express','jose'].map(name => [name, require('./package-lock.json').packages['node_modules/' + name].version])))"
+    $dependencyJson = & node -p "JSON.stringify(Object.fromEntries(['@google-cloud/functions-framework','@google-cloud/firestore'].map(name => [name, require('./package-lock.json').packages['node_modules/' + name].version])))"
     if ($LASTEXITCODE -ne 0) { throw 'Required locked Function dependencies are missing. Run npm ci first.' }
     $dependencies = $dependencyJson | ConvertFrom-Json
     $manifest = [ordered]@{ name='table121-maintenance'; version='0.1.0'; private=$true; type='module'; main='function.mjs'; engines=@{node='22'}; scripts=@{start='functions-framework --target=maintenance'}; dependencies=$dependencies }
@@ -37,7 +37,7 @@ try {
     if ($rootManifest.PSObject.Properties.Name -contains 'overrides') { $manifest.overrides = $rootManifest.overrides }
     $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $stage 'package.json') -Encoding UTF8
     Copy-Item -LiteralPath (Join-Path $root 'package-lock.json') -Destination (Join-Path $stage 'package-lock.json') -Force
-    @('**','!function.mjs','!package.json','!package-lock.json','!.gcloudignore') | Set-Content -LiteralPath (Join-Path $stage '.gcloudignore') -Encoding UTF8
+    [IO.File]::WriteAllLines((Join-Path $stage '.gcloudignore'), [string[]]@('**','!function.mjs','!package.json','!package-lock.json','!.gcloudignore'), [Text.UTF8Encoding]::new($false))
     $functionEnv | ConvertTo-Json | Set-Content -LiteralPath $envPath -Encoding UTF8
     if (-not $NpmCliPath) {
       $npmPath = (Get-Command npm -ErrorAction Stop).Source

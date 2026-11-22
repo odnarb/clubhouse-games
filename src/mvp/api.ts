@@ -32,9 +32,22 @@ export class ClubApi {
     const timer = setTimeout(() => controller.abort(), 15000);
     const abort = () => controller.abort();
     signal?.addEventListener("abort", abort, { once: true });
-    if (signal?.aborted) controller.abort();
     try {
-      const token = await this.token();
+      if (signal?.aborted) controller.abort();
+      controller.signal.throwIfAborted();
+      // Token acquisition can outlive a navigation or a disconnected identity provider.
+      let cancelTokenWait: (() => void) | undefined;
+      const cancelled = new Promise<never>((_, reject) => {
+        cancelTokenWait = () => reject(controller.signal.reason);
+        controller.signal.addEventListener("abort", cancelTokenWait, { once: true });
+      });
+      let token: string;
+      try {
+        token = await Promise.race([this.token(), cancelled]);
+      } finally {
+        if (cancelTokenWait) controller.signal.removeEventListener("abort", cancelTokenWait);
+      }
+      controller.signal.throwIfAborted();
       const transport = localConnectionState().available ? localNativeFetch : this.transport;
       const response = await transport(`${this.base}${path}`, {
         method,
@@ -81,6 +94,11 @@ export class ClubApi {
       if (error instanceof ApiFailure) {
         if (error.status === 401) this.onUnauthorized?.();
         throw error;
+      }
+      if (error && typeof error === "object" && "code" in error && error.code === "response_too_large") {
+        throw new ApiFailure(0, "response_too_large", path === "/api/me/export"
+          ? "Your export is larger than 4 MiB. Open Settings on the PC's LAN site with the same test name and select Export my data."
+          : "This response is larger than the local Android app's 4 MiB limit.");
       }
       const authCode =
         error && typeof error === "object" && "error" in error ? String(error.error) : "";

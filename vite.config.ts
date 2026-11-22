@@ -2,7 +2,8 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
-import { localDownloads } from "./scripts/dev/downloads";
+import { Agent } from "node:http";
+import { localDownloads } from "./build-tools/downloads.ts";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -12,7 +13,12 @@ export default defineConfig(({ mode }) => {
   if (!Number.isInteger(apiPort) || apiPort < 1 || apiPort > 65535) {
     throw new Error("TABLE121_API_PORT must be between 1 and 65535.");
   }
-  const localApi = { target: `http://127.0.0.1:${apiPort}`, changeOrigin: false };
+  const localApi = {
+    target: `http://127.0.0.1:${apiPort}`,
+    changeOrigin: false,
+    agent: new Agent({ keepAlive: true }),
+    headers: { connection: "keep-alive" },
+  };
   return {
     base: "./",
     plugins: [react(), tailwindcss(), localDownloads(process.cwd(), localLan)],
@@ -24,6 +30,8 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       // Keep the API and Firestore emulator on loopback; phones reach only this web origin.
       proxy: localAuth ? { "/api": localApi, "/healthz": localApi } : undefined,
+      // APK aliases are served by localDownloads. Keep backups, logs and signing data off Wi-Fi.
+      fs: { allow: ["index.html", "src", "shared", "public", "node_modules"] },
       watch: { ignored: ["**/.cache/**", "**/android/**", "**/artifacts/**", "**/.npm-cache/**"] },
     },
     preview: { host: "127.0.0.1", port: 5173, strictPort: true },

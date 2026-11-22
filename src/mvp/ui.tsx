@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { IconX } from "../fireside/icons";
-import { failureMessage } from "./api";
+import { ApiFailure, failureMessage } from "./api";
 
 export function useRemote<T>(
-  load: (signal: AbortSignal) => Promise<T>,
+  load: ((signal: AbortSignal) => Promise<T>) | null,
   interval = 5000,
   merge?: (previous: T | null, next: T) => T,
 ) {
@@ -12,16 +12,22 @@ export function useRemote<T>(
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
   const mergeRef = useRef(merge);
-  const loadRef = useRef(load);
+  const [currentLoad, setCurrentLoad] = useState(() => load);
+  if (currentLoad !== load) {
+    // A changed query or account must not render the previous response, even for one frame.
+    setCurrentLoad(() => load);
+    setData(null);
+    setError(null);
+    setLoading(true);
+  }
   mergeRef.current = merge;
   const refresh = useCallback(() => setTick((value) => value + 1), []);
   useEffect(() => {
-    setLoading(true);
-    if (loadRef.current !== load) {
-      setData(null);
-      setError(null);
-      loadRef.current = load;
+    if (!load) {
+      setLoading(false);
+      return;
     }
+    setLoading(true);
     let live = true;
     let busy = false;
     const controller = new AbortController();
@@ -35,7 +41,11 @@ export function useRemote<T>(
           setError(null);
         }
       } catch (failure) {
-        if (live) setError(failureMessage(failure));
+        if (live) {
+          if (failure instanceof ApiFailure && [401, 403, 404, 410].includes(failure.status))
+            setData(null);
+          setError(failureMessage(failure));
+        }
       } finally {
         busy = false;
         if (live) setLoading(false);

@@ -25,7 +25,7 @@ import {
   IconUser,
 } from "../fireside/icons";
 import { ClubApi } from "./api";
-import { Profile as AccountSettings } from "./screens";
+import { AccountSettings } from "./screens";
 import { ClubDialog, Empty, ErrorNotice, Initials, useRemote } from "./ui";
 import { useRetryableAction } from "./useRetryableAction";
 import "./player-screens.css";

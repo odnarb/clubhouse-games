@@ -16,7 +16,6 @@ import {
   IconEye,
   IconFlag,
   IconFriends,
-  IconGlobe,
   IconHourglass,
   IconLock,
   IconPlus,

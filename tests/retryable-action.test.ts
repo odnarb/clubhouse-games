@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { ApiFailure } from "../src/mvp/api";
 import { createRetryableAction } from "../src/mvp/retryableAction";
+
+test("a rejected or stale move must be corrected, while an interrupted move retains its retry", async () => {
+  for (const [status, canRetry] of [[400, false], [403, false], [409, false], [0, true], [408, true], [429, true], [503, true]] as const) {
+    const action = createRetryableAction();
+    let calls = 0;
+    await action.run(async () => {
+      calls++;
+      throw new ApiFailure(status, "table_action", "Move could not be applied.");
+    });
+    assert.equal(action.snapshot().canRetry, canRetry, `HTTP ${status}`);
+    await action.retry();
+    assert.equal(calls, canRetry ? 2 : 1);
+  }
+});
 
 test("explicit retry repeats the captured operation and completes the original success flow", async () => {
   const action = createRetryableAction();

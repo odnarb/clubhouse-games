@@ -24,7 +24,8 @@ export function createAuthenticator(config: Config, testKey?: JWTVerifyGetKey): 
         algorithms: ["RS256"],
         requiredClaims: ["sub", "exp", "iat"],
       });
-      if (!payload.sub || payload.sub.length > 256) throw new Error("Invalid subject");
+      if (typeof payload.sub !== "string" || !payload.sub.trim() || payload.sub.length > 256)
+        throw new Error("Invalid subject");
       return {
         subject: payload.sub,
         ...(typeof payload.name === "string" ? { name: payload.name } : {}),

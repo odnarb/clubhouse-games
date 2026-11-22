@@ -6,7 +6,7 @@ The repository contains a React/Capacitor client, a Node API for Cloud Run, Fire
 
 ## Run locally without cloud accounts
 
-Install Node 22+ (Node 24 recommended), Java 21+, and the locked npm dependencies. Run commands from the project root. A normal installation should report the intended Node version in `node --version`. The `-NodeDirectory` option on the development launchers can select another installation; they invoke the local JavaScript tools directly.
+Install Node 22.12+ (Node 24 recommended), Java 21+, and the locked npm dependencies. Run commands from the project root. A normal installation should report the intended Node version in `node --version`. The `-NodeDirectory` option on the development launchers can select another installation; they invoke the local JavaScript tools directly.
 
 ```powershell
 npm ci

@@ -30,11 +30,12 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (auth0Issuer && !auth0Issuer.endsWith("/")) auth0Issuer += "/";
   if (!devAuth && (!auth0Issuer || !env.AUTH0_AUDIENCE))
     throw new Error("Set AUTH0_DOMAIN (or AUTH0_ISSUER) and AUTH0_AUDIENCE.");
-  if (
-    auth0Issuer &&
-    (new URL(auth0Issuer).protocol !== "https:" || new URL(auth0Issuer).pathname !== "/")
-  )
-    throw new Error("Auth0 issuer must be an HTTPS tenant origin.");
+  if (auth0Issuer) {
+    const issuer = new URL(auth0Issuer);
+    if (issuer.protocol !== "https:" || issuer.href !== issuer.origin + "/")
+      throw new Error("Auth0 issuer must be an HTTPS tenant origin.");
+    auth0Issuer = issuer.href;
+  }
   const corsOrigins = (
     env.CORS_ORIGINS || "http://localhost:5173,http://127.0.0.1:5173,https://localhost"
   )

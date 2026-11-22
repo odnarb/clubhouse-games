@@ -2,7 +2,7 @@ import * as fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import { BackupStore, contained, validateExport } from "./backup-store.mjs";
+import { BackupStore, contained } from "./backup-store.mjs";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url)).replace(/[\\/]$/, "");
 const stateRoot = path.join(projectRoot, ".cache", "lan");
@@ -63,16 +63,7 @@ try {
   } else if (command === "restore") process.stdout.write(JSON.stringify(await store.restore(process.argv[3] ?? "", () => ownership("stopped"))) + "\n");
   else if (command === "recover-lock") { await store.recoverLock(() => ownership("stopped")); process.stdout.write("Recovered the interrupted-operation lock; snapshots were preserved.\n"); }
   else if (command === "selected" || command === "selected-for-start") {
-    const select = async () => {
-    let selected = await store.selected();
-    if (!selected) {
-      const legacy = path.join(stateRoot, "firestore-data");
-      try { await fs.access(path.join(legacy, "firebase-export-metadata.json")); await validateExport(legacy); selected = legacy; }
-      catch (error) { if (error.code !== "ENOENT") throw error; }
-    }
-    return selected;
-    };
-    const selected = command === "selected-for-start" ? await store.locked(select) : await select();
+    const selected = command === "selected-for-start" ? await store.locked(() => store.selected()) : await store.selected();
     if (selected) process.stdout.write(selected + "\n");
   } else throw new Error("Use snapshot, list, restore <snapshot-id>, selected, watch or recover-lock.");
 } catch (error) {

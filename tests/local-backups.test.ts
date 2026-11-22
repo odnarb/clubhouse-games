@@ -22,6 +22,29 @@ async function exportFixture(directory: string, content = "saved-game") {
   await fs.writeFile(path.join(directory, "firestore_export", "all_namespaces", "all_kinds", "output-0"), content);
 }
 
+test("startup distinguishes a first install from an intact or damaged legacy Firestore export", async (t) => {
+  const { root, store } = await fixture(t);
+  assert.equal(await store.selected(), null);
+  const legacy = path.join(root, "firestore-data");
+  await fs.mkdir(legacy);
+  await assert.rejects(store.selected(), { code: "ENOENT" });
+  await exportFixture(legacy);
+  assert.equal(await store.selected(), legacy);
+  await fs.unlink(path.join(legacy, "firestore_export", "firestore_export.overall_export_metadata"));
+  await assert.rejects(store.selected(), { code: "ENOENT" });
+  const newer = await store.snapshot(exportFixture);
+  assert.equal(await store.selected(), path.join(root, "backups", newer.id));
+  await fs.writeFile(path.join(root, "backup-resume.json"), "null");
+  await assert.rejects(store.selected(), /Invalid backup record/);
+});
+
+test("failure preparing a backup lock does not prevent the next attempt", async (t) => {
+  const { root, store } = await fixture(t);
+  const invalidClock = new BackupStore(root, { now: () => new Date(NaN) });
+  await assert.rejects(invalidClock.locked(() => assert.fail("operation should not run")), RangeError);
+  assert.equal(await store.locked(() => "ready"), "ready");
+});
+
 test("snapshots publish verified exports and failed exports preserve the last good selection", async (t) => {
   const { root, store } = await fixture(t);
   const first = await store.snapshot(exportFixture);

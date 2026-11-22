@@ -86,7 +86,11 @@ export class BackupStore {
   }
   async readOptional(name) {
     const file = await contained(this.root, path.join(this.root, name));
-    return await exists(file) ? json(file) : null;
+    if (!await exists(file)) return null;
+    const value = await json(file);
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      throw new Error(`Invalid backup record: ${name}.`);
+    return value;
   }
   async locked(operation) {
     await this.initialize();
@@ -94,9 +98,11 @@ export class BackupStore {
     let handle;
     try { handle = await fs.open(lock, "wx"); }
     catch (error) { if (error.code === "EEXIST") throw new Error("A backup operation is active or was interrupted. Stop the stack, then run backups.ps1 -RecoverLock."); throw error; }
-    await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: this.now().toISOString() }));
     let uncertain = false;
-    try { return await operation(); }
+    try {
+      await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: this.now().toISOString() }));
+      return await operation();
+    }
     catch (error) { uncertain = error?.uncertain === true; throw error; }
     finally { await handle.close(); if (!uncertain) await fs.rm(lock, { force: true }); }
   }
@@ -146,7 +152,13 @@ export class BackupStore {
   }
   async selected() {
     const selection = await this.readOptional("backup-resume.json");
-    if (!selection) return null;
+    if (!selection) {
+      const legacy = await contained(this.root, path.join(this.root, "firestore-data"));
+      if (!await exists(legacy)) return null;
+      // A damaged legacy export needs repair. Starting empty could publish an empty backup.
+      await validateExport(legacy);
+      return legacy;
+    }
     if (selection.version !== 1 || !snapshotPattern.test(selection.id)) throw new Error("The backup selection is invalid.");
     const directory = await contained(this.directory, path.join(this.directory, selection.id));
     const manifest = await validateExport(directory, true);

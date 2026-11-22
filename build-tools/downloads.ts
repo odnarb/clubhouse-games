@@ -1,7 +1,10 @@
 import { lstat, open, readFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin } from "vite";
+import { privateLanOrigin } from "../src/mvp/config.ts";
 
 const files = {
   "/downloads/Table121-Local.apk": "Table121-Local-debug.apk",
@@ -18,41 +21,23 @@ type PublicBuild = {
   localRuntime: "bundled" | null;
 };
 
-function privateOrigin(value: unknown): string | null | undefined {
-  if (value === null || value === undefined) return null;
-  if (typeof value !== "string") return undefined;
-  try {
-    const url = new URL(value);
-    if (
-      !/^https?:$/.test(url.protocol) ||
-      url.username ||
-      url.password ||
-      url.pathname !== "/" ||
-      url.search ||
-      url.hash
-    )
-      return undefined;
-    const parts = url.hostname.split(".").map(Number);
-    const ipv4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(url.hostname) && parts.every((part) => part <= 255);
-    const privateIp =
-      ipv4 &&
-      (parts[0] === 10 ||
-        (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
-        (parts[0] === 192 && parts[1] === 168));
-    return privateIp ? url.origin : undefined;
-  } catch {
-    return undefined;
-  }
+type DigestCache = Map<string, { identity: string; digest: Promise<string> }>;
+
+async function apkDigest(file: string) {
+  const hash = createHash("sha256");
+  for await (const bytes of createReadStream(file)) hash.update(bytes);
+  return hash.digest("hex");
 }
 
 async function publicBuild(
   root: string,
   url: string,
   filename: string,
+  cache: DigestCache,
 ): Promise<PublicBuild | null> {
   try {
     const file = path.join(root, "artifacts", filename);
-    const [info, metadataText] = await Promise.all([lstat(file), readFile(`${file}.json`, "utf8")]);
+    const [info, metadataText] = await Promise.all([lstat(file, { bigint: true }), readFile(`${file}.json`, "utf8")]);
     const metadata: unknown = JSON.parse(metadataText);
     if (!info.isFile() || !metadata || typeof metadata !== "object") return null;
     const data = metadata as Record<string, unknown>;
@@ -60,8 +45,8 @@ async function publicBuild(
       typeof data.version !== "string" ||
       !/^[\w.+-]{1,64}$/.test(data.version) ||
       !Number.isSafeInteger(data.bytes) ||
-      data.bytes !== info.size ||
-      info.size <= 0 ||
+      data.bytes !== Number(info.size) ||
+      info.size <= 0n ||
       typeof data.sha256 !== "string" ||
       !/^[a-fA-F\d]{64}$/.test(data.sha256) ||
       typeof data.builtAt !== "string" ||
@@ -69,13 +54,25 @@ async function publicBuild(
       !Number.isFinite(Date.parse(data.builtAt))
     )
       return null;
-    const localServerUrl = privateOrigin(data.localServerUrl);
-    if (localServerUrl === undefined) return null;
+    let localServerUrl: string | null = null;
+    if (data.localServerUrl != null) {
+      if (typeof data.localServerUrl !== "string") return null;
+      localServerUrl = privateLanOrigin(data.localServerUrl) ?? null;
+      if (!localServerUrl) return null;
+    }
     if (data.localRuntime !== undefined && data.localRuntime !== null && data.localRuntime !== "bundled") return null;
+    const identity = [info.ino, info.size, info.mtimeNs, info.ctimeNs].join("/");
+    let current = cache.get(filename);
+    if (current?.identity !== identity) {
+      current = { identity, digest: apkDigest(file) };
+      cache.set(filename, current);
+      current.digest.catch(() => { if (cache.get(filename) === current) cache.delete(filename); });
+    }
+    if (await current.digest !== data.sha256.toLowerCase()) return null;
     return {
       url,
       version: data.version,
-      bytes: info.size,
+      bytes: Number(info.size),
       sha256: data.sha256.toLowerCase(),
       builtAt: data.builtAt,
       localServerUrl,
@@ -88,6 +85,8 @@ async function publicBuild(
 
 /** Exact public aliases only; no request text becomes a filesystem path. */
 export function createLocalDownloadMiddleware(root: string, enabled: boolean) {
+  // At most two APKs. Concurrent requests share one digest per published file.
+  const digests: DigestCache = new Map();
   return async (req: IncomingMessage, res: ServerResponse, next: () => void): Promise<void> => {
     const route = req.url?.split("?")[0] ?? "";
     if (route !== "/downloads" && !route.startsWith("/downloads/")) return next();
@@ -106,7 +105,7 @@ export function createLocalDownloadMiddleware(root: string, enabled: boolean) {
     }
     if (route === "/downloads/latest.json") {
       const builds = await Promise.all(
-        Object.entries(files).map(([url, filename]) => publicBuild(root, url, filename)),
+        Object.entries(files).map(([url, filename]) => publicBuild(root, url, filename, digests)),
       );
       const body = JSON.stringify({ builds: builds.filter((build) => build !== null) });
       res.setHeader("Content-Type", "application/json; charset=utf-8");

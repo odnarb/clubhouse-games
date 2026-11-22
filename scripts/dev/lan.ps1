@@ -218,24 +218,8 @@ if (-not $LanAddress) {
 if (-not (Is-PrivateAddress $LanAddress)) { throw '-LanAddress must be an RFC1918 private IPv4 address (10.x, 172.16-31.x, or 192.168.x).' }
 if (-not (Get-NetIPAddress -AddressFamily IPv4 -IPAddress $LanAddress -ErrorAction SilentlyContinue)) { throw "$LanAddress is not assigned to this PC." }
 
-$nodeCandidates = @()
-if ($NodeDirectory) { $nodeCandidates += Join-Path $NodeDirectory 'node.exe' }
-else {
-  $nodeCommand = Get-Command node -ErrorAction SilentlyContinue
-  if ($nodeCommand) { $nodeCandidates += $nodeCommand.Source }
-  if (Get-Command Get-AppxPackage -ErrorAction SilentlyContinue) {
-    $nodeCandidates += @(Get-AppxPackage -Name 'OpenAI.CodexPrimaryRuntime*' -ErrorAction SilentlyContinue | Sort-Object Version -Descending | ForEach-Object { Join-Path $_.InstallLocation 'dependencies/node/bin/node.exe' })
-  }
-  $nodeCandidates += @(Get-ChildItem 'C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.*/dependencies/node/bin/node.exe' -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | ForEach-Object FullName)
-}
-$nodeExe = $null
-foreach ($candidate in $nodeCandidates) {
-  if (Test-Path -LiteralPath $candidate) {
-    $major = & $candidate -p 'parseInt(process.versions.node)' 2>$null
-    if ($LASTEXITCODE -eq 0 -and [int]$major -ge 22) { $nodeExe = $candidate; break }
-  }
-}
-if (-not $nodeExe) { throw 'Node 22+ is required. Pass -NodeDirectory with a current Node installation.' }
+. (Join-Path $PSScriptRoot '../build-node.ps1')
+$nodeExe = Get-Table121BuildNode $NodeDirectory
 function Is-CurrentJava([string]$Directory) {
   if (-not $Directory) { return $false }
   $release = Join-Path $Directory 'release'
@@ -252,7 +236,7 @@ if (-not $JavaHome) {
 }
 if (-not (Is-CurrentJava $JavaHome)) { throw 'Java 21+ is required. Pass -JavaHome with its installation directory.' }
 foreach ($dependency in 'node_modules/firebase-tools/lib/bin/firebase.js', 'node_modules/tsx/dist/loader.mjs', 'node_modules/vite/bin/vite.js') {
-  if (-not (Test-Path -LiteralPath (Join-Path $projectRoot $dependency))) { throw 'Run npm ci with Node 22+ before starting local testing.' }
+  if (-not (Test-Path -LiteralPath (Join-Path $projectRoot $dependency))) { throw 'Run npm ci with Node 22.12+ before starting local testing.' }
 }
 foreach ($port in 5173, 8080, 8085, 4400, 4500, 9150) {
   $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)

@@ -1,4 +1,4 @@
-import { failureMessage } from "./api";
+import { ApiFailure, failureMessage } from "./api";
 
 type Task = () => Promise<void>;
 type ActionState = { busy: boolean; error: string | null; canRetry: boolean };
@@ -21,7 +21,9 @@ export function createRetryableAction() {
       return true;
     } catch (error) {
       const current = started === cleared;
-      failed = current && retryable ? task : null;
+      const rejected = error instanceof ApiFailure && error.status >= 400 && error.status < 500
+        && error.status !== 408 && error.status !== 429;
+      failed = current && retryable && !rejected ? task : null;
       publish({ busy: false, error: current ? failureMessage(error) : null, canRetry: Boolean(failed) });
       return false;
     }

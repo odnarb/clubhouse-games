@@ -1,35 +1,35 @@
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App as NativeApp } from "@capacitor/app";
-import { AppShell } from "./fireside/AppShell";
-import { flushWorld, getWorld, goBack, openTab, resetDemo, useWorld } from "./online/world";
 import "./fireside/fireside.css";
 import { MvpApp } from "./mvp/MvpApp";
 import { ClubSession } from "./mvp/session";
 import { setAudioActive } from "./fireside/audio";
 
+const PracticeView = lazy(() => import("./fireside/PracticeView"));
+
 function NativeLifecycle({ practice }: { practice: boolean }) {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
-    const back = NativeApp.addListener("backButton", () => {
+    const back = NativeApp.addListener("backButton", async () => {
       // Dispatch below window so modal/subview capture handlers run before the
       // shell's bubble fallback, regardless of listener registration order.
       const event = new Event("table121:back", { cancelable: true, bubbles: true });
       if (!document.dispatchEvent(event)) return;
-      const { nav } = getWorld();
-      if (practice && nav.stack.length) goBack();
-      else if (practice && nav.tab !== "lodge") openTab("lodge");
-      else {
-        flushWorld();
-        void NativeApp.minimizeApp();
+      if (practice) {
+        const world = await import("./online/world");
+        const { nav } = world.getWorld();
+        if (nav.stack.length) return world.goBack();
+        if (nav.tab !== "lodge") return world.openTab("lodge");
+        world.flushWorld();
       }
+      void NativeApp.minimizeApp();
     });
     let stateChanged = false;
     let disposed = false;
     const updateActive = (isActive: boolean) => {
       setAudioActive(isActive);
       window.dispatchEvent(new CustomEvent("table121:app-active", { detail: isActive }));
-      if (!isActive) flushWorld();
     };
     const state = NativeApp.addListener("appStateChange", ({ isActive }) => {
       stateChanged = true;
@@ -67,8 +67,9 @@ class AppRecovery extends Component<{ children: ReactNode }, { failed: boolean }
         </button>
         <button
           className="club-text-button"
-          onClick={() => {
-            resetDemo();
+          onClick={async () => {
+            const world = await import("./online/world");
+            world.resetDemo();
             window.location.reload();
           }}
         >
@@ -79,24 +80,6 @@ class AppRecovery extends Component<{ children: ReactNode }, { failed: boolean }
   }
 }
 
-function PracticeView({ onExit }: { onExit: () => void }) {
-  const world = useWorld();
-  const atTable = world.nav.stack.at(-1)?.kind === "table";
-  return (
-    <div className="club-practice" aria-label="Offline practice">
-      {!atTable && (
-        <div className="club-practice-bar">
-          <button onClick={onExit}>‹ Online clubhouse</button>
-          <span>Offline practice</span>
-        </div>
-      )}
-      <div className="fs-stage">
-        <AppShell framed={false} />
-      </div>
-    </div>
-  );
-}
-
 export default function App() {
   const [practice, setPractice] = useState(false);
   return (
@@ -104,7 +87,15 @@ export default function App() {
       <ClubSession>
         <NativeLifecycle practice={practice} />
         {practice ? (
-          <PracticeView onExit={() => setPractice(false)} />
+          <Suspense
+            fallback={
+              <main className="club-page" role="status">
+                Opening offline practice…
+              </main>
+            }
+          >
+            <PracticeView onExit={() => setPractice(false)} />
+          </Suspense>
         ) : (
           <MvpApp onPractice={() => setPractice(true)} />
         )}

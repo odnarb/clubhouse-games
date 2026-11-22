@@ -105,7 +105,7 @@ test("notebook HTTP routes authorize Pro members and preserve private notes and 
   });
   await service.join(b, created.id, { requestId: "notebook-http-join" });
   const table = await service.table(a, created.id);
-  await service.coach(a, table.id, {
+  await service.coaching.advise(a, table.id, {
     requestId: "notebook-http-analysis",
     revision: table.revision,
   });
@@ -136,7 +136,7 @@ test("notebook HTTP routes authorize Pro members and preserve private notes and 
   const result = await review.json();
   assert.equal(result.coverage, "coached-decisions-only");
   assert.equal(result.summary.recordedChoices, 0, "forfeit never invents a played action");
-  assert.equal((await service.coachUsage(a)).used, 1);
+  assert.equal((await service.coaching.usage(a)).used, 1);
 });
 
 test("production configuration forbids development identities, memory storage and emulators", () => {
@@ -155,6 +155,12 @@ test("production configuration forbids development identities, memory storage an
   );
   assert.throws(() => readConfig({ DEV_AUTH_ENABLED: "true", STORAGE_DRIVER: "firestore" }));
   assert.throws(() => readConfig({ ...base, CORS_ORIGINS: "*" }));
+  for (const issuer of [
+    "https://example.auth0.com/?tenant=1",
+    "https://example.auth0.com/#test",
+    "https://user@example.auth0.com/",
+  ])
+    assert.throws(() => readConfig({ ...base, AUTH0_ISSUER: issuer }), /HTTPS tenant origin/);
   assert.equal(
     readConfig({ ...base, NODE_ENV: "production", STORAGE_DRIVER: "firestore" }).storageDriver,
     "firestore",
@@ -186,10 +192,12 @@ test("Auth0 JWT verification rejects wrong signature, issuer, audience, expiry a
     AUTH0_AUDIENCE: "https://api.table121.test",
   });
   const auth = createAuthenticator(config, createLocalJWKSet({ keys: [jwk] }));
-  const sign = (options: { issuer?: string; audience?: string; expires?: string } = {}) =>
+  const sign = (
+    options: { issuer?: string; audience?: string; expires?: string; subject?: string } = {},
+  ) =>
     new SignJWT({ name: "Alice" })
       .setProtectedHeader({ alg: "RS256", kid: "test" })
-      .setSubject("auth0|alice")
+      .setSubject(options.subject ?? "auth0|alice")
       .setIssuedAt()
       .setIssuer(options.issuer ?? config.auth0Issuer)
       .setAudience(options.audience ?? config.auth0Audience)
@@ -200,6 +208,7 @@ test("Auth0 JWT verification rejects wrong signature, issuer, audience, expiry a
     { issuer: "https://attacker.test/" },
     { audience: "another-api" },
     { expires: "-5m" },
+    { subject: "   " },
   ])
     await assert.rejects(
       auth(`Bearer ${await sign(options)}`),
@@ -396,6 +405,19 @@ test("HTTP API authenticates every API route, validates JSON, rejects disallowed
   const secret = await (await request(`/api/tables/${table.id}`, "dev:alice")).json();
   assert.equal(secret.game.ownHand.length, 6);
   assert(!("deck" in secret.game));
+  const invitation = await (
+    await request(`/api/tables/${table.id}/invites`, "dev:alice", "POST", {
+      memberId: (await (await request("/api/me", "dev:guest")).json()).member.id,
+    })
+  ).json();
+  const guestApi = new ClubApi(base, async () => "dev:guest");
+  assert.equal(
+    await guestApi.request(`/api/invites/${invitation.id}/respond`, {
+      method: "POST",
+      body: { accept: false },
+    }),
+    null,
+  );
   assert.equal(
     (
       await fetch(`${base}/api/me`, {
