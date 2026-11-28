@@ -122,6 +122,7 @@ function SharedPhoneGame({ onClose }: { onClose: () => void }) {
         </WinningPoints>
         : reviewing ? <div className="shared-phone-review">
           <HandScoreReview key={game.hand} steps={reviewedShowSteps(game)} starter={game.starter} names={game.names}
+            initialReviewComplete={Boolean(game.show?.readySeat)}
             readyControls={<fieldset className="shared-phone-ready">
               <legend>Ready for next hand</legend>
               {(["you", "opp"] as const).map(seat => {

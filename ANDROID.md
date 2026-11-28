@@ -2,6 +2,10 @@
 
 **ClubHouse** uses package `com.table121.cribbage`, runs on Android 12 / API 31 or later, and compiles and targets SDK 36.
 
+## 0.3.10-mvp, build 57
+
+Cribbage shows one count at a time. Tap **Continue** to move from the nondealer’s hand to the dealer’s hand and then the crib. Each player reads at their own pace. Finishing the crib marks that player ready, and the next hand starts when both are ready. In practice, the bot is ready when you are.
+
 ## 0.3.9-mvp, build 56
 
 The app drawer lists **ClubHouse** once. Its green-table icon opens the chooser for cribbage and poker. Players can add an optional game shortcut to their Home screen through that game’s settings. Update in place to keep local settings and saved hands.

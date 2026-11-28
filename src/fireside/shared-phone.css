@@ -38,8 +38,8 @@
     grid-template-rows:auto minmax(0,1fr) auto;gap:4px 12px;padding:8px 10px;overflow:auto;
     --compact-card-limit:clamp(42px,calc((100vh - 194px) * .56),90px);
   }
-  .shared-phone-review .fs-review-heading {grid-area:1/1}
-  .shared-phone-review .fs-show-cards {grid-area:2/1/4/2;margin:0}
+  .shared-phone-review .fs-show-heading {grid-area:1/1}
+  .shared-phone-review .fs-show-cards {grid-area:2/1/4/2;min-height:0;margin:0;--compact-card-limit:var(--fitted-card-limit)}
   .shared-phone-review .fs-show-panel>ol {grid-area:1/2/3/3;margin:0}
   .shared-phone-review .fs-review-actions {grid-area:3/2;margin:0}
 }

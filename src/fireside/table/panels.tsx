@@ -100,7 +100,8 @@ function ScoreIcon({ item }: { item: ScoreItem }) {
 }
 
 type ReviewOptions = {
-  steps: ShowStep[]
+  last: number
+  visited: number
   select: (index: number) => void
   readyLabel?: string
   readyControls?: ReactNode
@@ -140,7 +141,7 @@ export function HandScorePicks({ steps, names, viewer, index, select }: {
 }
 
 export function HandScoreReview({ steps, names, starter, viewer, manual = false, practice = false, onReady,
-  disabled, waitingForOpponent, readyLabel, readyControls }: {
+  disabled, waitingForOpponent, readyLabel, readyControls, initialReviewComplete = false }: {
   steps: ShowStep[]
   names: Record<Player, string>
   starter: GameState['starter']
@@ -152,13 +153,21 @@ export function HandScoreReview({ steps, names, starter, viewer, manual = false,
   waitingForOpponent?: boolean
   readyLabel?: string
   readyControls?: ReactNode
+  initialReviewComplete?: boolean
 }) {
-  const [index, select] = useState(0)
-  const step = steps[index] ?? steps[0]
+  const last = steps.length - 1
+  const [position, setPosition] = useState<{ index: number; visited: number } | null>(null)
+  const start = waitingForOpponent || initialReviewComplete ? last : 0
+  const index = Math.min(position?.index ?? start, last)
+  const visited = waitingForOpponent ? last : Math.max(index, position?.visited ?? start)
+  const select = (next: number) => setPosition({ index: next, visited: Math.max(visited, next) })
+  const step = steps[index]
   if (!step) return null
   return <ShowPanel index={index} step={step} names={names} starter={starter} viewer={viewer}
-    manual={manual} receipt={step.receipt} practice={practice} onContinue={onReady} disabled={disabled}
-    waitingForOpponent={waitingForOpponent} review={{ steps, select, readyLabel, readyControls }} />
+    manual={manual} receipt={step.receipt} practice={practice && !!viewer}
+    onContinue={index < last ? () => select(index + 1) : onReady} disabled={index === last && disabled}
+    waitingForOpponent={waitingForOpponent} review={{ last, visited, select, readyLabel, readyControls }}
+    watchLabel="Players are reviewing the hand." />
 }
 
 export function ShowPanel({ index, step, names, starter, viewer, manual, receipt, onContinue, waitingForOpponent, disabled, watchLabel, practice = false, review }: ShowPanelProps & { review?: ReviewOptions }) {
@@ -169,41 +178,48 @@ export function ShowPanel({ index, step, names, starter, viewer, manual, receipt
   const stepping = practice && !!onContinue && stepPractice
   const shown = stepping ? step.score.items.slice(0, visibleCount) : step.score.items
   const hasMore = shown.length < step.score.items.length
-  const bonus = (review || !hasMore) && viewer === step.owner && !step.isCrib ? handXp(step.score.total) : 0
+  const bonus = !hasMore && viewer === step.owner && !step.isCrib ? handXp(step.score.total) : 0
   const shownPoints = shown.reduce((sum, item) => sum + item.points, 0)
   const currentItem = shown[shown.length - 1]
   const lastRow = useRef<HTMLLIElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const focusKey = review ? 'hand-review' : index
   useEffect(() => {
-    if (onContinue && !document.querySelector('dialog[open], [aria-modal="true"]')) heading.current?.focus({ preventScroll: true })
-  }, [focusKey])
+    if ((onContinue || review) && !document.querySelector('dialog[open], [aria-modal="true"]')) heading.current?.focus({ preventScroll: true })
+  }, [index])
   useEffect(() => {
     if (stepping && visibleCount > 1) lastRow.current?.scrollIntoView({ block: 'nearest' })
   }, [stepping, visibleCount])
   const title = reviewedTitle(step, names, viewer)
+  const last = review?.last ?? 2
+  const interactive = review ? !!(viewer || review.readyControls) : !!onContinue
   let running = 0
 
   return (
     <div className="fs-show-overlay fs-fade absolute inset-0 z-30 flex flex-col justify-end bg-black/45 p-3 backdrop-blur-[2px]">
-      <div role={onContinue || review?.readyControls ? 'dialog' : 'region'} aria-label={review ? 'Hand scores' : `The show: ${title}`} className="fs-show-panel fs-sheet fs-rise relative flex max-h-full min-h-0 flex-col rounded-[22px] p-4">
-        {review ? <div className="fs-review-heading" data-hint-context>
-          <h2 className="fs-label" ref={heading} tabIndex={-1}>Hand scores</h2>
-          <HandScorePicks steps={review.steps} names={names} viewer={viewer} index={index} select={review.select} />
-        </div> : <div data-hint-context className="fs-show-heading flex items-start justify-between gap-3">
+      <div role={interactive ? 'dialog' : 'region'} aria-label={`The show: ${title}`} className="fs-show-panel fs-sheet fs-rise relative flex max-h-full min-h-0 flex-col rounded-[22px] p-4">
+        <div data-hint-context className="fs-show-heading flex items-start justify-between gap-3">
           <div>
-            <p className="fs-label"><span aria-label={`Count ${index + 1} of 3`}>Count {index + 1}/3</span>
-              {bonus > 0 && <span className="fs-count-xp"> · +{bonus} XP</span>}</p>
+            <div className="fs-show-progress">
+              <span className="fs-label">The show</span>
+              <div role="group" aria-label={`Count ${index + 1} of ${last + 1}`} className="fs-show-marks">
+                {Array.from({ length: last + 1 }, (_, page) => review
+                  ? <button type="button" key={page} aria-current={page === index ? 'step' : undefined}
+                      aria-label={`Count ${page + 1}, ${['non-dealer’s hand', 'dealer’s hand', 'crib'][page]}`}
+                      disabled={page > review.visited} onClick={() => review.select(page)}><i /></button>
+                  : <span key={page} aria-hidden="true" data-current={page === index || undefined}
+                      data-visited={page < index || undefined}><i /></span>)}
+              </div>
+              {bonus > 0 && <span className="fs-count-xp">+{bonus} XP</span>}
+            </div>
             <h2 ref={heading} tabIndex={-1} title={title} aria-label={stepping ? title : `${title}, ${step.score.total} points`} className="font-garamond text-[27px] font-semibold leading-tight">{title}</h2>
           </div>
           <div className="text-right">
             <span className="fs-gilt font-garamond text-[46px] font-bold leading-none">{hasMore ? shownPoints : step.score.total}</span>
             <p className="fs-label"><span aria-hidden="true">Pts</span><span className="sr-only">{manual ? step.isCrib ? 'Crib value in points' : 'Hand value in points' : 'Points'}</span></p>
           </div>
-        </div>}
+        </div>
         <CountCards cards={step.cards} starter={starter} label={title} className="fs-show-cards mt-2" fitReviewHeight={!!review} />
-        <ol key={index} data-hint-context={review ? '' : undefined} aria-label={review ? title + ' scoring combinations' : undefined} className="fs-scroll mt-3 min-h-0 overflow-y-auto">
-          {review && <li className="fs-review-detail"><h3>{title}</h3>{bonus > 0 && <span className="fs-count-xp">+{bonus} XP</span>}</li>}
+        <ol key={index} data-hint-context aria-label={title + ' scoring combinations'} className="fs-scroll mt-3 min-h-0 overflow-y-auto">
           {receipt && <li className="pb-2"><CountReceipt receipt={receipt} name={player => names[player]} /></li>}
           {shown.map((item, i) => {
             running += item.points
@@ -229,24 +245,19 @@ export function ShowPanel({ index, step, names, starter, viewer, manual, receipt
           {!step.score.items.length && (
             <li className="py-5 text-center text-[17px] italic text-ivory/60">No scoring combinations.</li>
           )}
-          {review && hasMore && <li><button type="button" className="club-text-button fs-review-next-combo" onClick={nextCombination}>Next combination</button></li>}
         </ol>
         {stepping && <span className="sr-only" role="status">{currentItem &&
           `${itemLabel(currentItem)}, ${currentItem.cards.map(cardName).join(', ')}. ${currentItem.points} points, ${shownPoints} so far.`}</span>}
-        {review ? (review.readyControls || onContinue || !viewer) && <div className="fs-review-actions">
-          {review.readyControls ?? (onContinue ?
-            <button type="button" data-hint-target="continue" className="fs-btn" data-waiting={waitingForOpponent || undefined}
-              disabled={disabled || waitingForOpponent} onClick={onContinue}>
-              {waitingForOpponent ? 'Waiting for the other player' : review.readyLabel ?? 'Ready for next hand'}
-            </button> : <p className="fs-label text-center">Players are reviewing the hand.</p>)}
-        </div> : onContinue ? (
-          <button type="button" data-hint-target="continue" data-waiting={waitingForOpponent || undefined}
-            className="fs-btn mt-3 w-full" onClick={hasMore ? nextCombination : onContinue} disabled={disabled}>
-            {hasMore ? 'Next combination' : waitingForOpponent ? 'Waiting for the other player' : index < 2 ? 'Continue' : 'Next hand'}
-          </button>
-        ) : (
-          <p className="fs-label mt-3 text-center">{watchLabel ?? 'The count moves on in a moment'}</p>
-        )}
+        <div className="fs-review-actions" aria-live="polite">
+          {review?.readyControls && index === last ? review.readyControls : onContinue || waitingForOpponent ? (
+            <button type="button" data-hint-target="continue" data-waiting={waitingForOpponent || undefined}
+              className="fs-btn w-full" onClick={hasMore ? nextCombination : onContinue} disabled={disabled || waitingForOpponent}>
+              {waitingForOpponent ? 'Waiting for the other player' : hasMore ? 'Next combination' : index < last ? 'Continue' : review?.readyLabel ?? 'Next hand'}
+            </button>
+          ) : (
+            <p className="fs-label text-center">{watchLabel ?? 'The count moves on in a moment'}</p>
+          )}
+        </div>
       </div>
     </div>
   )
