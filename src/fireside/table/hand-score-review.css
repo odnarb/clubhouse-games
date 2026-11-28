@@ -1,0 +1,45 @@
+.fs-review-heading { flex: none; min-width: 0; }
+.fs-review-heading > h2 { margin-bottom: 5px; }
+.fs-show-panel .fs-review-heading > h2[tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
+.fs-review-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.fs-review-picks button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 0; min-height: 48px; padding: 4px 7px; border-radius: 9px;
+  border: 1px solid var(--theme-line); background: var(--theme-surface); color: var(--theme-ink);
+}
+.fs-review-picks button[aria-pressed="true"] {
+  border-color: var(--theme-accent); background: var(--theme-selected);
+  box-shadow: inset 0 -2px var(--theme-accent);
+}
+.fs-review-picks button span {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 600 14px/1.2 var(--font-sans);
+}
+.fs-review-picks strong { font: 700 24px/1.15 var(--font-garamond); }
+.fs-review-picks small { font: 500 12px/1 var(--font-sans); }
+.fs-review-detail { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fs-review-detail h3 { min-width: 0; overflow-wrap: anywhere; font: 600 21px/1.2 var(--font-garamond); }
+.fs-review-next-combo { min-height: 44px; }
+.fs-review-actions { display: flex; flex: none; align-items: stretch; justify-content: center; gap: 8px; margin-top: 8px; }
+.fs-review-actions > .fs-btn { flex: 1; min-width: 0; min-height: 48px; height: auto; padding: 8px 12px; white-space: normal; line-height: 1.2; }
+.fs-review-actions > .fs-btn[data-waiting] {
+  color: var(--theme-ink); background: var(--theme-surface); border: 1px dashed var(--theme-line);
+  opacity: 1; font: 500 14px/1.3 var(--font-sans); letter-spacing: normal; text-transform: none;
+}
+[data-large-cards="true"] .fs-review-picks button span { font-size: 16px; }
+[data-large-cards="true"] .fs-review-picks strong { font-size: 27px; }
+.fs-table.is-landscape .fs-show-panel .fs-review-heading { grid-area: 1 / 1; }
+.fs-table.is-landscape .fs-show-panel .fs-review-actions { grid-area: 3 / 1; align-self: end; margin: 0; }
+.fs-table.is-landscape .fs-show-cards[data-fit-review] {
+  min-height: 0;
+  /* Card faces are 1.4 times their width. Leave room for Starter and the Ready focus ring. */
+  --compact-card-limit: max(24px, calc((var(--count-row-height, 136px) - 34px) / 1.4));
+}
+@media (orientation: portrait) and (max-height: 760px) {
+  .fs-table-body[data-count-view="show"] > .fs-board-scene { display: none; }
+  .fs-table-body[data-count-view="show"] .fs-show-panel { height: 100%; }
+  .fs-table-body[data-count-view="show"] .fs-show-panel > ol { flex: 1; }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .fs-review-heading > h2 { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+}

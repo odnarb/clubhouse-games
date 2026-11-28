@@ -1,0 +1,45 @@
+.shared-phone-entry {display:inline-flex;align-items:center;gap:.6rem;min-height:48px;margin:.75rem 0}
+.shared-phone-entry svg {width:1.35rem;height:1.35rem}
+.shared-phone-game {--shared-card:clamp(40px,12.4vw,80px);inset:0;width:100%;max-width:none;height:100%;max-height:none;padding:0;margin:0;border:0;background:var(--theme-canvas,#21281f);color:var(--theme-ink,#f4ead9);overflow:auto}
+.shared-phone-game::backdrop {background:#171713}
+.shared-phone-inner {max-width:46rem;margin:auto;padding:max(1rem,var(--safe-top,0px)) max(1rem,var(--safe-right,0px)) max(1rem,var(--safe-bottom,0px)) max(1rem,var(--safe-left,0px))}
+.shared-phone-inner header,.shared-phone-scores {display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.shared-phone-inner h2,.shared-phone-inner h3 {font:600 clamp(22px,5vw,34px)/1.12 var(--font-garamond,Georgia),serif}
+.shared-phone-inner header {padding-bottom:.7rem;border-bottom:1px solid var(--theme-line,#78653d)}
+.shared-phone-inner header button,.shared-phone-hand .club-text-button {min-height:48px}
+.shared-phone-game[data-finished] .shared-phone-inner {max-width:none;min-height:100%;display:flex;flex-direction:column;padding:0}
+.shared-phone-game[data-finished] .shared-phone-inner>header {padding:var(--safe-top,0px) max(12px,var(--safe-right,0px)) 0 max(12px,var(--safe-left,0px))}
+.shared-phone-game[data-finished] .fs-victory {min-height:0;flex:1 0 auto;padding-top:4px;padding-bottom:max(8px,var(--safe-bottom,0px))}
+.shared-phone-game[data-finished] .fs-victory-feature h2 {font:600 clamp(32px,9vw,54px)/1.05 var(--room-heading,var(--font-garamond))}
+.shared-phone-setup,.shared-phone-hand,.shared-phone-handoff {display:grid;gap:.85rem;margin:1.5rem 0}
+.shared-phone-setup label {display:grid;gap:.3rem}
+.shared-phone-scores {padding:1rem 0;flex-wrap:wrap}
+.shared-phone-scores strong {color:var(--theme-accent,#eed28b);font-size:1.35rem}
+.shared-phone-board {max-width:360px;margin:0 auto}
+.shared-phone-board .fs-board-perspective {position:relative;inset:auto;--px:0;--py:0}
+.shared-phone-faces {display:flex;gap:3px;max-width:100%;align-items:center;flex-wrap:wrap;padding-block:.4rem}
+.shared-phone-faces button {background:transparent;min-height:48px;min-width:0;border-radius:6px}
+.shared-phone-faces button[aria-pressed=true] {outline:3px solid var(--theme-accent,#eed28b);outline-offset:1px;transform:translateY(-4px)}
+.shared-phone-faces button:disabled {opacity:.55}
+.shared-phone-handoff {justify-items:center;text-align:center;padding:clamp(1rem,8vh,5rem) 0}
+.shared-phone-inner {overflow-wrap:anywhere}
+.shared-phone-handoff .club-text-button {min-height:48px}
+.shared-phone-hand .fs-btn,.shared-phone-handoff .fs-btn,.shared-phone-setup .fs-btn {min-height:48px}
+.shared-phone-game[data-score-review] .shared-phone-inner {height:100%;display:flex;flex-direction:column}
+.shared-phone-review {position:relative;flex:1 1 auto;min-height:0}
+.shared-phone-ready {display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+.shared-phone-ready legend {width:100%;padding-bottom:.3rem;text-align:center}
+.shared-phone-ready .fs-btn {min-height:44px;white-space:normal;overflow-wrap:anywhere}
+@media(max-height:490px) and (orientation:landscape){.shared-phone-board{max-width:210px}.shared-phone-inner{padding-block:6px}.shared-phone-hand,.shared-phone-handoff{margin:.55rem 0}.shared-phone-scores{padding:.35rem 0}}
+@media (orientation:landscape) and (max-height:600px) {
+  .shared-phone-review .fs-show-overlay {padding:0}
+  .shared-phone-review .fs-show-panel {
+    display:grid;height:100%;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr) auto;gap:4px 12px;padding:8px 10px;overflow:auto;
+    --compact-card-limit:clamp(42px,calc((100vh - 194px) * .56),90px);
+  }
+  .shared-phone-review .fs-review-heading {grid-area:1/1}
+  .shared-phone-review .fs-show-cards {grid-area:2/1/4/2;margin:0}
+  .shared-phone-review .fs-show-panel>ol {grid-area:1/2/3/3;margin:0}
+  .shared-phone-review .fs-review-actions {grid-area:3/2;margin:0}
+}
