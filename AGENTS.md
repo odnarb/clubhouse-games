@@ -41,6 +41,7 @@ This is the canonical project structure. Start with task-relevant files below. O
 
 ## Verification and deployment boundaries
 
+- Make a local Git commit after each completed, verified edit. Stage the files or hunks for that edit and leave unrelated work in place.
 - Run `npm test`, `npm run test:server` and `npm run build:all` for relevant changes. For database changes, run the server suite with the local Firestore emulator; a skipped emulator test is not coverage of Firestore.
 - Run `infra/validate.ps1` after changing deployment scripts. Do not claim this offline validation proves cloud IAM or live Auth0 settings.
 - No CI/CD is requested. Deployment scripts are run locally with explicit project/tenant configuration.
