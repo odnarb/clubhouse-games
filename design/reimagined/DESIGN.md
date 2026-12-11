@@ -52,6 +52,8 @@ components:
 
 # Reimagined clubhouse and Android delivery surfaces
 
+The [materials research library](../research/README.md) and [classic table design studies](../classic-tables/README.md) document the later room and board explorations for future design decisions.
+
 ## Overview
 
 This scoped contract extends Table121's established walnut, felt and brass world. The original seven selected clubhouse compositions remain the authority for membership, community and tournament surfaces; the November 21 extension adds the four-plan comparison, Android delivery and a more physical cribbage board. It does not replace the parent product/design documents or redefine gameplay.

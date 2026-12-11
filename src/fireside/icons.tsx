@@ -214,6 +214,11 @@ export const IconBook = (p: IconProps) => (
     <path d="M4 5.5c2.7-1.1 5.3-.9 8 .7 2.7-1.6 5.3-1.8 8-.7v13.2c-2.7-1.1-5.3-.9-8 .7-2.7-1.6-5.3-1.8-8-.7V5.5ZM12 6.2v13.2" />
   </Stroke>
 )
+export const IconQuestion = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M7.3 7.9a4.8 4.8 0 0 1 9.5 1c0 2.6-1.6 3.8-3.2 4.9-1.3.9-1.8 1.6-1.8 3m0 3.7v.3" />
+  </Stroke>
+)
 export const IconLink = (p: IconProps) => (
   <Stroke {...p}>
     <path d="M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1" />

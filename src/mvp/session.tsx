@@ -1,7 +1,9 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Capacitor } from "@capacitor/core";
+import { ClubApi } from "./api";
 import { clientConfig } from "./config";
 import { initializeLocalConnection, localConnectionState } from "./local-server";
+import { newWifiPlayerCode, readWifiPlayer, validWifiPlayer, writeWifiPlayer } from "./wifi-player";
 
 const Auth0Session = lazy(() => import("./Auth0Session"));
 
@@ -20,7 +22,8 @@ export type Session = {
   signIn: (signup?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   token: () => Promise<string>;
-  setDevelopmentUser?: (name: string) => void;
+  createLocalPlayer?: () => void;
+  restoreLocalProfile?: (code: string) => Promise<void>;
 };
 export const SessionContext = createContext<Session | null>(null);
 export const useSession = () => {
@@ -30,24 +33,17 @@ export const useSession = () => {
 };
 
 function DevelopmentSession({ children }: { children: ReactNode }) {
-  // Only non-secret, emulator test names are persisted. Production tokens stay in memory.
-  const identityKey = onlineConfig.localNative ? `table121.dev.player:${onlineConfig.apiUrl}` : "table121.dev.player";
-  const identityStorage = () => onlineConfig.localNative ? localStorage : sessionStorage;
-  const [name, setName] = useState(() => {
-    try {
-      const value = identityStorage().getItem(identityKey) ?? "";
-      return /^[a-zA-Z0-9_-]{1,40}$/.test(value) ? value : "";
-    } catch {
-      return "";
-    }
-  });
+  const host = onlineConfig.localNative ? onlineConfig.apiUrl : undefined;
+  const rememberedPlayer = () => {
+    try { return readWifiPlayer(host); } catch { return ""; }
+  };
+  const [name, setName] = useState(rememberedPlayer);
   const saveName = (value: string) => {
     const clean = value.trim();
-    if (clean && !/^[a-zA-Z0-9_-]{1,40}$/.test(clean)) return;
+    if (clean && !validWifiPlayer(clean)) return;
     setName(clean);
     try {
-      if (clean) identityStorage().setItem(identityKey, clean);
-      else identityStorage().removeItem(identityKey);
+      writeWifiPlayer(clean, host, name);
     } catch {
       /* Optional test identity persistence. */
     }
@@ -59,12 +55,20 @@ function DevelopmentSession({ children }: { children: ReactNode }) {
       error: null,
       name,
       development: true,
-      setDevelopmentUser: saveName,
+      restoreLocalProfile: async (code) => {
+        const credential = code.trim();
+        const api = new ClubApi(onlineConfig.apiUrl, async () => `dev:${credential}`);
+        await api.request("/api/me/restore");
+        saveName(credential);
+      },
+      createLocalPlayer: () => {
+        saveName(rememberedPlayer() || newWifiPlayerCode());
+      },
       signIn: async () => saveName(""),
       signOut: async () => saveName(""),
       token: async () => `dev:${name}`,
     }),
-    [name],
+    [name, host],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
@@ -100,7 +104,7 @@ export function ClubSession({ children }: { children: ReactNode }) {
       </SessionContext.Provider>
     );
   return (
-    <Suspense fallback={<main className="club-page" role="status">Opening the clubhouse…</main>}>
+    <Suspense fallback={null}>
       <Auth0Session>{children}</Auth0Session>
     </Suspense>
   );

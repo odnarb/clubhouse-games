@@ -1,4 +1,7 @@
 import type { GameState, Player } from "../src/game/engine";
+import type { TournamentElimination } from "../shared/tournament-bracket";
+import type { TournamentRules } from "../shared/table-rules";
+import type { TurnClockSettings } from "../shared/turn-clock";
 import type {
   CoachResponse,
   CoachChoice,
@@ -6,6 +9,7 @@ import type {
   MemberSettings,
   Membership,
   Stats,
+  TableSnapshot,
   Visibility,
 } from "../shared/protocol";
 import type { CoachPosition } from "../src/game/coach";
@@ -34,14 +38,20 @@ export type CoachDecisionDoc = {
 };
 
 export type MemberDoc = {
+  careerXp?: number;
+  bestHand?: import("../shared/career").BestHand | null;
+  dailyDiscard?: import("../src/game/discard-review").DailyAnswer;
   id: string;
   erasedAt?: string;
   authSubject: string;
   displayName: string;
+  fullName?: string;
+  handleChosen?: boolean;
   handle: string;
   bio: string;
   joinedAt: string;
   lastSeenAt: string;
+  backgroundUntil?: number;
   membership: Membership;
   settings: MemberSettings;
   stats: Stats;
@@ -58,6 +68,7 @@ export type FriendshipDoc = {
 };
 export type InviteDoc = {
   id: string;
+  offerId?: string;
   tableId: string;
   fromId: string;
   toId: string;
@@ -65,9 +76,18 @@ export type InviteDoc = {
   createdAt: string;
   expiresAt: string;
 };
-export type Processed = { actorId: string; fingerprint: string };
+export type Processed = { actorId: string; fingerprint: string; nextPingAt?: string };
 export type TableDoc = {
+  lastPing?: NonNullable<TableSnapshot["lastPing"]> & { gameNo: number; decision: string };
+  nextPingAt?: Partial<Record<Player, string>>;
   id: string;
+  quickMatch?: boolean;
+  directInviteeId?: string;
+  turnClock?: TurnClockSettings;
+  autoGo?: boolean;
+  turnDeadlines?: Partial<Record<Player, number>>;
+  clockProposal?: TableSnapshot["clockProposal"];
+  rules?: TournamentRules;
   creationFingerprint?: string;
   name: string;
   hostId: string;
@@ -84,8 +104,9 @@ export type TableDoc = {
   gameNo: number;
   settledGameNo: number;
   acknowledged: Player[];
+  readyFromRevision?: number;
   rematchRequested: Player[];
-  endReason: "completed" | "forfeit" | null;
+  endReason: "completed" | "forfeit" | "disconnect" | null;
   createdAt: string;
   updatedAt: string;
   processed: Record<string, Processed>;
@@ -111,6 +132,7 @@ export type ReportDoc = {
   reviewNote?: string;
 };
 export type RecordDoc = {
+  casualForReview?: boolean;
   scorecard?: import("../src/game/scorecard").HandLedger[];
   id: string;
   memberId: string;
@@ -121,7 +143,7 @@ export type RecordDoc = {
   them: number;
   won: boolean;
   skunk: boolean;
-  reason: "completed" | "forfeit";
+  reason: "completed" | "forfeit" | "disconnect";
   completedAt: string;
   matchType?: MatchType;
 };
@@ -133,7 +155,10 @@ export type TournamentMatchDoc = {
   scores: [number, number] | null;
 };
 export type TournamentDoc = {
+  elimination?: TournamentElimination;
+  autoGo?: boolean;
   id: string;
+  rules?: TournamentRules;
   creationFingerprint?: string;
   name: string;
   hostId: string;

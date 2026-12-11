@@ -1,128 +1,100 @@
-import { useState } from 'react'
+import { ProfileCard, ProfileStats, ProfileTabs } from './ProfileCard'
+import { CareerPanel } from '../CareerPanel'
+import { availableFinish } from '../../../shared/career'
+import { secondaryHandle } from '../../member-labels'
+import { useEffect, useState } from 'react'
+import { OfflineModeSetting } from '../../play-mode'
+import { LocalServerSettings } from '../../mvp/LocalServerSettings'
+import { GameHomeShortcut } from '../../GameHomeShortcut'
+import { DevicePlaySettings } from '../../display-settings'
+import { BotDifficultySetting } from '../BotDifficultySetting'
 import { ME_ID, resetDemo, updateSettings, useWorld } from '../../online/world'
 import {
   IconBook,
   IconEye,
-  IconFlame,
   IconHand,
   IconHistory,
-  IconLive,
-  IconPalette,
-  IconPercent,
+  IconLodge,
   IconRefresh,
   IconShield,
   IconStar,
-  IconTables,
-  IconTrophy,
   IconVibrate,
   IconVoice,
   IconVolume,
 } from '../icons'
 import { ScoringGuide } from '../table/panels'
-import { HandScorecard } from '../HandScorecard'
-import { PracticeDecisions } from '../PracticeDecisions'
-import { AppBar, Avatar, Chip, FeltPicker, NavRow, RowList, SectionTitle, ToggleRow, type Icon } from '../ui'
+import { MatchArchive } from '../MatchArchive'
+import { MatchHistoryRow, type ArchiveEntry } from '../MatchHistoryRow'
+import { AppBar, Chip, NavRow, RowList, SectionTitle, TextAction, ToggleRow } from '../ui'
+import { TableThemePicker } from '../TableThemePicker'
 
 export function ProfileScreen() {
   const world = useWorld()
   const [guide, setGuide] = useState(false)
+  const [archive, setArchive] = useState<ArchiveEntry | 'all' | null>(null)
+  const [section, setSection] = useState<'overview' | 'settings'>('overview')
+  useEffect(() => {
+    if (section !== 'settings' || guide) return
+    const back = (event: Event) => {
+      if (event.defaultPrevented) return
+      event.preventDefault()
+      setSection('overview')
+    }
+    window.addEventListener('table121:back', back)
+    return () => window.removeEventListener('table121:back', back)
+  }, [section, guide])
   const me = world.people[ME_ID]
-  const { played, won, skunks } = world.stats
-  const stats: [Icon, string, string | number][] = [
-    [IconTables, 'Games', played],
-    [IconTrophy, 'Wins', won],
-    [IconPercent, 'Win rate', `${Math.round((won / Math.max(1, played)) * 100)}%`],
-    [IconFlame, 'Skunks', skunks],
-  ]
   const set = updateSettings
+  const matches = world.history.map(record => ({
+    record, opponentName: world.people[record.opponent]?.name ?? 'Practice opponent',
+  }))
 
   return (
-    <div className="pb-10">
-      <AppBar kicker="Your demo seat" title="Profile" />
+    <div className="fs-profile-screen pb-10" data-profile-view={section}>
+      <AppBar title="Profile" />
       <div className="px-5">
-        <div className="fs-felt-panel mt-3 flex items-center gap-4 p-4">
-          <Avatar person={me} size={72} presence="online" />
-          <div className="min-w-0">
-            <p className="truncate font-garamond text-[27px] font-semibold leading-tight">{me.name}</p>
-            <p className="truncate text-[15px] italic text-ivory/65">
-              {me.handle} · {me.place}
-            </p>
-            <div className="mt-1.5">
-              <Chip icon={IconStar} tone="brass">
-                Offline practice
-              </Chip>
-            </div>
-          </div>
-        </div>
-        <div className="mt-3 grid grid-cols-4 gap-2">
-          {stats.map(([Glyph, label, value]) => (
-            <div key={label} className="fs-panel flex flex-col items-center px-1 py-3 text-center">
-              <Glyph className="size-4 text-brass-hi/80" />
-              <p className="fs-gilt mt-1.5 font-garamond text-[24px] font-bold leading-none">{value}</p>
-              <p className="fs-label mt-1.5 text-[8px]">{label}</p>
-            </div>
-          ))}
-        </div>
-
-        <p className="mt-3 text-center text-[14px] italic text-ivory/70">Your completed practice games on this device.</p>
-        <SectionTitle icon={IconHistory}>Recent games</SectionTitle>
+        <ProfileCard person={me} detail={secondaryHandle({ displayName: me.name, handle: me.handle })} online={false}
+          badge={<Chip icon={IconStar} tone="brass">Offline</Chip>} />
+        <ProfileTabs value={section} onChange={setSection} />
+        {section === 'overview' ? <>
+        <ProfileStats stats={world.stats} />
+        <CareerPanel practice xp={world.practiceXp ?? 0} bestHand={world.practiceBestHand} finish={availableFinish(world.settings.boardFinish, world.practiceXp)}
+          onChoose={boardFinish => updateSettings({ boardFinish })} />
+        <SectionTitle icon={IconHistory} action={<TextAction onClick={() => setArchive('all')}>Match history</TextAction>}>Recent games</SectionTitle>
         {!world.history.length && <p className="mb-4 text-[16px] text-ivory/75">Finish a practice game to start your record.</p>}
         <RowList>
-          {world.history.map((record) => {
-            const opponent = world.people[record.opponent]
-            const date = record.completedAt ? new Date(record.completedAt).toLocaleDateString() : record.when === 'Just now' ? 'Earlier practice' : record.when
-            return (
-              <article key={record.id}><div className="flex items-center gap-3 px-4 py-2.5">
-                <span
-                  className={`grid size-7 shrink-0 place-items-center rounded-full font-cinzel text-[11px] font-bold ${
-                    record.won ? 'bg-[linear-gradient(180deg,#f6dc9c,#b98431)] text-[#2b1806]' : 'bg-black/30 text-ivory/55 ring-1 ring-ivory/15'
-                  }`}
-                  aria-label={record.won ? 'Won' : 'Lost'}
-                >
-                  {record.won ? 'W' : 'L'}
-                </span>
-                <Avatar person={opponent} size={34} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[17px] font-semibold leading-tight">vs {opponent?.first}</p>
-                  <p className="truncate text-[13.5px] italic text-ivory/55">{record.event && `${record.event} · `}{date}{record.reason === 'forfeit' && ' · Forfeit'}</p>
-                </div>
-                {record.skunk && <Chip icon={IconFlame}>Skunk</Chip>}
-                <span className={`font-garamond text-[18px] font-bold ${record.won ? 'fs-gilt' : 'text-ivory/60'}`}>
-                  {record.you}–{record.them}
-                </span>
-              </div>{record.scorecard && <HandScorecard rows={record.scorecard} />}
-              {!!record.practiceHands?.length && <PracticeDecisions hands={record.practiceHands} />}</article>
-            )
-          })}
+          {matches.slice(0, 5).map(entry => <MatchHistoryRow key={entry.record.id} {...entry} onOpen={() => setArchive(entry)} />)}
         </RowList>
 
-        <SectionTitle icon={IconPalette}>Table felt</SectionTitle>
-        <FeltPicker value={world.settings.felt} onChange={(felt) => set({ felt })} />
+        </> : <>
+        <SectionTitle icon={IconLodge}>Play settings</SectionTitle>
+        <div className="fs-panel divide-y divide-brass/20 px-4"><OfflineModeSetting /><DevicePlaySettings soundEnabled={world.settings.sound} /><BotDifficultySetting /></div>
+        <TableThemePicker practiceFelt={world.settings.felt} />
 
         <SectionTitle icon={IconVolume}>At the table</SectionTitle>
         <div className="fs-panel divide-y divide-[rgb(241_211_139/0.12)] px-4">
           <ToggleRow icon={IconHand} label="Guided hints" hint="Brass highlights show where to tap next." checked={world.settings.hints} onChange={(hints) => set({ hints })} />
-          <ToggleRow icon={IconVolume} label="Sound effects" hint="Cards, pegs and quiet turn reminders." checked={world.settings.sound} onChange={(sound) => set({ sound })} />
-          <ToggleRow icon={IconVibrate} label="Haptics" hint="A gentle tap as pegs move, on supported phones." checked={world.settings.haptics} onChange={(haptics) => set({ haptics })} />
-          <ToggleRow icon={IconVoice} label="Call the count aloud" hint="Hear each hand counted at the show." checked={world.settings.voice} onChange={(voice) => set({ voice })} />
+          <ToggleRow icon={IconVolume} label="Sound effects" checked={world.settings.sound} onChange={(sound) => set({ sound })} />
+          <ToggleRow icon={IconVibrate} label="Vibration" checked={world.settings.haptics} onChange={(haptics) => set({ haptics })} />
+          <ToggleRow icon={IconVoice} label="Read hand scores aloud" checked={world.settings.voice} onChange={(voice) => set({ voice })} />
         </div>
 
         <SectionTitle icon={IconShield}>Privacy</SectionTitle>
         <div className="fs-panel divide-y divide-[rgb(241_211_139/0.12)] px-4">
-          <ToggleRow icon={IconEye} label="Friends can watch me" hint="Lets friends join the rail at your tables." checked={world.settings.allowWatch} onChange={(allowWatch) => set({ allowWatch })} />
-          <ToggleRow icon={IconLive} label="Show when I’m online" hint="Friends see you by the fire." checked={world.settings.showOnline} onChange={(showOnline) => set({ showOnline })} />
+          <ToggleRow icon={IconEye} label="Allow spectators by default" checked={world.settings.allowWatch} onChange={(allowWatch) => set({ allowWatch })} />
         </div>
 
-        <SectionTitle icon={IconBook}>Help & prototype</SectionTitle>
+        <SectionTitle icon={IconBook}>Help</SectionTitle>
         <div className="fs-panel divide-y divide-[rgb(241_211_139/0.12)] overflow-hidden">
-          <NavRow icon={IconBook} label="Scoring guide" hint="Fifteens, runs, nobs and the rest." onClick={() => setGuide(true)} />
-          <NavRow icon={IconRefresh} label="Reset the demo" hint="Clears games and local chat; keeps preferences." onClick={() => { if (window.confirm('Reset saved games, friends and local chat? Your preferences will be kept.')) resetDemo() }} />
+          <NavRow icon={IconBook} label="Scoring guide" onClick={() => setGuide(true)} />
+          <NavRow icon={IconRefresh} label="Reset offline games" onClick={() => { if (window.confirm('Clear all offline games, friends and chat on this device? Your settings will be kept.')) resetDemo() }} />
         </div>
-        <p className="mt-4 text-center text-[14px] italic leading-snug text-ivory/45">
-          Table121 · Offline practice. Opponent profiles and social activity are simulated. Your game results and settings are saved on this device.
-        </p>
+        <GameHomeShortcut game="cribbage" />
+        <LocalServerSettings />
+        </>}
       </div>
       {guide && <ScoringGuide onClose={() => setGuide(false)} />}
+      {archive && <MatchArchive practice={matches} initialMatch={archive === 'all' ? undefined : archive} onClose={() => setArchive(null)} />}
     </div>
   )
 }

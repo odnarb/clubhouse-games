@@ -6,7 +6,7 @@
   min-height: 44px;
   padding: 8px 14px;
   color: var(--re-brass, #e8c879);
-  background: #173327;
+  background: var(--theme-surface);
   border: 1px solid #b59b5e66;
   border-radius: 10px;
   font-family: "Cinzel", Georgia, serif;
@@ -28,7 +28,7 @@
   flex: none;
 }
 .coach-open:hover {
-  background: #234735;
+  background: var(--theme-selected);
 }
 .coach-open:focus-visible,
 .coach-content summary:focus-visible {
@@ -36,7 +36,7 @@
   outline-offset: 4px;
 }
 .coach-content {
-  color: #f3e9d2;
+  color: var(--theme-ink);
 }
 .club-dialog .coach-intro {
   margin: 0 0 24px;
@@ -76,7 +76,7 @@
 }
 .coach-unavailable h3,
 .coach-answer h3 {
-  color: #f3e9d2;
+  color: var(--theme-ink);
   font:
     600 24px/1.18 "Cormorant Garamond",
     Georgia,

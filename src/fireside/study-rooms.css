@@ -1,0 +1,172 @@
+/* The public cloth, the cabinet around it, and the photographic room have
+   separate inks. This matters most in the daylight pavilion. */
+.fs-app[data-room="midnight"] {
+  --room-ink: #f6edd8; --room-muted: #cfcbba; --room-shell: #18262a;
+  --room-rail: #202324; --room-trim: #c7a467; --room-rule: #99896c;
+  --room-button: #ddc28e; --room-button-ink: #251d14; --room-radius: 2px;
+  --room-heading: 'Cinzel', Georgia, serif;
+  --room-inlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='16'%3E%3Cpath d='M0 10h9l3-3h15l3 3h12m-30 0 3-3m14 3-3-3M0 13h42' fill='none' stroke='%23c7a467'/%3E%3C/svg%3E");
+}
+.fs-app[data-room="prairie"] {
+  --room-ink: #fbefd9; --room-muted: #d2d8c2; --room-shell: #242820;
+  --room-rail: #393327; --room-trim: #d1a76a; --room-rule: #a48962;
+  --room-button: #873a2c; --room-button-ink: #fff1db; --room-radius: 4px;
+  --room-heading: 'Cormorant Garamond', Georgia, serif;
+  --room-inlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='16'%3E%3Cpath d='M0 13h42M5 13v-4l4-4v8m4 0V8l5-5v10m4 0V7l4-4v10m4 0V9l4-4v8' fill='none' stroke='%23e3c68d'/%3E%3C/svg%3E");
+}
+.fs-app[data-room="celadon"] {
+  --room-ink: #23382f; --room-muted: #42584a; --room-shell: #253a31;
+  --room-rail: #37463a; --room-trim: #dcbf8b; --room-rule: #667460;
+  --room-button: #2f5243; --room-button-ink: #f8f2dd; --room-radius: 11px 3px;
+  --room-heading: 'Instrument Serif', Georgia, serif;
+  --room-inlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='16'%3E%3Cpath d='M0 8h8l4-5h13l4 5-4 5H12L8 8m21 0h13' fill='none' stroke='%23f0d6a6'/%3E%3C/svg%3E");
+}
+
+.fs-app[data-room] .fs-lodge {
+  background: linear-gradient(180deg, var(--theme-surface), var(--theme-canvas)) var(--theme-canvas);
+}
+.fs-app[data-room] .fs-lodge-photo > img { object-position: center 52%; }
+.fs-app[data-room] .fs-firelight { display: none; }
+.fs-app[data-room] .fs-board-scene {
+  background: linear-gradient(180deg, #fff1, transparent 45%, #0002), var(--room-rail);
+}
+.fs-app[data-room="celadon"] .fs-board-scene { background-color: #e5dfc8; }
+.fs-app[data-room] .fs-walnut {
+  background: linear-gradient(110deg, #0002, transparent), var(--room-rail);
+}
+.fs-app[data-room] .fs-table > .fs-walnut {
+  background: linear-gradient(90deg, rgb(var(--theme-shadow-rgb) / .87), rgb(var(--theme-shadow-rgb) / .58) 48%, rgb(var(--theme-shadow-rgb) / .91)), var(--room-photo) center 52% / cover;
+}
+.fs-app[data-room] .fs-large-header .fs-table-caption,
+.fs-app[data-room] .fs-table-name > span:first-child,
+.fs-app[data-room] .fs-show-heading h2,
+.fs-app[data-room] .fs-lodge-photo h1 { font-family: var(--room-heading); }
+.fs-app[data-room] .fs-lodge-action-icon {
+  color: var(--room-button-ink); background: var(--room-button);
+  border: 1px solid var(--room-trim); border-radius: var(--room-radius);
+}
+.fs-app[data-room] .fs-felt-panel { border-radius: 8px; }
+.fs-app[data-room] .fs-felt, .fs-room-directory {
+  color: var(--room-ink);
+  background: linear-gradient(115deg, var(--felt-hi), var(--felt) 45%, var(--felt-deep));
+  background-image: url('../assets/rooms/baize.webp'), linear-gradient(115deg, var(--felt-hi), var(--felt) 45%, var(--felt-deep));
+  background-size: 270px, cover;
+  background-blend-mode: soft-light;
+}
+.fs-app[data-room] .fs-card-back {
+  border: 0;
+  background: var(--room-deck) center / 100% 100% no-repeat;
+  box-shadow: 0 .1em .15em #16110b77, 0 .38em .8em -.33em #151009aa;
+}
+.fs-app[data-room] .fs-card-face {
+  background: linear-gradient(130deg, #fff9ea, #f6ecd7 76%, #e9dabd);
+  border: 1px solid #927a5966;
+}
+.fs-app[data-room] .fs-btn:not(.fs-btn-ghost) {
+  color: var(--room-button-ink);
+  background: var(--room-button);
+  border: 1px solid var(--room-rule);
+  border-radius: var(--room-radius);
+}
+.fs-app[data-room="midnight"] .fs-btn:not(.fs-btn-ghost) {
+  box-shadow: inset 0 0 0 2px #ddc28e, inset 0 0 0 3px #826a46;
+}
+.fs-app[data-room] .fs-table-actions .fs-icon-btn {
+  color: var(--room-ink); box-shadow: inset 0 0 0 1px var(--room-rule);
+}
+.fs-app[data-room] .fs-rail {
+  background: var(--room-inlay) center / 42px 14px repeat-x, var(--room-rail);
+}
+.fs-app[data-room] .fs-tabbar { border-top: 1px solid var(--room-trim); box-shadow: none; }
+.fs-app[data-room] .fs-tab[aria-current="page"] { color: var(--room-trim); }
+
+.fs-room-directory { min-height: 100%; }
+.fs-room-directory-cover {
+  display: flex; flex-direction: column; justify-content: end;
+  min-height: clamp(160px, 27vh, 300px);
+  background: linear-gradient(0deg, #101411c9, transparent 74%), var(--room-photo) center 52% / cover;
+  color: #fff4df;
+}
+.fs-room-directory-cover::after {
+  content: ''; height: 16px;
+  background: var(--room-inlay) left center repeat-x, var(--room-rail);
+  border-block: 1px solid var(--room-trim);
+}
+.fs-room-directory-cover h1 {
+  padding: 20px 20px 12px;
+  font: 500 clamp(30px, 8vw, 48px)/1.06 var(--room-heading);
+  text-shadow: 0 1px 4px #15120dbf;
+}
+.fs-room-directory-body {
+  padding: 18px 18px 28px; min-width: 0;
+  --color-ivory: var(--room-ink);
+}
+.fs-room-directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fs-room-directory-heading h2 { font: 500 32px/1.1 var(--room-heading); }
+.fs-room-directory .fs-felt-panel, .fs-room-directory .fs-panel {
+  border-radius: 4px; box-shadow: none; border-block: 1px solid var(--room-rule);
+  background: transparent;
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .fs-room-directory { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+  .fs-room-directory-cover { position: sticky; top: 0; height: calc(var(--app-height) - 66px); }
+  .fs-room-directory-cover h1 { font-size: clamp(29px, 4.4vw, 50px); }
+}
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 600px) {
+  .fs-app[data-framed="false"] .fs-room-directory-cover { height: var(--app-height); }
+}
+
+/* Keep paper cards and dark dialog surfaces on their own contrast scales. */
+.fs-app[data-room="celadon"] :is(.fs-play-zone, .fs-table-status, .fs-watch-plays, .fs-room-directory-body) {
+  --color-ivory: #23382f; --color-brass: #705020; --color-brass-hi: #4d3c23;
+}
+.fs-app[data-room="celadon"] :is(.fs-play-zone .fs-label, .fs-crib-owner, .fs-watch-card, .fs-watch-card small,
+  .fs-table-status .t121-count-receipt, .fs-deal-seat, .fs-deal-caption, .t121-count, .t121-count .t121-count-starter > figcaption,
+  .t121-count-evidence .t121-count-receipt, .fs-watch-plays .fs-label) {
+  color: var(--room-ink); text-shadow: none;
+}
+.fs-app[data-room="celadon"] .fs-slot { background: #edf1e14d; box-shadow: inset 0 0 0 1px #697a6380; }
+.fs-app[data-room="celadon"] .fs-felt-panel { color: #f6efdd; background: #334a3c; }
+.fs-app[data-room="celadon"] .fs-waiting-room .fs-panel { background: #d9e3d3; color: var(--room-ink); }
+.fs-app[data-room="celadon"] .fs-room-directory .fs-felt-panel { color: var(--room-ink); background: transparent; }
+.fs-app[data-room="celadon"] .fs-room-directory :is(.fs-btn-ghost, .fs-gilt) {
+  color: var(--room-ink); background: transparent; filter: none;
+}
+.fs-app[data-room="celadon"] .fs-room-directory .fs-input {
+  color: var(--room-ink); background: #f0f3e6; border-color: var(--room-rule);
+}
+.fs-app[data-room="celadon"] .fs-room-directory .fs-input::placeholder { color: var(--room-muted); }
+.fs-app[data-room="celadon"] .fs-room-directory .fs-seg {
+  background: #b5c5b4; box-shadow: inset 0 0 0 1px #768872;
+}
+.fs-app[data-room="celadon"] .fs-room-directory .fs-seg button { color: var(--room-ink); }
+.fs-app[data-room="celadon"] .fs-room-directory .fs-seg button[aria-pressed="true"] {
+  background: var(--room-button); color: var(--room-button-ink);
+}
+.fs-app[data-room="celadon"] :is(.fs-show-panel, .fs-game-over) { color: #f3e9d2; }
+.fs-app[data-room="celadon"] :is(.fs-room-directory-body, .fs-table-status, .fs-waiting-room) [class*="text-ivory/"],
+.fs-app[data-room="celadon"] .fs-room-directory-body [class*="text-brass"] { color: var(--room-muted); }
+.fs-app[data-room="celadon"] .fs-room-directory .fs-chip.is-live { color: #762d22; background: #efd6c7; }
+.fs-app[data-room="celadon"] .fs-room-directory .fs-chip.is-muted { color: #344b3e; background: #d7e2d2; }
+.fs-app[data-room="celadon"] .fs-room-directory [class*="text-[#ec8a74]"] { color: #762d22; }
+.fs-app[data-room="celadon"] .fs-watch-card .fs-card-chip.is-red,
+.fs-app[data-room="celadon"] .fs-table-status .fs-card-chip.is-red { color: #8e302b; }
+.fs-app[data-room="celadon"] .fs-watch-card .fs-card-chip:not(.is-red) { color: var(--room-ink); }
+.fs-app[data-room="celadon"] .fs-waiting-room :is(.fs-btn-ghost, .fs-label) { color: var(--room-ink); }
+.fs-app[data-room="celadon"] .fs-waiting-room .fs-section-title :is(h2, svg) {
+  color: var(--room-ink);
+}
+.fs-waiting-room .fs-section-title h2 { font-size: 13px; letter-spacing: .09em; }
+.fs-app[data-room="celadon"] .fs-room-directory .fs-btn-ghost {
+  border: 1px solid var(--room-rule); border-radius: var(--room-radius); box-shadow: none;
+}
+
+/* A quiet dashed edge distinguishes an unavailable action while its label stays readable. */
+.fs-app[data-felt] button.fs-btn:disabled {
+  opacity: 1;
+  filter: none;
+  color: #ddd4c5;
+  background: var(--theme-surface);
+  border: 1px dashed var(--theme-line);
+  box-shadow: none;
+}

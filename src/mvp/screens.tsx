@@ -1,109 +1,145 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { isActiveTable } from "../../shared/active-table";
+import { defaultTableName } from "../../shared/table-name";
 import { exportAccountData } from "./account-export";
-import { canUseFelt, TABLE_STYLES, type TableFelt } from "../../shared/table-styles";
+import { ClubAlertSettings } from "./club-alerts";
+import { TableThemePicker } from "../fireside/TableThemePicker";
 import type {
   CreateTableInput,
   Me,
   TableSnapshot,
   TableSummary,
 } from "../../shared/protocol";
-import { IconPlus } from "../fireside/icons";
+import { IconChair, IconChevronRight, IconEye, IconFlag, IconPlus, IconUser } from "../fireside/icons";
+import { Avatar, AvatarPair, EmptyState, Field, memberPortrait, Meta, RowList, Sheet, VISIBILITY } from "../fireside/ui";
+import { TableDirectory, TableSetupFields, type DirectoryView } from "../fireside/screens/TableDirectory";
+import { OfflineModeSetting } from "../play-mode";
+import { DevicePlaySettings } from "../display-settings";
+import { SettingSwitch } from "../fireside/SettingSwitch";
+import { BotDifficultySetting } from "../fireside/BotDifficultySetting";
+import { TournamentRuleFields } from "../fireside/TournamentRuleFields";
+import { describeTableRules } from "../../shared/table-rules";
+import { DEFAULT_TURN_CLOCK, describeTurnClock } from "../../shared/turn-clock";
+import { TurnClockFields } from "../fireside/table/TurnClockControls";
 import { ClubApi, failureMessage, requestId } from "./api";
-import { ClubDialog, Empty, ErrorNotice, Initials, useRemote } from "./ui";
+import { ErrorNotice, useRemote } from "./ui";
 import { AccountDeletion } from "./AccountDeletion";
+import { PlayerIdentityForm } from "./PlayerIdentityForm";
 import { useSession } from "./session";
 import { useRetryableAction } from "./useRetryableAction";
-import { MEMBERSHIP_PLANS } from "../../shared/membership-plans";
+
+
+export type TableView = DirectoryView;
+export type TableLaunch = "quick" | "create";
+
+export function useQuickMatch(api: ClubApi, onOpen: (id: string) => void) {
+  const quick = useRetryableAction();
+  const quickId = useRef<string | null>(null);
+  const startQuickMatch = () => {
+    quickId.current ??= requestId();
+    const body = { requestId: quickId.current };
+    void quick.run(() => api.request<TableSnapshot>("/api/tables/quick-match", { method: "POST", body }), table => {
+      quickId.current = null;
+      onOpen(table.id);
+    });
+  };
+  return { ...quick, startQuickMatch };
+}
+
+const atTable = (table: TableSummary, id: string) =>
+  table.players.you?.id === id || table.players.opp?.id === id;
 
 export function TableList({
   api,
   onOpen,
   defaultSpectators,
+  member,
+  view,
+  onViewChange,
+  initialAction,
+  onActionHandled,
 }: {
   api: ClubApi;
   onOpen: (id: string) => void;
   defaultSpectators: boolean;
+  member: Me["member"];
+  view: TableView;
+  onViewChange: (view: TableView) => void;
+  initialAction?: TableLaunch | null;
+  onActionHandled?: () => void;
 }) {
-  const [view, setView] = useState<"public" | "mine">("public");
+  const memberId = member.id;
+  const queryView = view === "mine" ? "mine" : "public";
   const load = useCallback(
     (signal: AbortSignal) =>
-      api.request<{ tables: TableSummary[] }>(`/api/tables?view=${view}`, { signal }),
-    [api, view],
+      api.request<{ tables: TableSummary[] }>(`/api/tables?view=${queryView}`, { signal }),
+    [api, queryView],
   );
   const remote = useRemote(load);
-  const tables = remote.data?.tables.filter((table) => table.status !== "closed");
+  const tables = remote.data?.tables;
+  const seats = tables?.filter(table => table.status === "waiting" && !atTable(table, memberId));
+  const live = tables?.filter(table => table.status === "playing" && table.spectators && !atTable(table, memberId));
+  const rows = view === "public" ? seats : view === "live" ? live : tables?.filter(isActiveTable);
+  const results = view === "live" ? tables?.filter(table => table.status === "finished" && !atTable(table, memberId)) : [];
   const [creating, setCreating] = useState(false);
   const [code, setCode] = useState("");
   const lookup = useRetryableAction();
+  const quick = useQuickMatch(api, onOpen);
+  useEffect(() => {
+    if (!initialAction) return;
+    // A cancelled or Strict Mode probe mount must not start a matchmaking request.
+    const timer = window.setTimeout(() => {
+      onActionHandled?.();
+      if (initialAction === "create") setCreating(true);
+      else quick.startQuickMatch();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [initialAction, onActionHandled, quick.startQuickMatch]);
   const openCode = (value: string) =>
     lookup.run(
       () => api.request<TableSnapshot>(`/api/tables/${encodeURIComponent(value)}`),
       (table) => onOpen(table.id),
     );
   return (
-    <section className="club-page">
-      <div className="club-page-title">
-        <h1>Tables</h1>
-        <button className="fs-btn" onClick={() => setCreating(true)}>
-          <IconPlus />
-          New table
-        </button>
-      </div>
-      <div className="club-segment" role="group" aria-label="Show tables">
-        {(["public", "mine"] as const).map((value) => (
-          <button key={value} aria-pressed={view === value} onClick={() => setView(value)}>
-            {value === "public" ? "Open clubhouse" : "Your tables"}
-          </button>
+    <>
+      <TableDirectory view={view} onViewChange={onViewChange}
+        openCount={view === "mine" ? undefined : seats?.length} liveCount={view === "mine" ? undefined : live?.length}
+        onCreate={() => setCreating(true)} onQuick={quick.startQuickMatch} quickBusy={quick.busy}
+        codeForm={
+          <form className="fs-panel mt-4 p-4" onSubmit={event => {
+            event.preventDefault();
+            void openCode(code.trim());
+          }}>
+            <label className="fs-label block" htmlFor="shared-table-code">Table code</label>
+            <div className="mt-2 flex items-center gap-2">
+              <input id="shared-table-code" className="fs-input min-w-0 flex-1" value={code} maxLength={100}
+                onChange={event => { setCode(event.target.value); lookup.clear(); }}
+                placeholder="Enter a code" required />
+              <button className="fs-btn fs-btn-sm" disabled={lookup.busy || !code.trim()}>{lookup.busy ? 'Opening…' : 'Open table'}</button>
+            </div>
+            <ErrorNotice message={lookup.error} onRetry={lookup.canRetry ? () => void lookup.retry() : undefined} />
+          </form>
+        }>
+        <ErrorNotice message={quick.error} onRetry={quick.canRetry ? () => void quick.retry() : undefined} />
+        <ErrorNotice message={remote.error} onRetry={remote.refresh} />
+        {remote.loading && !tables && <p className="italic text-ivory/65" role="status">Finding tables…</p>}
+        {rows && (rows.length ? (
+          <RowList>{rows.map(table => <TableRow key={table.id} table={table} memberId={memberId} onOpen={() => onOpen(table.id)} />)}</RowList>
+        ) : view === "mine" ? (
+            <EmptyState icon={IconUser} title="No active tables" body="Take an open seat or start a table of your own." />
+        ) : view === "public" ? (
+          <EmptyState icon={IconChair} title="No open seats" body="Open a table and invite a friend." />
+        ) : (
+          <EmptyState icon={IconEye} title="No games to watch" body="Spectator tables appear here while a game is underway." />
         ))}
-      </div>
-      <ErrorNotice
-        message={lookup.error ?? remote.error}
-        onRetry={
-          lookup.error ? (lookup.canRetry ? () => void lookup.retry() : undefined) : remote.refresh
-        }
-      />
-      <div className="club-list">
-        {tables?.map((table) => (
-          <TableRow key={table.id} table={table} onOpen={() => onOpen(table.id)} />
-        ))}
-      </div>
-      {remote.loading && !remote.data && (
-        <p className="club-muted" role="status">
-          Finding tables…
-        </p>
-      )}
-      {tables && !tables.length && (
-        <Empty title={view === "mine" ? "Your next game starts here" : "The clubhouse is quiet"}>
-          Open a table and invite someone to play.
-        </Empty>
-      )}
-      <form
-        className="club-inline-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void openCode(code.trim());
-        }}
-      >
-        <label>
-          Have a table code?
-          <input
-            value={code}
-            maxLength={100}
-            onChange={(event) => {
-              setCode(event.target.value);
-              lookup.clear();
-            }}
-            placeholder="Paste a shared table code"
-            required
-          />
-        </label>
-        <button className="fs-btn" disabled={lookup.busy || !code.trim()}>
-          Open
-        </button>
-      </form>
+        {!!results?.length && <Field label="Recent results" icon={IconFlag}>
+          <RowList>{results.map(table => <TableRow key={table.id} table={table} memberId={memberId} onOpen={() => onOpen(table.id)} />)}</RowList>
+        </Field>}
+      </TableDirectory>
       {creating && (
         <CreateTable
           api={api}
+          member={member}
           defaultSpectators={defaultSpectators}
           onClose={() => setCreating(false)}
           onCreated={(id) => {
@@ -112,48 +148,52 @@ export function TableList({
           }}
         />
       )}
-    </section>
+    </>
   );
 }
-export function TableRow({ table, onOpen }: { table: TableSummary; onOpen: () => void }) {
+export function TableRow({ table, memberId, onOpen }: { table: TableSummary; memberId: string; onOpen: () => void }) {
+  const seated = atTable(table, memberId);
+  const action = table.status === "finished" ? "Result" : table.status === "playing" ? (seated ? "Resume" : "Watch")
+    : seated ? "Open" : "View seat";
+  const left = table.players.you, right = table.players.opp;
+  const visibility = VISIBILITY[table.visibility];
   return (
-    <button className="club-table-row" onClick={onOpen}>
-      <div>
-        <h3>{table.name}</h3>
-        <p>
-          {table.players.you?.displayName ?? "Open seat"} ·{" "}
-          {table.players.opp?.displayName ?? "Waiting for a partner"}
-        </p>
-        <span>
-          {table.visibility} · to {table.target} ·{" "}
-          {table.status === "playing"
-            ? "In play"
-            : table.status === "finished"
-              ? "Finished"
-              : "Open seat"}
+    <button type="button" className="fs-table-list-row flex w-full items-center gap-3 px-4 py-3 text-left active:bg-white/5" onClick={onOpen}
+      aria-label={`${action} · ${table.name}`}>
+      {left && right ? <AvatarPair a={memberPortrait(left)} b={memberPortrait(right)} size={38} />
+        : <Avatar person={left ? memberPortrait(left) : right ? memberPortrait(right) : undefined} size={42} />}
+      <span className="min-w-0 flex-1">
+        <strong className="block truncate text-[18px] leading-tight">{table.name}</strong>
+        <span className="block truncate text-[14px] italic text-ivory/65">
+          {left?.displayName ?? "Open seat"} · {right?.displayName ?? "Open seat"}
         </span>
-      </div>
-      <strong>
-        {table.status === "playing" || table.status === "finished"
-          ? `${table.scores.you}–${table.scores.opp}`
-          : "Join"}
-      </strong>
+        <Meta items={[{ icon: IconFlag, text: `to ${table.target}` }, { icon: visibility.icon, text: visibility.label }]} />
+        {table.rules && <span className="block text-sm text-brass">Tournament mode · {describeTableRules(table.rules)}</span>}
+        {!!table.turnClock?.seconds && <span className="block text-sm text-ivory/65">{describeTurnClock(table.turnClock)}</span>}
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        {table.status !== "waiting" && <span className="fs-gilt font-garamond text-[20px] font-bold">{table.scores.you}–{table.scores.opp}</span>}
+        <span className="flex items-center gap-1 text-[14px] font-semibold text-brass-hi">{action}<IconChevronRight className="size-3.5" /></span>
+      </span>
     </button>
   );
 }
-function CreateTable({
+
+export function CreateTable({
   api,
+  member,
   onClose,
   onCreated,
   defaultSpectators,
 }: {
   api: ClubApi;
+  member: Me["member"];
   onClose: () => void;
   onCreated: (id: string) => void;
   defaultSpectators: boolean;
 }) {
   const [input, setInput] = useState<CreateTableInput>({
-    name: "",
+    name: defaultTableName(member.handle, member.displayName),
     target: 121,
     visibility: "friends",
     spectators: defaultSpectators,
@@ -167,23 +207,20 @@ function CreateTable({
     operation.clear();
   };
   return (
-    <ClubDialog title="Open a table" onClose={onClose}>
-      <form
-        className="club-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          creationId.current ??= requestId();
-          const body = { ...input, requestId: creationId.current };
-          void operation.run(
-            () =>
-              api.request<TableSnapshot>("/api/tables", {
-                method: "POST",
-                body,
-              }),
-            (table) => onCreated(table.id),
-          );
-        }}
-      >
+    <Sheet title="New table" icon={IconPlus} onClose={onClose} footer={
+      <button type="button" className="fs-btn w-full" disabled={busy || !input.name.trim()} onClick={() => {
+      creationId.current ??= requestId();
+      const body = { ...input, requestId: creationId.current };
+      void operation.run(
+        () =>
+          api.request<TableSnapshot>("/api/tables", {
+            method: "POST",
+            body,
+          }),
+        (table) => onCreated(table.id),
+      );
+      }}><IconChair className="size-4" />{busy ? "Creating…" : "Create table"}</button>
+    }>
         <ErrorNotice
           message={error}
           onRetry={
@@ -194,66 +231,10 @@ function CreateTable({
               : undefined
           }
         />
-        <label>
-          Table name
-          <input
-            autoFocus
-            value={input.name}
-            maxLength={28}
-            required
-            placeholder="An evening at the lodge"
-            onChange={(event) => edit({ name: event.target.value })}
-          />
-        </label>
-        <GameOptions value={input} onChange={edit} />
-        <button className="fs-btn" disabled={busy || !input.name.trim()}>
-          {busy ? "Opening…" : "Open the table"}
-        </button>
-      </form>
-    </ClubDialog>
-  );
-}
-function GameOptions({
-  value,
-  onChange,
-}: {
-  value: Pick<CreateTableInput, "target" | "visibility" | "spectators">;
-  onChange: (patch: Partial<CreateTableInput>) => void;
-}) {
-  return (
-    <>
-      <label>
-        Game length
-        <select
-          value={value.target}
-          onChange={(event) => onChange({ target: Number(event.target.value) as 61 | 121 })}
-        >
-          <option value={121}>Full game · 121</option>
-          <option value={61}>Short game · 61</option>
-        </select>
-      </label>
-      <label>
-        Who can join
-        <select
-          value={value.visibility}
-          onChange={(event) =>
-            onChange({ visibility: event.target.value as CreateTableInput["visibility"] })
-          }
-        >
-          <option value="friends">Friends</option>
-          <option value="public">Anyone in the clubhouse</option>
-          <option value="private">Invited players only</option>
-        </select>
-      </label>
-      <label className="club-check">
-        <input
-          type="checkbox"
-          checked={value.spectators}
-          onChange={(event) => onChange({ spectators: event.target.checked })}
-        />
-        Allow spectators
-      </label>
-    </>
+      <TableSetupFields value={input} onChange={edit} />
+      <TournamentRuleFields rules={input.rules} onChange={rules => edit({ rules })} />
+      <TurnClockFields value={input.turnClock ?? DEFAULT_TURN_CLOCK} onChange={turnClock => edit({ turnClock })} />
+    </Sheet>
   );
 }
 
@@ -270,10 +251,7 @@ export function AccountSettings({
   onSignOut: () => void;
   onHistory: () => void;
 }) {
-  const [name, setName] = useState(me.member.displayName);
-  const { development } = useSession();
-  const [handle, setHandle] = useState(me.member.handle);
-  const [bio, setBio] = useState(me.member.bio);
+  const { development, name: recoveryCode } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -284,10 +262,13 @@ export function AccountSettings({
     setError(null);
     setSaved(false);
     try {
-      onChange(await api.request<Me>("/api/me", { method: "PATCH", body }));
+      const updated = await api.request<Me>("/api/me", { method: "PATCH", body });
+      onChange(updated);
       setSaved(true);
+      return updated;
     } catch (failure) {
       setError(failureMessage(failure));
+      return null;
     } finally {
       setBusy(false);
     }
@@ -306,146 +287,30 @@ export function AccountSettings({
   };
   return (
     <section className="club-page">
-      <h1>Your seat</h1>
-      <div className="club-membership">
-        <Initials name={me.member.displayName} />
-        <div>
-          <h2>{me.member.displayName}</h2>
-          <p>{MEMBERSHIP_PLANS[me.membership.tier].name} membership</p>
-          <small>
-            {me.membership.role === "member"
-              ? "Member since " + new Date(me.membership.joinedAt).toLocaleDateString()
-              : me.membership.role}
-          </small>
-        </div>
-      </div>
-      <div className="club-stats">
-        <div>
-          <strong>{me.stats.played}</strong>
-          <span>Games</span>
-        </div>
-        <div>
-          <strong>{me.stats.won}</strong>
-          <span>Wins</span>
-        </div>
-        <div>
-          <strong>
-            {me.stats.played ? Math.round((me.stats.won / me.stats.played) * 100) : 0}%
-          </strong>
-          <span>Win rate</span>
-        </div>
-      </div>
-      <form
-        className="club-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void patch({
-            displayName: name.trim(),
-            handle: handle.trim().toLowerCase(),
-            bio: bio.trim(),
-          });
-        }}
-      >
-        <h2>Profile</h2>
-        <ErrorNotice message={error} />
-        {saved && (
-          <p className="club-notice" role="status">
-            Your changes are saved.
-          </p>
-        )}
-        <label>
-          Display name
-          <input
-            value={name}
-            maxLength={32}
-            minLength={2}
-            required
-            onChange={(event) => {
-              setName(event.target.value);
-              setSaved(false);
-            }}
-          />
-        </label>
-        <label>
-          Handle
-          <input
-            value={handle}
-            minLength={3}
-            maxLength={20}
-            pattern="[a-z0-9_]{3,20}"
-            required
-            onChange={(event) => {
-              setHandle(event.target.value.toLowerCase());
-              setSaved(false);
-            }}
-          />
-          <small>3–20 lowercase letters, numbers or underscores.</small>
-        </label>
-        <label>
-          About you
-          <textarea
-            value={bio}
-            maxLength={160}
-            onChange={(event) => {
-              setBio(event.target.value);
-              setSaved(false);
-            }}
-          />
-        </label>
-        <button className="fs-btn" disabled={busy}>
-          {busy ? "Saving…" : "Save profile"}
-        </button>
-      </form>
+      <OfflineModeSetting />
+      <ClubAlertSettings />
+      <DevicePlaySettings soundEnabled={me.settings.sound} />
+      <BotDifficultySetting />
+      <PlayerIdentityForm api={api} me={me} onSave={onChange} disabled={busy} onBusyChange={setBusy} />
       <h2>At your table</h2>
+      <ErrorNotice message={error} />
+      {saved && <p className="club-notice" role="status">Your settings are saved.</p>}
       <div className="club-form">
-        <label>
-          Table felt and card back
-          <select
-            value={me.settings.felt}
-            disabled={busy}
-            onChange={(event) => {
-              void patch({ settings: { felt: event.target.value } });
-            }}
-          >
-            {(Object.keys(TABLE_STYLES) as TableFelt[]).map(felt =>
-              <option value={felt} key={felt} disabled={!canUseFelt(me.membership.tier, felt)}>
-                {TABLE_STYLES[felt].name}{TABLE_STYLES[felt].club && me.membership.tier === "free" ? " · Club" : ""}
-              </option>)}
-          </select>
-          <span className="club-style-preview fs-felt" data-felt={me.settings.felt} aria-hidden="true">
-            <span className="fs-card fs-card-back" />
-          </span>
-        </label>
-        {(
-          [
+        <TableThemePicker disabled={busy} onAccountChange={felt => patch({ settings: { felt } })} />
+        <div className="club-table-preference-list">
+          {([
             ["hints", "Guided hints"],
             ["sound", "Sound effects"],
-            ["haptics", "Haptic feedback"],
-            ["voice", "Spoken counts"],
+            ["haptics", "Vibration"],
+            ["voice", "Read hand scores aloud"],
             ["allowWatch", "Allow spectators by default"],
-            ["showOnline", "Show my presence"],
-          ] as const
-        ).map(([key, label]) => (
-          <label className="club-check" key={key}>
-            <input
-              type="checkbox"
-              disabled={busy}
-              checked={me.settings[key]}
-              aria-describedby={key === "hints" ? "guided-hints-description" : undefined}
-              onChange={(event) => {
-                void patch({ settings: { [key]: event.target.checked } });
-              }}
-            />
-            <span>
-              {label}
-              {key === "hints" && (
-                <small id="guided-hints-description" className="block club-muted">
-                  Brass highlights show where to tap next.
-                </small>
-              )}
-            </span>
-          </label>
-        ))}
+            ["showOnline", "Show when I’m online"],
+          ] as const).map(([key, label]) => (
+            <SettingSwitch key={key} title={label} disabled={busy} checked={me.settings[key]}
+              detail={key === "hints" ? "Brass highlights show where to tap next." : undefined}
+              onChange={checked => void patch({ settings: { [key]: checked } })} />
+          ))}
+        </div>
         <p className="club-muted">
           Sound, vibration and spoken counts depend on your device. Your preferences also apply at
           online tables.
@@ -490,6 +355,12 @@ export function AccountSettings({
         </>
       )}
       <h2>Your account data</h2>
+      {development && recoveryCode && <details className="club-form club-login-recovery">
+        <summary>Use this profile on another device</summary>
+        <label>Profile recovery code<input readOnly autoComplete="off" value={recoveryCode}
+          onFocus={e => e.target.select()} /></label>
+        <small>Keep this code private. Choose Restore profile on the other device to bring your games and membership with you.</small>
+      </details>}
       <p className="club-muted">
         Download your profile, game history and messages you’ve sent. On Android, choose where to
         save your export.

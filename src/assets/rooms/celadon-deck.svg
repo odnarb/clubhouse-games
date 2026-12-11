@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="70" height="98" viewBox="0 0 70 98">
+  <rect x=".45" y=".45" width="69.1" height="97.1" rx="4.1" fill="#f7efda" stroke="#95866d" stroke-width=".9"/>
+  <rect x="3" y="3" width="64" height="92" rx="2.4" fill="#d0d9c4"/>
+  <rect x="4.8" y="4.8" width="60.4" height="88.4" rx="1.6" stroke="#405b46" stroke-width=".65" fill="none"/>
+  <defs>
+    <g id="celadon-sprig">
+      <path d="M35 44q3.5-11.5.5-23.5M36.2 36q-5-5-9-7m9.6 1.8q5-6 8.5-7.8" fill="none" stroke="#3f5b46" stroke-width="1.05" stroke-linecap="round"/>
+      <path d="M34.9 35.2Q27 36.4 23.4 26.1q9.1 1.6 11.5 9.1Zm2.3-5.6q.4-7.9 9.8-9.9-2.3 7.5-9.8 9.9Z" fill="#527659"/>
+      <path d="M35.6 26.2q-7-4.3-6.8-9.3 5.6.4 7.1 5.6-2.9-5.7-.4-11 4.2 3.8 2 10.3 3.2-6.1 7-5.8-.9 6.8-8.9 10.2Z" fill="#536a4d"/>
+      <path d="m25.8 28.3 5.8 4.3m8.4-5.9 4.3-4.2" fill="none" stroke="#c5cfae" stroke-width=".46"/>
+      <path d="M20 44.5h30" stroke="#87764e" stroke-width=".55"/>
+    </g>
+  </defs>
+  <rect x="8" y="8" width="54" height="82" rx=".7" fill="none" stroke="#7a805d" stroke-width=".62"/>
+  <g fill="none" stroke="#536a50" stroke-width=".65">
+    <path d="M10 17v-7h8m42 71v7h-8M10 81v7h8m42-71v-7h-8M9 49h18m16 0h18"/>
+    <path d="m35 45.9 4.5 3.1-4.5 3.1-4.5-3.1z"/>
+  </g>
+  <use href="#celadon-sprig"/>
+  <use href="#celadon-sprig" transform="rotate(180 35 49)"/>
+</svg>

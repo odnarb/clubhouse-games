@@ -1,8 +1,11 @@
 import type { Member, MemberSettings } from "../shared/protocol";
+import { careerLevel } from "../shared/career";
 import { notFound, requireThat, validateId } from "./errors";
 import { pairId } from "./ids";
+import { memberName } from "./member-name";
 import type { FriendshipDoc, InviteDoc, MemberDoc, TableDoc, TournamentDoc } from "./model";
 import type { Reader, Transaction } from "./store";
+import { currentInviteId } from "./table-invitations";
 
 export const defaultSettings: MemberSettings = {
   felt: "green",
@@ -20,13 +23,15 @@ export class ClubAccess {
 
   publicMember(m: MemberDoc): Member {
     return {
+      ...(m.careerXp !== undefined ? { level: careerLevel(m.careerXp) } : {}),
       id: m.id,
-      displayName: m.displayName,
+      displayName: memberName(m),
       handle: m.handle,
       bio: m.bio,
       joinedAt: m.joinedAt,
       lastSeenAt: m.settings.showOnline ? m.lastSeenAt : "",
-      online: m.settings.showOnline && Date.parse(this.now()) - Date.parse(m.lastSeenAt) < 90000,
+      online: m.settings.showOnline && (Date.parse(this.now()) - Date.parse(m.lastSeenAt) < 90000 ||
+        (m.backgroundUntil ?? 0) > Date.parse(this.now())),
       membershipTier: m.membership.tier,
       skill: unratedSkill(),
     };
@@ -97,7 +102,8 @@ export class ClubAccess {
     return Boolean(
       invitation &&
       (invitation.status === "accepted" ||
-        (invitation.status === "pending" && invitation.expiresAt > this.now())),
+        (invitation.status === "pending" && invitation.expiresAt > this.now() &&
+          (await currentInviteId(reader, invitation.fromId, actor)) === invitation.id)),
     );
   }
   async getTable(reader: Reader, actor: string, id: string) {

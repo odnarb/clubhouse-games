@@ -1,0 +1,18 @@
+.connected-fireside {
+  height: var(--app-height);
+}
+.connected-fireside .fs-app > .club-content {
+  order: 0;
+  min-width: 0;
+}
+.connected-fireside .fs-app > .club-content.club-app {
+  height: auto;
+  display: block;
+  overflow: auto;
+  padding-inline: 0;
+  background-color: var(--theme-canvas);
+}
+.connected-fireside .fs-app > .club-content.has-membership {
+  display: flex;
+  overflow: hidden;
+}

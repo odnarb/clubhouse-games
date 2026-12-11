@@ -15,7 +15,7 @@ export async function requestLocalDeletion(store: Store, actor: string, confirmH
     const member = await tx.get<MemberDoc>("members", actor);
     if (!member || !member.authSubject.startsWith("dev:")) throw notFound();
     requireThat(
-      confirmHandle === member.handle,
+      Boolean(member.handle) && confirmHandle === member.handle,
       400,
       "CONFIRM_HANDLE",
       "Type your current handle to confirm.",
@@ -93,7 +93,7 @@ async function beginErasure(store: Store, actor: string, requestId: string, oper
       "This operation requires a local test account.",
     );
     await checkUnfinishedGames(tx, actor);
-    const handle = await tx.get<{ memberId: string }>("handles", member.handle);
+    const handle = member.handle ? await tx.get<{ memberId: string }>("handles", member.handle) : null;
     if (handle?.memberId === actor) tx.delete("handles", member.handle);
     const at = new Date().toISOString();
     const placeholder: MemberDoc = {
@@ -154,12 +154,15 @@ export async function eraseRequestedLocalAccount(
   for (const [name, filter] of [
     ["coachAnalyses", equal("actorId", actor)],
     ["coachDecisions", equal("actorId", actor)],
+    ["quickMatchRequests", equal("actorId", actor)],
     ["coachUsage", equal("memberId", actor)],
     ["matchRecords", equal("memberId", actor)],
     ["messages", equal("fromId", actor)],
     ["friendships", contains("memberIds", actor)],
     ["invites", equal("fromId", actor)],
     ["invites", equal("toId", actor)],
+    ["currentTableInvites", equal("fromId", actor)],
+    ["currentTableInvites", equal("toId", actor)],
   ] as const) {
     await cleanRows(store, name, [filter], (tx, row) => tx.delete(name, row.id));
   }
@@ -177,6 +180,11 @@ export async function eraseRequestedLocalAccount(
       },
     );
   }
+  await cleanRows<TableDoc>(store, "tables", [equal("directInviteeId", actor)], (tx, table) => {
+    delete table.directInviteeId;
+    if (table.status === "waiting" && !table.invitedMemberIds.length) table.status = "closed";
+    tx.set("tables", table.id, { ...table, revision: table.revision + 1 });
+  });
   await cleanRows<MemberDoc>(store, "members", [contains("blockedMemberIds", actor)], (tx, row) => {
     tx.set("members", row.id, {
       ...row,

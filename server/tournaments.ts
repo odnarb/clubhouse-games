@@ -1,19 +1,24 @@
 import { randomUUID } from "node:crypto";
+import { nextTournamentRound, openingTournamentPairs, tournamentMatchName, tournamentTableName } from "../shared/tournament-bracket";
+import { memberName } from "./member-name";
+import { seatRecovery, type TablePresence } from "./seat-presence";
 import { scoreOf } from "../src/game/engine";
+import { DEFAULT_TOURNAMENT_RULES, sameTournamentRules } from "../shared/table-rules";
 import { canScheduleTournament, type MembershipPlanTier } from "../shared/membership-plans";
 import type {
   Member,
   Tournament,
   CreateTournamentInput,
   TournamentScheduleInput,
+  TournamentRulesInput,
 } from "../shared/protocol";
 import type { ClubAccess } from "./access";
 import { bool, requestId, requireThat, text } from "./errors";
-import { hash } from "./ids";
+import { creationFingerprints, hash } from "./ids";
 import type { TableDoc, TournamentDoc } from "./model";
 import { requestReader, type Reader, type Store, type Transaction } from "./store";
 import { visibleRecent } from "./discovery";
-import { freshGame, makeTable, matchType, secureShuffle, visibility } from "./table-setup";
+import { freshGame, makeTable, matchType, secureShuffle, tournamentRules, validateLegacyAutoGo, visibility } from "./table-setup";
 
 function startTime(value: unknown): string | null {
   if (value === null) return null;
@@ -37,6 +42,8 @@ function requireFutureStart(value: string, tier: MembershipPlanTier, now: string
     "Scheduled starts are included with Club membership.",
   );
   requireThat(value > now, 400, "INVALID_START_TIME", "Choose a start time in the future.");
+  requireThat(Date.parse(value) % (5 * 60_000) === 0, 400, "INVALID_START_TIME",
+    "Choose a start time in five-minute increments.");
 }
 
 export class ClubTournaments {
@@ -71,6 +78,9 @@ export class ClubTournaments {
             round.matches.map(async (m) => ({
               id: m.id,
               tableId: m.tableId,
+              ...(t.hostId === actor && t.status === "running" && !m.winnerId && {
+                recovery: seatRecovery(await reader.get<TablePresence>("tablePresence", m.tableId), 1, true, Date.parse(this.now())),
+              }),
               players: [await member(m.playerIds[0]), await member(m.playerIds[1])] as [
                 Member,
                 Member,
@@ -87,9 +97,12 @@ export class ClubTournaments {
       hostId: t.hostId,
       visibility: t.visibility,
       size: t.size,
+      elimination: t.elimination ?? "single",
       target: t.target,
       spectators: t.spectators,
       matchType: t.matchType ?? "casual",
+      ...(t.rules && { rules: t.rules }),
+      autoGo: true,
       entryFee: 0,
       scheduledStartAt: t.scheduledStartAt ?? null,
       scheduleRevision: t.scheduleRevision ?? 0,
@@ -122,6 +135,7 @@ export class ClubTournaments {
     return result;
   }
   async create(actor: string, input: CreateTournamentInput) {
+    validateLegacyAutoGo(input.autoGo);
     requireThat(
       input.entryFee === undefined || input.entryFee === 0,
       400,
@@ -141,6 +155,8 @@ export class ClubTournaments {
       "Choose 61 or 121 points.",
     );
     const scheduledStartAt = startTime(input.scheduledStartAt ?? null);
+    requireThat(input.elimination === undefined || input.elimination === "single" || input.elimination === "double",
+      400, "INVALID_INPUT", "Choose single or double elimination.");
     const creationRequest = input.requestId === undefined ? null : requestId(input.requestId);
     const id = creationRequest
         ? `tr_${hash(`tournament:${actor}:${creationRequest}`).slice(0, 40)}`
@@ -154,9 +170,12 @@ export class ClubTournaments {
         hostId: actor,
         visibility: visibility(input.visibility),
         size: input.size,
+        elimination: input.elimination ?? "single",
         target: input.target,
         spectators: bool(input.spectators, "Spectators"),
         matchType: matchType(input.matchType),
+        rules: input.rules === undefined ? DEFAULT_TOURNAMENT_RULES : tournamentRules(input.rules),
+        autoGo: true,
         entryFee: 0,
         scheduledStartAt,
         scheduleRevision: 0,
@@ -170,31 +189,53 @@ export class ClubTournaments {
         revision: 1,
       };
       if (creationRequest) {
-        const fingerprint = hash(
-          JSON.stringify({
-            name: t.name,
-            size: t.size,
-            target: t.target,
-            visibility: t.visibility,
-            spectators: t.spectators,
-            entryFee: 0,
-            ...(scheduledStartAt ? { scheduledStartAt } : {}),
-          }),
-        );
         const existing = await tx.get<TournamentDoc>("tournaments", id);
+        const options = {
+          name: t.name,
+          size: t.size,
+          ...(t.elimination === "double" && { elimination: t.elimination }),
+          target: t.target,
+          visibility: t.visibility,
+          spectators: t.spectators,
+          entryFee: 0,
+          ...(scheduledStartAt ? { scheduledStartAt } : {}),
+        };
+        const fingerprints = creationFingerprints({ ...options, rules: t.rules },
+          input.rules === undefined ? options : undefined);
         if (existing) {
           requireThat(
-            existing.hostId === actor && existing.creationFingerprint === fingerprint,
+            existing.hostId === actor && !!existing.creationFingerprint && fingerprints.includes(existing.creationFingerprint),
             409,
             "IDEMPOTENCY_CONFLICT",
             "That creation request has already been used with different tournament options.",
           );
           return;
         }
-        t.creationFingerprint = fingerprint;
+        t.creationFingerprint = fingerprints[0];
       }
       if (scheduledStartAt) requireFutureStart(scheduledStartAt, host.membership.tier, this.now());
       await this.access.rate(tx, actor, "tournament", 3);
+      tx.set("tournaments", id, t);
+    });
+    return this.get(actor, id);
+  }
+  async setRules(actor: string, id: string, input: TournamentRulesInput) {
+    validateLegacyAutoGo(input.autoGo);
+    const rules = tournamentRules(input.rules);
+    requireThat(Number.isSafeInteger(input.revision) && input.revision >= 1, 400, "INVALID_INPUT", "Supply the current tournament revision.");
+    await this.store.transact(async (tx) => {
+      const t = await this.access.getTournament(tx, actor, id);
+      requireThat(t.hostId === actor, 403, "FORBIDDEN", "Only the host can change tournament rules.");
+      const unchanged = sameTournamentRules(t.rules, rules);
+      // A save response can be lost just before the host starts the event.
+      if (unchanged && input.revision < t.revision) return;
+      requireThat(t.status === "registering", 409, "RULES_LOCKED", "Rules can only change during registration.");
+      requireThat(t.revision === input.revision, 409, "REVISION_CONFLICT", "The tournament changed. Reopen the rules to use the latest settings.");
+      if (unchanged) return;
+      t.rules = rules;
+      t.autoGo = true;
+      t.revision++;
+      t.updatedAt = this.now();
       tx.set("tournaments", id, t);
     });
     return this.get(actor, id);
@@ -301,23 +342,26 @@ export class ClubTournaments {
     });
     return this.get(actor, id);
   }
-  private async createRound(tx: Transaction, t: TournamentDoc, ids: string[]) {
+  private async createRound(tx: Transaction, t: TournamentDoc, pairs: [string, string][]) {
     const round = [];
-    for (let i = 0; i < ids.length; i += 2) {
+    for (const [i, [first, second]] of pairs.entries()) {
       const [a, b] = await Promise.all([
-          this.access.active(tx, ids[i]),
-          this.access.active(tx, ids[i + 1]),
+          this.access.active(tx, first),
+          this.access.active(tx, second),
         ]),
         tableId = `t_${randomUUID()}`;
+      const stageName = tournamentMatchName(t.size, t.elimination, t.rounds.length, i);
       const table = makeTable(
         tableId,
         a,
         {
-          name: `${t.name.slice(0, 20)} · R${t.rounds.length + 1}`,
+          name: tournamentTableName(t.name, stageName),
           target: t.target,
           visibility: "private",
           spectators: t.spectators,
           matchType: t.matchType ?? "casual",
+          ...(t.rules && { rules: t.rules }),
+          autoGo: true,
         },
         this.now(),
       );
@@ -326,10 +370,10 @@ export class ClubTournaments {
       table.memberIds = [a.id, b.id];
       table.status = "playing";
       table.gameNo = 1;
-      table.game = freshGame({ you: a.displayName, opp: b.displayName }, t.target);
+      table.game = freshGame(table, { you: memberName(a), opp: memberName(b) });
       tx.set("tables", tableId, table);
       round.push({
-        id: `${t.id}_${t.rounds.length}_${i / 2}`,
+        id: `${t.id}_${t.rounds.length}_${i}`,
         tableId,
         playerIds: [a.id, b.id] as [string, string],
         winnerId: null,
@@ -356,7 +400,8 @@ export class ClubTournaments {
         "TOO_EARLY",
         "Wait until the scheduled start time.",
       );
-      t.rounds = [{ matches: await this.createRound(tx, t, secureShuffle(t.entrantIds)) }];
+      const pairs = openingTournamentPairs(secureShuffle(t.entrantIds));
+      t.rounds = [{ matches: await this.createRound(tx, t, pairs) }];
       t.status = "running";
       t.revision++;
       t.updatedAt = this.now();
@@ -396,13 +441,12 @@ export class ClubTournaments {
     if (!match || match.winnerId) return;
     match.winnerId = table.seats[table.game.winner]!;
     match.scores = [scoreOf(table.game, "you"), scoreOf(table.game, "opp")];
-    if (round.every((m) => m.winnerId)) {
-      const winners = round.map((m) => m.winnerId!);
-      if (winners.length === 1) {
-        t.status = "complete";
-        t.championId = winners[0];
-      } else t.rounds.push({ matches: await this.createRound(tx, t, winners) });
-    }
+    const next = nextTournamentRound(t.size, t.elimination, t.entrantIds, t.rounds.map(r =>
+      r.matches.map(m => ({ a: m.playerIds[0], b: m.playerIds[1], winner: m.winnerId }))));
+    if (next.status === "complete") {
+      t.status = "complete";
+      t.championId = next.champion;
+    } else if (next.status === "play") t.rounds.push({ matches: await this.createRound(tx, t, next.pairs) });
     t.revision++;
     t.updatedAt = this.now();
     tx.set("tournaments", t.id, t);

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pattern at the card table · Table 121</title>
+<style>
+ :root{--paper:#f5f0e6;--ink:#292923;--rule:#c9bca5;--quiet:#5b5648;--accent:#743a2c;color-scheme:light}
+ *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 'Segoe UI',Arial,sans-serif}main{max-width:1260px;margin:auto;padding:25px clamp(18px,4vw,54px) 44px}h1,h2,h3,p{margin:0}.mast{display:flex;align-items:baseline;justify-content:space-between;gap:16px;border-bottom:1px solid var(--ink);padding-bottom:8px}.mark{font:22px Georgia,serif}.mast small{font-size:12px;color:var(--quiet)}.intro{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:28px;margin:24px 0}h1{font:normal clamp(39px,4.25vw,64px)/.99 Georgia,serif;letter-spacing:-.04em}.intro p{max-width:55ch;color:var(--quiet)}
+ .display-options{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--rule);padding:9px 0}.display-options .label{font-size:13px;margin-right:5px}.display-options button{font:600 13px 'Segoe UI',sans-serif;min-height:42px;padding:0 13px;color:var(--ink);background:transparent;border:1px solid #9a8d78;border-radius:4px;cursor:pointer}.display-options button[aria-pressed=true]{color:#faf3e5;background:#333d33;border-color:#333d33}button:focus-visible,a:focus-visible{outline:3px solid #9a5032;outline-offset:3px}
+ .page{margin-top:10px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 24px}.page+.page{margin-top:21px}article{min-width:0;border-top:1px solid var(--rule);padding-top:9px}h2{font:normal clamp(22px,2.05vw,32px)/1.13 Georgia,serif;letter-spacing:-.025em}.origin{color:var(--quiet);font-size:12px;margin:3px 0 9px}.swatch{display:block;width:100%;height:auto;border-radius:3px}.gleam{fill:#f3db9e}.evidence{font:15px/1.45 Georgia,serif;margin-top:9px}.placement{color:var(--quiet);font-size:13px;line-height:1.4;margin:6px 0}.placement b{color:var(--ink);font-weight:600}.source{color:var(--accent);text-underline-offset:3px;font-size:12px}
+ .print-title{display:none}.mono .swatch{filter:grayscale(1)}footer{display:flex;justify-content:space-between;gap:16px;color:var(--quiet);font-size:12px;margin-top:26px;border-top:1px solid var(--rule);padding-top:9px}
+ @media(max-width:920px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.intro{grid-template-columns:1fr 1fr}}
+ @media(max-width:620px){.grid,.intro{grid-template-columns:1fr}.intro{gap:11px;margin:20px 0}.page+.page{margin-top:20px}.mast small{font-size:11px}.source{display:inline-flex;align-items:center;min-height:38px}.display-options button{min-height:44px}}
+ @page{size:A4 landscape;margin:9mm 10mm}
+ @media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{background:#fffdf7}main{max-width:none;padding:0}.mast,.intro,.display-options,footer{display:none}.print-title{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--ink);padding-bottom:1.4mm;margin-bottom:2.5mm;font:17pt Georgia,serif}.print-title small{font:8.3pt 'Segoe UI',sans-serif}.page,.page+.page{margin:0}.page+.page{break-before:page}.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4mm 6mm}article{padding:1.5mm 0 0;break-inside:avoid}h2{font-size:16pt}.origin{font-size:8pt;margin:.7mm 0 1.4mm}.swatch{max-height:32mm}.evidence{font-size:9.4pt;line-height:1.24;margin:1.4mm 0 0}.placement{font-size:8.5pt;line-height:1.2;margin:1.1mm 0}.source{font-size:8.2pt;min-height:0;display:inline}.mono .swatch{filter:none}}
+</style>
+<main>
+<div class="mast"><span class="mark">Table 121</span><small>Design research · ornament and placement</small></div>
+<header class="intro"><h1>Pattern at the card table</h1><p>Twelve original studies drawn from museum objects. Each shows a pattern in detail, then a reduced sample beside the same five-hole counting block. Follow each source link to see the original object.</p></header>
+<div class="display-options" role="group" aria-label="Specimen color"><span class="label">View specimens</span><button id="color" aria-pressed="true">In color</button><button id="mono" aria-pressed="false">In grayscale</button></div>
+<div id="pages"></div>
+<footer><span>Table 121 · Original design studies</span><span>Colors and placements are proposals for the game.</span></footer>
+</main>
+<script>
+const studies = [
+ {id:'sprig',title:'Detached sprigs',origin:'England · William Morris, design of 1862',fact:'On the Daisy wallpaper, each flowering clump stands apart. The empty ground lets the eye find the next plant.',use:'Fireside wall panel. Stagger two-leaf sprigs and crop the field at the wood molding.',source:'William Morris Gallery · Daisy',url:'https://wmgallery.org.uk/object/daisy-wallpaper-8/',colors:['#324e40','#c8c79d','#dd9a72'],unit:[46,44]},
+ {id:'tile',title:'A four-corner junction',origin:'Netherlands · ship tiles, c. 1650–80',fact:'A ship occupies each tile center. The four ox-head corner ornaments meet at the joint between neighboring tiles.',use:'Cobalt & Pear inset. Rotate a forked curve through four corners and leave the centers quiet.',source:'Rijksmuseum · Four ship tiles',url:'https://www.rijksmuseum.nl/nl/collectie/object/Veld-van-vier-tegels-met-schepen--9c13056a94799cbe24ebf6848eb65d2d',colors:['#e4e2d1','#254e68','#8c9e99'],unit:[44,44]},
+ {id:'register',title:'Painted registers',origin:'Mezen district, Russia · distaff, 1901',fact:'Painted animals run across the wooden face in rows. Narrow geometric bands divide the different registers.',use:'Table apron. A pair of slanting marks carries the rhythm along the edge and ends at a plain corner block.',source:'State Russian Museum · Distaff',url:'https://rusmuseumvrm.ru/data/collections/folk_art/r_3389/index.php?lang=en',colors:['#d8ae77','#493124','#954c37'],unit:[42,34]},
+ {id:'tape',title:'A continuous lace edge',origin:'Kostroma province, Russia · c. 1700s–1800s',fact:'The towel end combines branching tape on open mesh with a scalloped finish. The museum identifies the technique as Vologda lace.',use:'Window valance. Keep a straight top and a single pale line above the scallops. Leave the openings large.',source:'Cleveland Museum of Art · Lace towel end',url:'https://www.clevelandart.org/art/1931.108',colors:['#464c45','#efead5','#a5a791'],unit:[44,38]},
+ {id:'brocade',title:'Alternating woven rows',origin:'China · Tang dynasty, c. 700–750',fact:'The silk separates rows of floral medallions from rows of diamonds. The change of shape gives a large field an order.',use:'Observation Car upholstery. Use an open lozenge in one row and a simple four-lobed figure in the next.',source:'Smithsonian · Tang silk fragment',url:'https://asia.si.edu/education/educator-resources/teaching-china-with-the-smithsonian/explore-by-object/textile-with-floral-medallions-and-lozenges/',colors:['#49374e','#d8b46a','#a28656'],unit:[45,45]},
+ {id:'patch',title:'Unequal joined panels',origin:'Korea · wrapping cloth, c. 1940',fact:'In the single-color wrapping cloth, the joins describe rectangles of different sizes. The arrangement comes from piecing the cloth.',use:'A room seat back. Draw the whole panel and let its seams meet the upholstery edge. Keep one visible T-junction in portrait.',source:'V&A · Jogakbo wrapping cloth',url:'https://www.vam.ac.uk/articles/jogakbo-traditional-korean-patchwork',colors:['#b7c7b6','#566e65','#829a87'],unit:[320,70]},
+ {id:'hemp',title:'Hemp-leaf lattice',origin:'Japan · Edo-period stencil, early 19th century',fact:'The paper stencil preserves the repeating hemp-leaf structure. Small triangles divide a larger six-directional figure.',use:'Reversible card back. Use one centered lattice, keep the line broad and finish with an uninterrupted perimeter.',source:'The Met · Stencil with hemp leaves',url:'https://www.metmuseum.org/art/collection/search/53215',colors:['#233f51','#d6d5af','#92aaad'],unit:[36,62.354]},
+ {id:'diamond',title:'One centered diamond',origin:'Lancaster County, Pennsylvania · Amish quilt, c. 1920',fact:'Large areas of wool surround a single central diamond. Close quilting adds a finer scale inside the broad color fields.',use:'Fireside card back. Center one lozenge inside a narrow frame. Let the large shape survive at thumbnail size.',source:'The Met · Diamond in the Square quilt',url:'https://www.metmuseum.org/art/collection/search/13892',colors:['#354444','#c79772','#783e48'],unit:[320,70]},
+ {id:'prairie',title:'A frieze on a baseline',origin:'Springfield, Illinois · Dana House, 1902–04',fact:'Frank Lloyd Wright used local sumac as the starting point for an abstract plaster frieze that follows the exterior wall.',use:'Observation Car brass rail. Group ascending strokes on one long baseline. Return to a plain rail before each joint.',source:'MoMA · Dana House frieze',url:'https://www.moma.org/collection/works/142437',colors:['#3a342a','#c5a36b','#99845c'],unit:[65,38]},
+ {id:'quarter',title:'A circle shared by four tiles',origin:'Atlixco, Puebla, Mexico · 17th century',fact:'The Gardner Museum shows how four ceramic tiles join to form a circle. Each tile contributes part of the larger figure.',use:'Fireside hearth surround. Paint one quarter arc per square. Keep a full four-tile junction in the visible crop.',source:'Gardner Museum · Mexican Talavera tiles',url:'https://www.gardnermuseum.org/blog/blending-cultures-mexican-talavera-tiles',colors:['#285674','#f1e7ca','#b2a07a'],unit:[52,52]},
+ {id:'garden',title:'Variation inside a grid',origin:'Mughal India · painted game board, late 17th century',fact:'One set of squares on a hinged chess board contains eight distinct flower varieties. A shared frame makes room for variation.',use:'A card-box lid. Set two original plant silhouettes on the same baseline inside equal compartments.',source:'The Met · The Gameboard Garden',url:'https://www.metmuseum.org/perspectives/gameboard-garden',colors:['#63413a','#dfb675','#afb180'],unit:[76,38]},
+ {id:'vine',title:'An end-to-end vine',origin:'İznik, Ottoman Empire · border tile, c. 1578',fact:'Red glazed tiles laid end to end carried a continuous winding stem around an architectural field.',use:'A ceramic room border. Match the stem height at each seam, then finish the run at a wood post.',source:'The Met · Split-palmette border tile',url:'https://www.metmuseum.org/art/collection/search/452296',colors:['#854538','#ead7ab','#a8b9b0'],unit:[56,36]}
+];
+function g(x,y,r,body){return '<g transform="translate('+x+' '+y+') rotate('+r+')">'+body+'</g>'}
+function shape(id,light,accent){
+ const path=(d,stroke=light,width=1.7,fill='none')=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
+ const leaf=path('M0 6Q-2 0-7-2Q-7 4 0 6ZM0 2Q5 2 7-5Q2-4 0 2Z',light,1.2,light)+path('M0 8Q-1 1 1-7',accent,1.2)+path('M-2-8Q0-13 3-9Q2-6-2-8Z',accent,1,accent);
+ const fork=path('M0 0Q7 3 8 11M2 2Q2 8 5 10',light,1.6);
+ if(id==='sprig')return g(11,13,-13,leaf)+g(34,36,15,leaf);
+ if(id==='tile')return path('M0 44V0H44',accent,.9)+g(1,1,0,fork)+g(43,1,90,fork)+g(43,43,180,fork)+g(1,43,270,fork);
+ if(id==='register')return path('M0 3H42M0 28H42',accent,2)+path('M0 31H42',light,.8)+path('M5 22l8-12 6 2m3 9 7-10 5 1',light,2.5)+path('M2 7h5m27 18h6',accent,1.5);
+ if(id==='tape')return path('M0 4h44',light,2)+path('M0 17Q11 16 12 9Q13 4 16 7Q20 13 11 16Q20 19 22 29Q24 19 33 16Q24 13 28 7Q31 4 32 9Q33 16 44 17',light,2.6)+path('M0 23Q11 41 22 23Q33 41 44 23',accent,1.4);
+ if(id==='brocade'){const petal=path('M0 0Q-7-5 0-9Q7-5 0 0Z',light,1.35);return g(23,13,0,[0,90,180,270].map(r=>g(0,0,r,petal)).join(''))+g(1,34,0,path('M-9 0 0-5 9 0 0 5Z',light,1.4))+g(45,34,0,path('M-9 0 0-5 9 0 0 5Z',light,1.4))}
+ if(id==='patch')return path('M0 31h70v39M70 0v31h68V0M138 19h52v51M190 40h85v30M275 0v40h45M104 31v39m0-13h86M0 13h70m151-13v40',light,2.2)+path('M0 34h67m7 0h27m40-12h46m7 21h78',accent,1);
+ if(id==='hemp'){
+  const triangles=[]; const height=31.177;
+  for(let band=0;band<2;band++){const y=band*height,offset=band*18;for(let x=offset-36;x<72;x+=36){
+   for(const [left,base,tip] of [[x,y,y+height],[x-18,y+height,y]]){
+    const mid=left+18,cy=(2*base+tip)/3;
+    triangles.push(path('M'+left+' '+base+'h36L'+mid+' '+tip+'Z M'+left+' '+base+'L'+mid+' '+cy+'L'+(left+36)+' '+base+' M'+mid+' '+cy+'V'+tip,light,.95));
+   }
+  }}return triangles.join('');
+ }
+ if(id==='diamond')return path('M0 3h320m-320 64h320',light,3)+path('M115 35 160 2 205 35 160 68Z',accent,4,accent)+path('M122 35 160 8 198 35 160 62Z',light,1.7)+path('M136 35 160 18 184 35 160 52Z',light,.7);
+ if(id==='prairie')return path('M0 29h65m-65 4h65',accent,1.2)+path('M5 29v-7l7-7v14m2-1V16l8-8v21m3-1V11l7-7v23m2 2V15l6-6m3 20v-7l6-6m4 13v-4l4-4',light,1.9);
+ if(id==='quarter')return path('M0 0h52v52M26 0v52M0 26h52',accent,.8)+path('M26 7a19 19 0 1 1-.01 0Zm0 4a15 15 0 1 1-.01 0Z',light,2);
+ if(id==='garden')return path('M0 0h76v38M38 0v38',accent,1)+g(18,22,0,leaf)+g(56,22,0,path('M0 9V-9m0 12q-7-1-9-7 7 0 9 7Zm0-2q2-8 8-9-1 7-8 9Z',accent,1.2,accent)+path('M0-5q-6-4-4-8l4 2 4-2q2 5-4 8Z',light,1,light));
+ if(id==='vine')return path('M0 18Q14 0 28 18T56 18',light,2)+path('M9 11q2-7 10-7-1 5-6 8m20 11q7 0 12 6-9 1-13-4',accent,1.8)+path('M0 2h56m-56 32h56',light,.9);
+}
+const wood='../../../src/assets/fireside/walnut.webp';
+function specimen(s){
+ const [ground,ink,accent]=s.colors;
+ const [w,h]=s.unit;
+ const pat='orn-'+s.id;
+ const mark=shape(s.id,ink,accent);
+ const pattern='<pattern id="'+pat+'" patternUnits="userSpaceOnUse" width="'+w+'" height="'+h+'">'+mark+'</pattern>';
+ const holes=[];for(let y of [95,110])for(let x of [191,212,233,254,275])holes.push('<ellipse cx="'+x+'" cy="'+(y+.8)+'" rx="2.8" ry="2.1" fill="#ecd09b"/><ellipse cx="'+x+'" cy="'+y+'" rx="2.7" ry="1.9" fill="#321e13"/>');
+ function pin(x,y,color,round){return g(x,y,0,'<path d="m0 1 8 1 3-2-10-1z" fill="#35190d" opacity=".35"/><path d="m0 1-2.6-9h4.1L.6 1Z" fill="'+color+'" stroke="#4b3022" stroke-width=".65"/>'+(round?'<ellipse cx="-.7" cy="-8.5" rx="3.25" ry="2.4"':'<rect x="-3.6" y="-10.8" width="5.4" height="4.5" rx=".7"')+' fill="'+color+'" stroke="#39271c" stroke-width="1"/>')}
+ const swatch='<rect width="320" height="70" fill="'+ground+'"/><rect width="320" height="70" fill="url(#'+pat+')"/>';
+ return '<svg class="swatch" viewBox="0 0 320 122" role="img" aria-label="'+s.title+' shown enlarged and reduced beside two rows of five peg holes"><defs>'+pattern+'<clipPath id="mini-'+s.id+'"><rect x="11" y="82" width="127" height="33" rx="2"/></clipPath></defs>'+swatch+'<rect y="70" width="320" height="52" fill="#d8c9aa"/><rect y="71" width="320" height="51" fill="#b4a384" opacity=".25"/><g clip-path="url(#mini-'+s.id+')"><g transform="translate(11 82) scale(.41)">'+swatch+'</g></g><rect x="11.4" y="82.4" width="127" height="29" rx="1" fill="none" stroke="#3c352d" opacity=".5"/><rect x="158" y="77" width="151" height="41" rx="4" fill="#432a1a"/><svg x="160" y="78" width="147" height="36" viewBox="0 0 147 36"><rect width="147" height="36" fill="#784a2e"/><image href="'+wood+'" width="147" height="36" preserveAspectRatio="xMidYMid slice" opacity=".6"/></svg><rect x="180" y="84.5" width="108" height="28.5" rx="2" fill="#dfbd83" stroke="#573b26" stroke-width=".8"/>'+holes.join('')+pin(191,95,'#dcbb78',true)+pin(233,95,'#dcbb78',true)+pin(212,110,'#a74c40',false)+pin(254,110,'#a74c40',false)+'</svg>';
+}
+function article(s){return '<article><h2>'+s.title+'</h2><p class="origin">'+s.origin+'</p>'+specimen(s)+'<p class="evidence">'+s.fact+'</p><p class="placement"><b>Table 121.</b> '+s.use+'</p><a class="source" href="'+s.url+'">'+s.source+'</a></article>'}
+const half=6;document.querySelector('#pages').innerHTML=[0,1].map(i=>'<section class="page"><div class="print-title">Pattern at the card table <small>Table 121 · Original pattern studies · '+(i+1)+' / 2</small></div><div class="grid">'+studies.slice(i*half,(i+1)*half).map(article).join('')+'</div></section>').join('');
+function setMono(mono){document.body.classList.toggle('mono',mono);document.querySelector('#mono').setAttribute('aria-pressed',String(mono));document.querySelector('#color').setAttribute('aria-pressed',String(!mono))}
+document.querySelector('#color').onclick=()=>setMono(false);document.querySelector('#mono').onclick=()=>setMono(true);
+</script>
+</html>

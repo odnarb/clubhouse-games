@@ -1,0 +1,16 @@
+.table-share {overflow-wrap:anywhere}
+.table-share label {display:grid;gap:.3rem;margin:.75rem 0 .25rem}
+.table-share .fs-input {width:100%;min-width:0}
+.table-share-content {display:grid;gap:.65rem;justify-items:start;margin:.75rem 0}
+.table-share-content label {width:100%;margin:0}
+.table-share-content figure {display:flex;align-items:center;flex-wrap:wrap;gap:.85rem;margin:0}
+.table-share-content img {width:min(164px,100%);height:auto;border-radius:4px}
+.table-share-content figcaption {max-width:18ch;font-family:var(--font-garamond,Georgia),serif;font-size:1.25rem}
+.table-link-purpose {display:flex;gap:.25rem;flex-wrap:wrap}
+.table-link-purpose button {min-height:48px;padding:.4rem 1rem;border:1px solid currentColor;border-radius:8px}
+.table-link-purpose button[aria-pressed=true] {color:var(--color-ember,#21190d);background:var(--color-brass-hi,#ebcf8d)}
+.club-invitation {display:grid;align-content:center;justify-items:start;gap:1rem;max-width:32rem;margin:auto;min-height:100dvh;padding:max(1.5rem,env(safe-area-inset-top)) 1.5rem max(1.5rem,env(safe-area-inset-bottom))}
+.club-invitation h1 {font:600 2.35rem/1.05 var(--font-garamond,Georgia),serif}
+.club-invitation .fs-btn {text-align:center}
+.club-invitation-details {display:grid;gap:.65rem;overflow-wrap:anywhere}
+.club-invitation-details h3 {font:600 1.55rem/1.15 var(--font-garamond,Georgia),serif}

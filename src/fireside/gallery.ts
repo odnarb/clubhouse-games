@@ -89,7 +89,7 @@ export function buildFrames(base: World): FrameSet {
   const lastScore = [...midPlay.events].reverse().find((e) => e.kind === 'peg' || e.kind === 'go' || e.kind === 'say-go')
 
   const show = findGame(
-    (g) => g.phase === 'show' && g.show?.index === 0 && g.show.steps[0].owner === 'you' && g.show.steps[0].score.total >= 8,
+    (g) => g.phase === 'show' && g.show?.index === 2 && g.show.steps[0].owner === 'you' && g.show.steps[0].score.total >= 8,
   )
   const counting = makeTable('g-show', 'Margaret’s Parlor', show)
 

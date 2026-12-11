@@ -5,7 +5,7 @@
   color: var(--re-ink, #f3e9d2);
   font-family: "Cormorant Garamond", Georgia, serif;
 }
-.ps-page svg {
+.ps-page svg:where(:not(.fs-card *)) {
   width: 20px;
   height: 20px;
   flex: none;
@@ -15,7 +15,6 @@
 }
 .ps-page .re-button,
 .ps-page .re-button-secondary,
-.ps-invite .re-button,
 .ps-safety .re-button,
 .ps-safety .re-button-secondary {
   min-height: 48px;
@@ -41,7 +40,7 @@
   color: var(--re-muted, #c5b99c);
 }
 .ps-page .re-panel {
-  background: linear-gradient(135deg, #4c382644, #0d080466);
+  background: linear-gradient(135deg, var(--theme-raised), var(--theme-surface));
   border: 1px solid var(--re-line, #d7b26247);
   border-radius: 16px;
 }
@@ -63,7 +62,7 @@
   padding: 8px 8px 8px 13px;
   border: 1px solid var(--re-line, #d7b26247);
   border-radius: 14px;
-  background: #0b0806aa;
+  background: var(--theme-canvas);
   margin: 22px 0 24px;
 }
 .ps-search-field {
@@ -146,34 +145,6 @@
   text-align: left;
   padding: 0;
   min-height: 100px;
-}
-.ps-avatar-wrap {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-}
-.ps-page .club-avatar {
-  width: 48px;
-  height: 48px;
-  background: linear-gradient(135deg, #704811, #29190a);
-  border: 1px solid #e8c879;
-  font:
-    600 27px/1 "Cormorant Garamond",
-    serif;
-  color: #f2d58d;
-}
-.ps-avatar-wrap i {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  background: #aaa08b;
-  bottom: 0;
-  right: -1px;
-  border-radius: 50%;
-  border: 2px solid #20150d;
-}
-.ps-avatar-wrap i.is-online {
-  background: #82c683;
 }
 .ps-friend-copy {
   min-width: 0;
@@ -284,22 +255,10 @@
   stroke-width: 1.5;
 }
 .ps-presence {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
   color: var(--re-muted, #c5b99c);
   font-size: 14px;
   font-style: italic;
   white-space: nowrap;
-}
-.ps-presence > span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #aaa08b;
-}
-.ps-presence.is-online > span {
-  background: #82c683;
 }
 .ps-friend-meta {
   display: flex;
@@ -509,16 +468,6 @@
   gap: 14px;
   margin: 18px 0 20px;
 }
-.ps-identity .club-avatar {
-  width: 58px;
-  height: 58px;
-  font-size: 33px;
-  border-width: 2px;
-}
-.ps-identity .ps-avatar-wrap i {
-  width: 15px;
-  height: 15px;
-}
 .ps-identity-copy {
   min-width: 0;
   flex: 1;
@@ -566,7 +515,7 @@
 .ps-rating-panel {
   padding: 20px;
   border-radius: 18px;
-  background: radial-gradient(ellipse at top left, #2e5e3c88, transparent 90%), #123021;
+  background: radial-gradient(ellipse at top left, var(--theme-raised), var(--theme-surface) 90%);
   border: 1px solid #9c995b77;
 }
 .ps-rating-panel h3 {
@@ -575,7 +524,7 @@
     Georgia,
     serif !important;
   letter-spacing: 0.1em;
-  color: #d4cca6;
+  color: var(--theme-muted);
 }
 .ps-rating-value {
   display: flex;
@@ -593,12 +542,12 @@
 .ps-rating-value > span {
   font-size: 21px;
   font-style: italic;
-  color: #d2d3b9;
+  color: var(--theme-muted);
 }
 .ps-rating-unavailable {
   font-size: 14px;
   line-height: 1.4;
-  color: #c7cfb5;
+  color: var(--theme-muted);
 }
 .ps-record {
   display: grid;
@@ -625,11 +574,11 @@
     500 10px/1.4 Cinzel,
     serif;
   letter-spacing: 0.1em;
-  color: #d9d2b2;
+  color: var(--theme-muted);
 }
 .ps-record-bar {
   height: 5px;
-  background: #081e1399;
+  background: var(--theme-canvas);
   border-radius: 10px;
   margin-top: 17px;
   overflow: hidden;
@@ -644,7 +593,7 @@
   font-size: 14px;
   line-height: 1.45;
   font-style: italic;
-  color: #c2ccb0;
+  color: var(--theme-muted);
   text-align: center;
   margin-top: 11px !important;
 }
@@ -869,9 +818,7 @@
 .ps-settings-pane .club-form small {
   font-size: 12px;
 }
-.ps-settings-pane .club-check {
-  min-height: 48px;
-}
+.ps-settings-pane .table-rule-switch small { font-size: 15px; }
 .ps-settings-pane .club-form > h2 {
   margin-bottom: 12px;
 }
@@ -882,12 +829,8 @@
   display: block;
   font-size: 16px;
 }
-.ps-safety textarea,
-.ps-invite select {
+.ps-safety textarea {
   font-size: 16px !important;
-}
-.ps-invite > .club-empty {
-  padding-inline: 0;
 }
 .ps-page::selection {
   background: #d7b972;
@@ -898,7 +841,7 @@
   caret-color: var(--re-brass, #e8c879);
 }
 @media (max-width: 374px) {
-  .ps-page {
+  .ps-page:not(.fs-club-page) {
     padding-inline: 16px !important;
   }
   .ps-friend-row {
@@ -906,11 +849,6 @@
   }
   .ps-friend-profile {
     gap: 9px;
-  }
-  .ps-page .club-avatar {
-    width: 42px;
-    height: 42px;
-    font-size: 24px;
   }
   .ps-friend-copy > strong {
     font-size: 23px;
@@ -929,11 +867,6 @@
   .ps-section-title > span {
     font-size: 13px;
     max-width: 120px;
-  }
-  .ps-identity .club-avatar {
-    width: 54px;
-    height: 54px;
-    font-size: 31px;
   }
   .ps-identity-copy h2 {
     font-size: 31px !important;
@@ -959,7 +892,7 @@
   }
 }
 @media (min-width: 680px) and (orientation: landscape) {
-  .ps-page {
+  .ps-page:not(.fs-club-page) {
     padding: 20px 26px 28px !important;
   }
   .ps-friends-page .ps-header {

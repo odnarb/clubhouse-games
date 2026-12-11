@@ -1,4 +1,6 @@
-/* A solid walnut board: the scoring coordinates remain in Board.tsx. */
+@import "./room-board.css";
+
+/* The classic board uses the original oval walnut face. */
 .fs-board-crafted {
   perspective: 1100px;
   perspective-origin: 50% 35%;
@@ -33,6 +35,13 @@
   background-position: calc(50% + var(--px, 0) * 18%) 0;
 }
 
+.fs-peg-carrier {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
 .fs-board-crafted .fs-peg-stand {
   width: clamp(4px, 1.3cqw, 6px);
   height: clamp(12px, 4.2cqw, 20px);
@@ -40,6 +49,7 @@
 
 .fs-board-crafted .fs-peg-body {
   inset: 2px 0.8px 0;
+  transform-origin: 50% 100%;
   border-radius: 2px 2px 1px 1px;
   background: linear-gradient(90deg, #543619, #d6aa5c 28%, #fff0b7 44%, #af7937 68%, #533317);
 }
@@ -111,3 +121,13 @@
     transition: none;
   }
 }
+.fs-peg-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.fs-peg-score > svg { width: 8px; height: 16px; flex: none; }
+.fs-peg-score > .is-brass { color: #eac16c; }
+.fs-peg-score > .is-red { color: #e48673; }

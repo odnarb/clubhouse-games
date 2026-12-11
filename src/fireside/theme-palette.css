@@ -1,0 +1,125 @@
+/* Dark clubhouse and dialog backgrounds use the same family as the cloth.
+   The light Celadon playing surface has its own contrasting room ink. */
+:root, [data-felt] {
+  --theme-canvas: rgb(var(--theme-shadow-rgb));
+}
+
+:root, [data-felt="green"] {
+  --theme-shadow-rgb: 15 30 22;
+  --theme-surface: #192f23;
+  --theme-raised: #274431;
+  --theme-selected: #356344;
+  --theme-ink: #f7efde;
+  --theme-muted: #d2d9c3;
+  --theme-accent: #f2d399;
+  --theme-line: #a6ab8d;
+  --felt: #1f4b2e;
+  --felt-deep: #0c2415;
+  --felt-hi: #2f6b43;
+  --back: #344b31;
+}
+
+[data-felt="red"] {
+  --theme-shadow-rgb: 38 14 23;
+  --theme-surface: #401a27;
+  --theme-raised: #5c2837;
+  --theme-selected: #85364b;
+  --theme-ink: #fbedeb;
+  --theme-muted: #e9cfd0;
+  --theme-accent: #f0c995;
+  --theme-line: #bc9397;
+  --felt: #6a1a22;
+  --felt-deep: #32080d;
+  --felt-hi: #922a33;
+  --back: #50121f;
+}
+
+[data-felt="blue"] {
+  --theme-shadow-rgb: 12 25 41;
+  --theme-surface: #172f48;
+  --theme-raised: #24435f;
+  --theme-selected: #345f82;
+  --theme-ink: #f0f2f4;
+  --theme-muted: #cddde8;
+  --theme-accent: #f0d6a0;
+  --theme-line: #96aec2;
+  --felt: #18405e;
+  --felt-deep: #081c2e;
+  --felt-hi: #2a5e88;
+  --back: #17344d;
+}
+
+[data-felt="spruce"] {
+  --theme-shadow-rgb: 11 30 33;
+  --theme-surface: #153336;
+  --theme-raised: #25484a;
+  --theme-selected: #2c595d;
+  --theme-ink: #edf4ee;
+  --theme-muted: #cddfda;
+  --theme-accent: #efc2a2;
+  --theme-line: #95b2ad;
+  --felt: #184849;
+  --felt-deep: #0c2b2e;
+  --felt-hi: #356c68;
+  --back: #214847;
+}
+
+[data-felt="plum"] {
+  --theme-shadow-rgb: 29 17 35;
+  --theme-surface: #39223e;
+  --theme-raised: #513459;
+  --theme-selected: #734578;
+  --theme-ink: #faf0f5;
+  --theme-muted: #e7d1e3;
+  --theme-accent: #f2d298;
+  --theme-line: #bc9ab9;
+  --felt: #503254;
+  --felt-deep: #311d35;
+  --felt-hi: #745379;
+  --back: #462640;
+}
+
+[data-felt="midnight"] {
+  --theme-shadow-rgb: 13 25 33;
+  --theme-surface: #1c303a;
+  --theme-raised: #29444f;
+  --theme-selected: #385a66;
+  --theme-ink: #f4efdf;
+  --theme-muted: #d5ddd8;
+  --theme-accent: #edce9a;
+  --theme-line: #97acb3;
+  --felt: #192d34;
+  --felt-deep: #15282e;
+  --felt-hi: #304851;
+  --back: #1c3039;
+}
+
+[data-felt="prairie"] {
+  --theme-shadow-rgb: 18 29 23;
+  --theme-surface: #21342a;
+  --theme-raised: #344638;
+  --theme-selected: #43583f;
+  --theme-ink: #fbf2df;
+  --theme-muted: #d8ddc8;
+  --theme-accent: #edc58a;
+  --theme-line: #a7ae90;
+  --felt: #183b2f;
+  --felt-deep: #18372c;
+  --felt-hi: #34513c;
+  --back: #273b2f;
+}
+
+[data-felt="celadon"] {
+  --theme-shadow-rgb: 23 39 33;
+  --theme-surface: #2a4035;
+  --theme-raised: #364e41;
+  --theme-selected: #40614b;
+  --theme-ink: #fbf4e3;
+  --theme-muted: #d5e3d1;
+  --theme-accent: #f1d49f;
+  --theme-line: #a8b69d;
+  --felt: #c9d7c6;
+  --felt-deep: #b9cbb9;
+  --felt-hi: #dce3d2;
+  --back: #4e6855;
+}

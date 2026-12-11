@@ -1,0 +1,21 @@
+[data-swipe-handle] { touch-action: pinch-zoom; }
+
+/* A sheet can still be running its entry animation when it is picked up. */
+[data-swipe-state] {
+  transform: var(--swipe-offset) !important;
+  transition: none !important;
+  will-change: transform;
+}
+[data-swipe-state="settling"] {
+  transition: transform 170ms cubic-bezier(.2, .7, .25, 1) !important;
+}
+
+[data-swipe-fade],
+dialog[data-swipe-state]::backdrop {
+  opacity: var(--swipe-scrim-opacity, 1) !important;
+  transition: none !important;
+}
+[data-swipe-fade="settling"],
+dialog[data-swipe-state="settling"]::backdrop {
+  transition: opacity 170ms cubic-bezier(.2, .7, .25, 1) !important;
+}

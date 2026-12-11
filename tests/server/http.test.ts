@@ -8,7 +8,90 @@ import { readConfig } from "../../server/config";
 import { MemoryStore } from "../../server/store";
 import { ClubApi, ApiFailure as ClientFailure } from "../../src/mvp/api";
 import { GameService } from "../../server/service";
-import type { MemberDoc } from "../../server/model";
+import type { MemberDoc, RecordDoc, TableDoc } from "../../server/model";
+import { retainedHand } from "../../server/retained-hand";
+import { scoreHand } from "../../src/game/scoring";
+
+test("profile recovery reuses the member and a mistyped code creates no profile", async (t) => {
+  const store = new MemoryStore(), service = new GameService(store);
+  const app = createApp(readConfig({ DEV_AUTH_ENABLED: "true", STORAGE_DRIVER: "memory" }), store).listen(0, "127.0.0.1");
+  await new Promise<void>(resolve => app.on("listening", resolve));
+  t.after(() => new Promise<void>(resolve => app.close(() => resolve())));
+  const base = `http://127.0.0.1:${(app.address() as any).port}/api/me/restore`;
+  const restore = (code: string) => fetch(base, { headers: { Authorization: `Bearer dev:${code}` } });
+  assert.equal((await fetch(base)).status, 401);
+  const id = await service.provision({ subject: "dev:legacy_recovery" });
+  await service.updateMe(id, { handle: "riverpeg", fullName: "Robin Green" });
+  const input = { name: "", target: 61 as const, visibility: "friends" as const, spectators: false, requestId: "default-name-1" };
+  const table = await service.createTable(id, input);
+  assert.equal(table.name, "Robin's table");
+  assert.equal((await restore("legacy_recovery")).status, 204);
+  for (const code of ["riverpeg", "typo"]) {
+    assert.equal((await restore(code)).status, 404);
+    assert.equal(await store.get("members", service.memberId("dev:" + code)), null);
+  }
+  await service.updateMe(id, { fullName: "" });
+  assert.equal((await service.createTable(id, input)).id, table.id);
+  assert.equal((await service.table(id, table.id)).name, "Robin's table");
+  assert.equal((await service.createTable(id, { ...input, requestId: "default-name-2" })).name, "riverpeg's table");
+});
+
+test("match history returns only the owner's cards, and legacy final hands never follow a rematch", async (t) => {
+  const store = new MemoryStore(), service = new GameService(store);
+  const a = await service.provision({ subject: "dev:history_a" });
+  const b = await service.provision({ subject: "dev:history_b" });
+  const table = await service.createTable(a, { name: "Archive test", target: 61, visibility: "public", spectators: true });
+  const joined = await service.join(b, table.id, { requestId: "archive-join" });
+  const seatA = (await service.table(a, table.id)).game!.ownHand;
+  const discard = await service.action(b, table.id, {
+    requestId: "archive-discard", revision: joined.revision,
+    action: { type: "discard", cardIds: joined.game!.ownHand.slice(0, 2).map(c => c.id) },
+  });
+  const finished = await service.leave(a, table.id, { requestId: "archive-leave", revision: discard.revision });
+  const app = createApp(readConfig({ DEV_AUTH_ENABLED: "true", STORAGE_DRIVER: "memory" }), store).listen(0, "127.0.0.1");
+  await new Promise<void>(resolve => app.on("listening", resolve));
+  t.after(() => new Promise<void>(resolve => app.close(() => resolve())));
+  const url = `http://127.0.0.1:${(app.address() as any).port}/api/history`;
+  const own = { headers: { Authorization: "Bearer dev:history_a" } };
+  const otherPlayer = { headers: { Authorization: "Bearer dev:history_b" } };
+  const summary = (await (await fetch(url, own)).json()).history[0];
+  assert.deepEqual(summary.previewCards, seatA.slice(0, 3));
+  assert.equal(summary.scorecard[0].cards, undefined);
+  const detailUrl = `${url}/${summary.id}`;
+  assert.equal((await fetch(detailUrl)).status, 401);
+  assert.equal((await fetch(detailUrl, otherPlayer)).status, 404);
+  const response = await fetch(detailUrl, own);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const result = await response.json();
+  assert.deepEqual(result.scorecard[0].cards, { starter: null, plays: [], shown: [], dealt: seatA, discarded: [] });
+  assert.equal(result.scorecard[0].pockets, undefined);
+  // Simulate an older score-only record from the same completed table.
+  await store.transact(async tx => {
+    const record = (await tx.get<RecordDoc>("matchRecords", summary.id))!;
+    const { scorecard, ...oldRecord } = record;
+    tx.set("matchRecords", record.id, oldRecord);
+  });
+  const old = await (await fetch(detailUrl, own)).json();
+  assert.deepEqual(old.retainedHand, {
+    number: 1, dealer: result.scorecard[0].dealer, own: seatA, starter: null, shown: [],
+  });
+  assert.equal(old.scorecard, undefined);
+  // A final snapshot can already contain all three prepared counts. Only reached steps are public.
+  const record = (await store.get<RecordDoc>("matchRecords", summary.id))!;
+  const saved = (await store.get<TableDoc>("tables", table.id))!;
+  const hand = saved.game!, starter = hand.deck[0], revealed = hand.hands.opp;
+  const crib = hand.deck.slice(1, 5);
+  hand.starter = starter;
+  hand.show = { index: 0, steps: [
+    { owner: "opp", isCrib: false, cards: revealed, score: scoreHand(revealed, starter) },
+    { owner: "you", isCrib: true, cards: crib, score: scoreHand(crib, starter, true) },
+  ] };
+  assert.deepEqual(retainedHand(record, saved)?.shown, [{ owner: "opp", isCrib: false, cards: revealed }]);
+  const offer = await service.rematch(a, table.id, { requestId: "archive-rematch-a", revision: finished.revision });
+  await service.rematch(b, table.id, { requestId: "archive-rematch-b", revision: offer.revision });
+  assert.equal((await (await fetch(detailUrl, own)).json()).retainedHand, undefined);
+});
 
 test("coach HTTP routes enforce auth and paid tiers without accepting client-supplied tier or hand", async (t) => {
   const store = new MemoryStore();
@@ -232,6 +315,8 @@ test("creation retries recover a lost successful HTTP response without duplicati
   await new Promise<void>((resolve) => server.on("listening", resolve));
   t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
   const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  const account = new ClubApi(base, async () => "dev:retry-player");
+  await account.request("/api/me", { method: "PATCH", body: { handle: "retry_player" } });
   for (const [collection, body] of [
     [
       "tables",
@@ -318,6 +403,18 @@ test("HTTP API authenticates every API route, validates JSON, rejects disallowed
     });
   assert.equal((await fetch(`${base}/api/me`)).status, 401);
   assert.equal((await fetch(`${base}/api/me/deletion`)).status, 401);
+  assert.equal((await fetch(`${base}/api/handles/availability?handle=green_table`)).status, 401);
+  assert.deepEqual(await (await request("/api/handles/availability?handle=Green_Table")).json(), { available: true });
+  assert.equal((await (await request("/api/handles/availability?handle=x")).json()).error.code, "INVALID_HANDLE");
+  assert.equal((await (await request("/api/tables/quick-match", "dev:alice", "POST", {})).json()).error.code, "HANDLE_REQUIRED");
+  const initial = await (await request("/api/me", "dev:alice")).json();
+  assert.equal(initial.needsHandle, true);
+  assert.equal(initial.fullName, "");
+  assert.equal(initial.member.handle, "");
+  assert.equal(initial.member.displayName, "Club member");
+  for (const player of ["alice", "bob", "guest", "privacy"])
+    assert.equal((await request("/api/me", `dev:${player}`, "PATCH", { handle: player + "_peg" })).status, 200);
+  assert.deepEqual(await (await request("/api/handles/availability?handle=ALICE_peg", "dev:bob")).json(), { available: false });
   const owner = await (await request("/api/me", "dev:privacy")).json();
   const { request: deletion } = await (await request("/api/me/deletion", "dev:privacy", "POST", {
     confirmHandle: owner.member.handle, memberId: "some-other-member",

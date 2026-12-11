@@ -1,0 +1,226 @@
+/* These four pieces occupy the outside edges of the live table. In Focus
+   mode the component unmounts and the arena gets the complete frame. */
+.bw-game {
+  --bw-metal: #b28a4d;
+  --bw-metal-light: #eed49d;
+  --bw-letter: #fff0d4;
+  --bw-binding: linear-gradient(110deg, #1e140fe8 5%, transparent 56%, #130c0ad9),
+    linear-gradient(0deg, #180d0be6, #301d18cb), var(--bw-wood-image) center / cover;
+}
+.bw-club-hud, .bw-club-rail, .bw-game .bw-club-chat, .bw-game .bw-club-bonus {
+  position: absolute;
+  z-index: 2;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+.bw-club-hud {
+  inset: 0 0 auto;
+  height: var(--bw-hud-h, 48px);
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1vw, 19px);
+  padding: 0 clamp(4px, 1.2vw, 20px);
+  color: var(--bw-letter);
+  border-block: 1px solid var(--bw-metal);
+  background: linear-gradient(98deg, #140b09a6, #25120f66 39%, #180e0d99),
+    var(--bw-weave, url('./assets/damask-baize.webp')) center / 240px auto,
+    var(--theme-surface);
+  background-blend-mode: normal, soft-light, normal;
+  box-shadow: inset 0 2px 0 #d6ae6c24, inset 0 -2px 0 #c6a56539, 0 2px 4px #10080691;
+}
+.bw-club-hud strong, .bw-club-hud small, .bw-club-stack b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bw-club-wordmark, .bw-game .bw-club-profile, .bw-club-stack {
+  display: flex;
+  min-width: 0;
+  gap: clamp(4px, .7vw, 10px);
+  align-items: center;
+}
+.bw-club-wordmark { flex: 0 1 auto; }
+.bw-club-wordmark img { width: clamp(26px, 3.6vw, 52px); flex: none; aspect-ratio: 1; border-radius: 30%; }
+.bw-club-wordmark > div, .bw-club-profile > span, .bw-club-stack > span { min-width: 0; }
+.bw-club-wordmark strong { font: 600 clamp(18px, 2.6vw, 35px)/1 var(--bw-heading); color: #ffe7b1; }
+.bw-club-hud small { color: #dbcaac; font: 500 clamp(10px, 1.1vw, 14px)/1.15 'Geist Variable', sans-serif; }
+.bw-club-wordmark small { margin-top: 1px; }
+.bw-game .bw-club-profile {
+  flex: 0 1 auto;
+  max-width: min(14vw, 175px);
+  min-height: 44px;
+  height: 44px;
+  overflow: hidden;
+  padding: 0 0 0 clamp(4px, .9vw, 12px);
+  text-align: left;
+  border: 0;
+  border-left: 1px solid #ac854b77;
+  border-radius: 0;
+  background: transparent;
+}
+.bw-club-profile img, .bw-club-profile i {
+  flex: none;
+  width: clamp(27px, 3.5vw, 42px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--bw-metal);
+}
+.bw-club-profile img { object-fit: cover; }
+.bw-club-profile i { display: grid; place-items: center; background: var(--theme-surface); color: var(--bw-metal-light); font-style: normal; }
+.bw-club-profile strong, .bw-club-stack b { font-size: clamp(15px, 2vw, 24px); line-height: 1; }
+.bw-club-stack {
+  flex: 0 1 auto;
+  padding: 2px clamp(6px, 1.1vw, 16px) 3px;
+  color: var(--bw-letter);
+  background: #170e0ccb;
+  border: 1px solid #947142;
+  border-radius: 20px;
+}
+.bw-club-stack img { width: clamp(17px, 2.2vw, 30px); border-radius: 50%; }
+.bw-club-stack b { color: var(--bw-metal-light); font-variant-numeric: tabular-nums; }
+.bw-club-tools { display: flex; align-items: center; justify-content: flex-end; flex: none; margin-left: auto; gap: clamp(0px, .36vw, 6px); }
+.bw-game .bw-club-tool, .bw-game .bw-club-rail button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--bw-metal-light);
+  font-weight: 650;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  position: relative;
+  isolation: isolate;
+}
+.bw-game .bw-club-tool { min-width: 44px; min-height: 44px; border-radius: 8px; }
+.bw-club-tool::before, .bw-club-rail button::before {
+  content: '';
+  position: absolute;
+  inset: 3px 1px;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(165deg, #4b3024, #1d110e 52%, #301c15);
+  border: 1px solid #94703f;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 2px #2a1912, inset 0 0 0 3px #b497644d;
+}
+.bw-club-tool svg, .bw-club-rail svg, .bw-club-chat-heading svg, .bw-club-menu-list svg {
+  width: clamp(19px, 2.2vw, 28px); height: auto; flex: none;
+}
+.bw-club-tool[data-tool='VIP'] svg { width: 20px; }
+.bw-game .bw-club-tool[data-tool='VIP'], .bw-game .bw-club-tool[data-tool='Club coins'] { padding-inline: 9px; }
+.bw-club-tool span { font-size: clamp(14px, 1.55vw, 21px); }
+.bw-game .bw-club-overflow { display: none; }
+
+.bw-club-rail {
+  left: 0;
+  width: var(--bw-nav-w, 52px);
+  top: calc(var(--bw-hud-h, 48px) + clamp(4px, 1.4vh, 15px));
+  display: grid;
+  padding: 3px 1px;
+  border: 1px solid var(--bw-metal);
+  border-radius: 11px;
+  background: var(--bw-binding);
+  box-shadow: inset 0 0 0 2px #342116, 0 2px 6px #170e0a8f;
+}
+.bw-game .bw-club-rail button {
+  min-width: 0;
+  min-height: clamp(44px, 7.4vh, 66px);
+  color: var(--bw-letter);
+  font: 650 clamp(15px, 1.7vw, 24px)/1.05 'Cormorant Garamond', Georgia, serif;
+}
+.bw-club-rail button::before { inset: 2px 0; background: linear-gradient(120deg, var(--theme-raised), var(--theme-canvas)); }
+.bw-club-rail button svg { color: var(--bw-metal-light); }
+.bw-club-rail button[aria-current] { color: #271708; }
+.bw-club-rail button[aria-current] svg { color: #45290e; }
+.bw-club-rail button[aria-current]::before {
+  background: linear-gradient(160deg, #efd096, #c99b52 57%, #bb8b45);
+  border-color: #f5d394;
+  box-shadow: inset 0 0 0 2px #a47b3e, inset 0 0 0 3px #fee2a6;
+}
+.bw-club-rail span { display: none; }
+
+.bw-game .bw-club-chat {
+  left: clamp(4px, .7vw, 12px);
+  bottom: clamp(2px, .6vh, 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  width: min(23vw, 300px);
+  max-height: calc(var(--bw-dock-h, 54px) - 4px);
+  min-height: 44px;
+  padding: 5px clamp(6px, 1vw, 14px);
+  text-align: left;
+  border: 1px solid var(--bw-metal);
+  border-radius: 9px;
+  background: var(--bw-binding);
+  color: var(--bw-letter);
+  box-shadow: inset 0 0 0 2px #2e1e16, inset 0 0 0 3px #aa865752;
+}
+.bw-club-chat-heading, .bw-club-chat-entry { display: flex; align-items: center; gap: 7px; }
+.bw-club-chat-heading { font-size: clamp(16px, 1.9vw, 24px); line-height: 1.1; }
+.bw-club-chat-heading svg, .bw-club-chat-entry svg { color: var(--bw-metal-light); }
+.bw-club-chat-entry {
+  display: none;
+  justify-content: space-between;
+  border-top: 1px solid #90764d75;
+  margin-top: 4px;
+  padding-top: 3px;
+  color: #ddcbb2;
+  font: 500 12px/1.15 'Geist Variable', sans-serif;
+}
+.bw-club-chat-entry svg { width: 15px; height: 15px; }
+.bw-game .bw-club-bonus { display: none; }
+.bw-club-preview .club-dialog-body { display: grid; gap: 8px; }
+.bw-club-preview h3 { color: var(--theme-accent); font-size: 24px; }
+.bw-club-menu-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.bw-club-menu-list button { display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px; }
+.bw-club-menu-list button svg { color: var(--theme-accent); }
+
+@media (min-width: 900px) and (min-height: 430px) {
+  .bw-club-chat-entry { display: flex; }
+}
+@media (min-width: 1100px) and (min-height: 500px) {
+  .bw-club-rail { left: 2px; width: calc(var(--bw-nav-w, 126px) - 4px); padding: 5px; }
+  .bw-club-rail span { display: inline; }
+  .bw-game .bw-club-bonus {
+    top: calc(var(--bw-hud-h, 48px) + 8px); right: clamp(8px, 1.4vw, 24px);
+    width: clamp(72px, 7vw, 102px); display: flex; align-items: center; flex-direction: column;
+    background: transparent; border: 0; color: var(--bw-letter); padding: 0;
+  }
+  .bw-club-wheel {
+    width: 74%; aspect-ratio: 1; border-radius: 50%; position: relative;
+    display: grid; place-items: center;
+    background: repeating-conic-gradient(from -20deg, #853645 0deg 39deg, #d5ad66 39deg 40deg, #895f28 40deg 79deg, #d4b06c 79deg 80deg);
+    border: 2px solid var(--bw-metal-light);
+    box-shadow: inset 0 0 0 2px #866136, 0 2px 5px #1e120e99;
+  }
+  .bw-club-wheel::before {
+    content: ''; position: absolute; top: -2px; left: 50%; transform: translateX(-50%);
+    border: 4px solid transparent; border-top: 8px solid #f3d598;
+  }
+  .bw-club-wheel svg { width: 41%; height: 41%; padding: 4px; border: 1px solid var(--bw-metal-light); border-radius: 50%; color: var(--bw-metal-light); background: #462321; }
+  .bw-club-bonus strong { position: relative; margin-top: -6px; background: #381a1d; color: #ffe9c0; border: 1px solid var(--bw-metal); border-radius: 3px; padding: 2px 6px; font-size: clamp(13px, 1.4vw, 17px); line-height: 1; }
+}
+@media (max-width: 899px) {
+  .bw-club-tool[data-tool='VIP'] span, .bw-club-tool[data-tool='Club coins'] span { display: none; }
+  .bw-game .bw-club-tool[data-tool='VIP'], .bw-game .bw-club-tool[data-tool='Club coins'] { padding-inline: 0; }
+}
+@media (max-width: 779px) {
+  .bw-game .bw-club-social[data-tool='VIP'], .bw-game .bw-club-social[data-tool='Club coins'] { display: none; }
+  .bw-game .bw-club-overflow { display: inline-flex; }
+}
+@media (max-width: 720px) {
+  .bw-game .bw-club-social { display: none; }
+  .bw-game .bw-club-profile { max-width: 17vw; }
+  .bw-club-hud { gap: 4px; }
+  .bw-game .bw-club-chat { width: auto; max-width: 24vw; }
+  .bw-club-stack small { display: none; }
+}
+@media (max-height: 370px) {
+  .bw-club-rail { top: calc(var(--bw-hud-h, 48px) + 2px); padding-block: 0; }
+}
+@media (max-width: 799px), (max-height: 359px) {
+  .bw-game[data-sizing='true'] .bw-club-chat { display: none; }
+}

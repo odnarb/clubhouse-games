@@ -1,0 +1,110 @@
+/* Give the actions the first screenful, even when a greeting wraps to a third line. */
+.fs-app .fs-sheet-overlay .fs-seg { flex-wrap: wrap; }
+.fs-app .fs-sheet-overlay .fs-seg button {
+  flex: 1 1 auto; min-width: min-content; min-height: 48px; height: auto;
+  padding: 8px 14px; white-space: normal; overflow-wrap: normal; line-height: 1.2;
+}
+@media (min-width: 768px) and (min-height: 540px) {
+  .fs-lodge-home { --lodge-gutter: max(28px, calc((100% - 920px) / 2)); }
+  .fs-lodge-home .fs-lodge-content, .fs-lodge-brand-row { padding-inline: var(--lodge-gutter); }
+  .fs-lodge-home .fs-lodge-greeting { margin-inline: var(--lodge-gutter); }
+  .fs-app[data-navigation="true"] main[data-screen]:not([data-screen="lodge"]):not([data-screen="table"]) {
+    padding-inline: max(8px, calc((100% - 960px) / 2));
+  }
+}
+[data-large-cards="true"] .fs-lodge-emblem { width: 48px; height: 48px; }
+[data-large-cards="true"] .fs-lodge-home .fs-lodge-photo {
+  min-height: 200px;
+  gap: 14px;
+  padding-bottom: 36px;
+}
+[data-large-cards="true"] .fs-lodge-greeting h1 {
+  font-size: clamp(36px, 9vw, 48px);
+  overflow-wrap: anywhere;
+}
+[data-large-cards="true"] .fs-lodge-greeting p { font-size: 19px; }
+[data-large-cards="true"] .fs-lodge-content { margin-top: -20px; }
+[data-large-cards="true"] .fs-lodge-action { gap: 9px; padding: 12px; }
+[data-large-cards="true"] .fs-lodge-action-title { font-size: 24px; line-height: 1.08; }
+[data-large-cards="true"] .fs-lodge-tile-detail {
+  font: 600 17px/1.15 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: normal;
+  text-transform: none;
+}
+[data-large-cards="true"] .fs-lodge-friends > * { width: 88px; }
+[data-large-cards="true"] .fs-lodge-friends .truncate { font-size: 19px; }
+[data-large-cards="true"] .fs-lodge-friends .fs-caps { font-size: 12px; letter-spacing: .05em; }
+.fs-lodge-friends button { min-height: 48px; min-width: 48px; justify-content: center; }
+
+[data-large-cards="true"] :is(.fs-friend-row, .fs-table-list-row, .fs-inbox-row, .fs-resume-card) .truncate,
+[data-large-cards="true"] .fs-profile-card .truncate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-large-cards="true"] .fs-table-list-row :is(strong, p).truncate,
+[data-large-cards="true"] .fs-resume-card p.truncate,
+[data-large-cards="true"] .fs-person-name,
+[data-large-cards="true"] .fs-inbox-row strong { font-size: 22px; }
+[data-large-cards="true"] .fs-table-list-row .block.italic,
+[data-large-cards="true"] .fs-inbox-row strong + span,
+[data-large-cards="true"] .fs-friend-row strong + span { font-size: 17px; }
+[data-large-cards="true"] :is(.fs-friend-row, .fs-inbox-row) > button:first-child { min-height: 48px; }
+[data-large-cards="true"] .fs-table-directory .fs-directory-note { font-size: 17px; align-items: start; }
+[data-large-cards="true"] .fs-find-players span { font-size: 20px; white-space: normal; }
+[data-large-cards="true"] .fs-find-players { height: auto; padding-block: 8px; }
+[data-large-cards="true"] .fs-profile-card .font-garamond { font-size: 32px; }
+[data-large-cards="true"] .fs-profile-detail { font-size: 18px; }
+[data-large-cards="true"] .fs-profile-stats .fs-gilt { font-size: 30px; }
+[data-large-cards="true"] .fs-profile-stats .fs-label { font-size: 13px; letter-spacing: .05em; }
+[data-large-cards="true"] .fs-theme-picker .fs-room-choice {
+  grid-template-columns: 70px minmax(0, 1fr) 22px;
+  padding: 8px;
+}
+[data-large-cards="true"] .fs-room-copy strong { font-size: 22px; }
+[data-large-cards="true"] .fs-room-copy small { font-size: 17px; line-height: 1.23; }
+[data-large-cards="true"] .fs-room-state svg { height: 21px; width: 21px; }
+[data-large-cards="true"] .fs-theme-subtitle { font-size: 17px; }
+[data-large-cards="true"] .fs-table-directory .fs-room-directory-cover { min-height: 115px; }
+
+[data-large-cards="true"] .fs-chat-message p { font-size: 22px; }
+[data-large-cards="true"] .fs-chat-message time { font-size: 15px; }
+[data-large-cards="true"] .fs-chat-phrases button { font-size: 19px; }
+[data-large-cards="true"] .fs-chat-history { gap: 12px; }
+[data-large-cards="true"] .ps-skill-line { flex-wrap: wrap; }
+[data-large-cards="true"] .ps-page :is(.ps-rating-status, .ps-presence, .ps-membership-badge, .ps-muted) {
+  font-size: 16px;
+  line-height: 1.2;
+}
+[data-large-cards="true"] .ps-page :is(.ps-match, .ps-search-result) { flex-wrap: wrap; }
+[data-large-cards="true"] .ps-page .ps-rating-value { flex-wrap: wrap; }
+[data-large-cards="true"] .ps-page :is(.ps-rating-unavailable, .ps-record-context, .ps-match small) { font-size: 17px; }
+[data-large-cards="true"] .ps-page .ps-record span { font-size: 14px; }
+[data-large-cards="true"] .ps-settings-pane .table-rule-switch small { font-size: var(--large-secondary); }
+
+@media (max-width: 480px) {
+  .fs-table-list-row .fs-meta { flex-wrap: wrap; gap: 2px 8px; overflow: visible; white-space: normal; }
+  .fs-table-list-row .fs-meta > span { max-width: 100%; }
+  .fs-table-list-row .fs-meta .truncate { white-space: normal; overflow-wrap: anywhere; }
+  .fs-table-list-row :is(strong, p).truncate { white-space: normal; overflow-wrap: anywhere; }
+  [data-large-cards="true"] .fs-inbox-row { flex-wrap: wrap; justify-content: end; }
+  [data-large-cards="true"] .fs-inbox-row > :first-child { flex: 1 0 100%; }
+  [data-large-cards="true"] .fs-profile-stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  [data-large-cards="true"] .fs-chat-phrases { grid-template-columns: 1fr; }
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  [data-large-cards="true"] .fs-table-directory.fs-room-directory {
+    grid-template-columns: minmax(140px, 25%) minmax(0, 1fr);
+  }
+  [data-large-cards="true"] .fs-room-directory-cover h1 {
+    font-size: clamp(26px, 3.7vw, 40px); padding-inline: 10px; overflow-wrap: anywhere;
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  [data-large-cards="true"] [data-profile-view="settings"] .fs-profile-card { display: none; }
+  [data-large-cards="true"] .fs-lodge-home .fs-lodge-photo { min-height: 141px; gap: 3px; padding-bottom: 26px; }
+  [data-large-cards="true"] .fs-lodge-greeting h1 { font-size: 34px; }
+  [data-large-cards="true"] .fs-lodge-greeting br { display: none; }
+  [data-large-cards="true"] .fs-lodge-greeting p { margin-top: 2px; }
+  [data-large-cards="true"] .fs-lodge-action { flex-direction: row; align-items: center; }
+  [data-large-cards="true"] .fs-lodge-action-icon { flex: none; }
+}

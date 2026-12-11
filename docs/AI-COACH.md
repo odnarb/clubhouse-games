@@ -1,5 +1,10 @@
 # Club Plus and Club Pro coaching
 
+## Before launch
+
+The in-game AI coach launcher is temporarily disabled through `TABLE_COACH_LAUNCHER_ENABLED` in `src/mvp/CoachPanel.tsx`. Existing notebooks and postgame reviews remain available. Before launch, enable the flag and verify the floating button directly above the bottom-right scoring guide. Check both orientations, Normal and Large modes, accessible button names, plan limits and tournament exclusion. The standard question mark opens the free scoring guide.
+
+
 The AI coach uses Table121's local cribbage engine. It is deterministic card analysis, not a conversational model or a connected LLM service. No API key, external model request or transfer of a player's cards to another provider is involved.
 
 ## Available analysis

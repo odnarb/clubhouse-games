@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { DEAL_DURATION_MS } from '../shared/deal-timing'
 import {
-  hasNewIncoming, isOlderSoundSnapshot, planGameSounds, reminderIdentity, turnActionKey,
+  hasNewIncoming, isOlderSoundSnapshot, planGameSounds, turnActionKey,
   type GameSoundSnapshot,
 } from '../src/fireside/gameSoundEvents'
 
@@ -24,7 +25,7 @@ test('historical snapshots, duplicate polls and route/seat changes are quiet', (
 
 test('observed deals and rematches shuffle once; turn cue follows shuffle', () => {
   const waiting = state({ gameNo: 0, phase: null, hand: 0, actionKey: null })
-  assert.deepEqual(planGameSounds(waiting, state()), [{ cue: 'shuffle', delay: 0 }, { cue: 'turn', delay: 900 }])
+  assert.deepEqual(planGameSounds(waiting, state()), [{ cue: 'shuffle', delay: 0 }, { cue: 'turn', delay: DEAL_DURATION_MS }])
   const counted = state({ phase: 'show', actionKey: null })
   const nextHand = state({ hand: 2, actionKey: '2:discard:you' })
   assert.deepEqual(cues(counted, nextHand), ['shuffle', 'turn'])
@@ -55,15 +56,13 @@ test('victory sounds once for either local seat, never for the rival or a specta
   assert.deepEqual(cues(state({ seat: null }), state({ seat: null, phase: 'game-over', winner: 'you', actionKey: null })), [])
 })
 
-test('local action and idle identities are stable across opponent discard/polls but change on a new play', () => {
+test('local action identities are stable across opponent discard/polls but change on a new play', () => {
   const discard = turnActionKey(1, 'discard', 'opp', true, false, 2)
   assert.equal(discard, turnActionKey(1, 'discard', 'opp', true, false, 3))
   assert.equal(turnActionKey(1, 'discard', null, true, false, 3), null)
   assert.equal(turnActionKey(1, 'pegging', 'opp', false, false, 3), null)
   const turn = turnActionKey(1, 'pegging', 'opp', false, true, 3)
   assert.notEqual(turn, turnActionKey(1, 'pegging', 'opp', false, true, 4))
-  assert.equal(reminderIdentity(state({ actionKey: null })), null)
-  assert.notEqual(reminderIdentity(state({ actionKey: turn })), reminderIdentity(state({ gameNo: 2, actionKey: turn })))
 })
 
 test('older game/event snapshots cannot rewind the sound cursor', () => {
@@ -72,6 +71,16 @@ test('older game/event snapshots cannot rewind the sound cursor', () => {
   assert.equal(isOlderSoundSnapshot(current, { ...current, events: [{ id: 7, kind: 'card', points: 0 }] }), true)
   assert.deepEqual(cues(current, state({ gameNo: 2 })), [])
   assert.equal(isOlderSoundSnapshot(current, { ...current, gameNo: 4, events: [] }), false)
+})
+
+test('manual counting only cues the seat declaring or reviewing, even while the pegging turn is held', () => {
+  const declaration = { source: 'play', owner: 'you', stage: 'declare', declared: null } as const
+  const review = { ...declaration, stage: 'muggins', declared: 2 } as const
+  assert.ok(turnActionKey(2, 'pegging', 'you', false, false, 7, declaration))
+  assert.equal(turnActionKey(2, 'pegging', 'opp', false, true, 7, declaration), null)
+  assert.ok(turnActionKey(2, 'pegging', 'opp', false, false, 8, review))
+  assert.equal(turnActionKey(2, 'pegging', 'you', false, true, 8, review), null)
+  assert.equal(turnActionKey(2, 'pegging', null, false, false, 8, review), null)
 })
 
 test('incoming messages baseline history and ignore repeated IDs', () => {

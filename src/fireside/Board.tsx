@@ -1,35 +1,17 @@
-import { memo, useId, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
+import { memo, useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
+import type { BoardFinish } from "../../shared/career";
+import { BoardFinishContext, finishWoods } from "./board-finishes";
+import { BoardInlay } from "./BoardInlay";
 import walnut from "../assets/fireside/walnut.webp";
+import { CircuitBoardFace } from "./CircuitBoard";
+import { useStudyRoom } from "./study-rooms";
 import type { PegPair, Player } from "../game/engine";
+import { BOARD, circuitTrack, holePoint, isPegAdvance, ovalTrack, pegTravel } from "./board-geometry";
+import { PegGlyph } from "./icons";
+import { useMotionScale } from "./table-preferences";
+export { holePoint } from "./board-geometry";
 
-// Board geometry in SVG units: a stadium-shaped track, two lanes of 120 holes in groups of five.
-const W = 1000;
-const H = 340;
-const CY = 170;
-const LEFT = 200;
-const RIGHT = 800;
-const LANES: Record<Player, number> = { opp: 118, you: 90 };
-const STEP = 600 / 44.6;
-const ARC = Math.PI / 25;
-
-const along = (i: number) => (i + Math.floor(i / 5) * 0.8) * STEP;
-const around = (i: number) => (1.8 + i + Math.floor(i / 5) * 0.8) * ARC;
-
-/** Position of a hole. 0 and -1 are the start holes; 121 is the game hole. */
-export function holePoint(player: Player, hole: number) {
-  const r = LANES[player];
-  if (hole >= 121) return { x: 128, y: CY };
-  if (hole <= 0) return { x: hole === 0 ? 172 : 152, y: player === "opp" ? CY - 24 : CY + 24 };
-  const n = hole - 1;
-  if (n < 40) return { x: LEFT + along(n), y: CY + r };
-  if (n < 60) {
-    const a = Math.PI / 2 - around(n - 40);
-    return { x: RIGHT + r * Math.cos(a), y: CY + r * Math.sin(a) };
-  }
-  if (n < 100) return { x: RIGHT - along(n - 60), y: CY - r };
-  const a = -Math.PI / 2 - around(n - 100);
-  return { x: LEFT + r * Math.cos(a), y: CY + r * Math.sin(a) };
-}
+const { width: W, height: H, centerY: CY, left: LEFT, right: RIGHT } = BOARD;
 
 const stadium = (r: number) =>
   `M${LEFT} ${CY - r}H${RIGHT}A${r} ${r} 0 0 1 ${RIGHT} ${CY + r}H${LEFT}A${r} ${r} 0 0 1 ${LEFT} ${CY - r}Z`;
@@ -56,8 +38,9 @@ function Engraved({
   y: number;
   size: number;
   spacing?: number;
-  children: ReactNode;
+  children: string;
 }) {
+  const width = children.length * (size * 0.77 + spacing) + size * 0.5;
   return (
     <g
       fontFamily="Cinzel, Georgia, serif"
@@ -66,17 +49,15 @@ function Engraved({
       letterSpacing={spacing}
       textAnchor="middle"
     >
-      <text x={x} y={y + 1.1} fill="#f5d4a2" fillOpacity={0.42}>
-        {children}
-      </text>
-      <text x={x} y={y} fill="#241207" fillOpacity={0.88}>
+      <rect x={x - width / 2} y={y - size} width={width} height={size * 1.28} rx={size * 0.15} fill="#ead4a7" />
+      <text x={x} y={y} fill="#291b10">
         {children}
       </text>
     </g>
   );
 }
 
-const BoardFace = memo(function BoardFace({ target }: { target: number }) {
+const BoardFace = memo(function BoardFace({ target, finish }: { target: number; finish: BoardFinish }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const holes = useMemo(
     () =>
@@ -94,13 +75,13 @@ const BoardFace = memo(function BoardFace({ target }: { target: number }) {
   const skunkHole = short ? 30 : 90;
   const skunk = between(skunkHole, 0);
   const skunkTop = skunkHole > 60;
-  const finish = short ? 61 : 121;
+  const finishHole = short ? 61 : 121;
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="fs-board-face" aria-hidden>
       <defs>
         <pattern id={`${id}w`} patternUnits="userSpaceOnUse" width={W} height={667}>
-          <image href={walnut} width={W} height={667} preserveAspectRatio="none" />
+          <image href={finish === "room" ? walnut : finishWoods[finish]} width={W} height={667} preserveAspectRatio="none" />
         </pattern>
         <radialGradient id={`${id}h`} cx="0.58" cy="0.7" r="0.8">
           <stop offset="0" stopColor="#130a04" />
@@ -148,11 +129,12 @@ const BoardFace = memo(function BoardFace({ target }: { target: number }) {
       <path d={stadium(73)} fill="none" stroke="#d9ad70" strokeOpacity="0.52" strokeWidth="1.2" />
       <path d={stadium(104)} fill="none" stroke="#57371e" strokeOpacity="0.45" strokeWidth="1" />
 
-      {/* The maker's mark is engraved in solid wood, without a decorative slot. */}
+      {/* Light inlay under the inscriptions keeps them legible across the walnut grain. */}
       <Engraved x={500} y={174} size={28} spacing={8}>
         TABLE 121
       </Engraved>
       <path d="M346 190H654" stroke="#2b160b" strokeOpacity="0.42" strokeWidth="1" />
+      <BoardInlay finish={finish} x={300} y={185} /><BoardInlay finish={finish} x={700} y={185} />
       <Engraved x={500} y={215} size={11} spacing={4}>
         CRIBBAGE
       </Engraved>
@@ -186,7 +168,7 @@ const BoardFace = memo(function BoardFace({ target }: { target: number }) {
       {/* Finish: the game hole for 121, or hole 61 in a short game */}
       {short ? (
         (["opp", "you"] as Player[]).map((player) => {
-          const p = holePoint(player, finish);
+          const p = holePoint(player, finishHole);
           return (
             <circle
               key={player}
@@ -211,7 +193,7 @@ const BoardFace = memo(function BoardFace({ target }: { target: number }) {
         size={12}
         spacing={1}
       >
-        {String(finish)}
+        {String(finishHole)}
       </Engraved>
 
       <line
@@ -227,7 +209,7 @@ const BoardFace = memo(function BoardFace({ target }: { target: number }) {
         SKUNK
       </Engraved>
       {[30, 60, 90]
-        .filter((hole) => hole !== skunkHole && hole < finish - 1)
+        .filter((hole) => hole !== skunkHole && hole < finishHole - 1)
         .map((hole) => {
           const p = between(hole, 25);
           return (
@@ -253,61 +235,91 @@ const BoardFace = memo(function BoardFace({ target }: { target: number }) {
   );
 });
 
-function Peg({ player, hole }: { player: Player; hole: number }) {
+function Peg({ player, hole, partner, track }: { player: Player; hole: number; partner: number; track: typeof ovalTrack }) {
+  const motionScale = useMotionScale();
   const ref = useRef<HTMLDivElement>(null);
-  const previous = useRef(hole);
-  const { x, y } = holePoint(player, hole);
-  const left = `${(x / W) * 100}%`;
-  const top = `${(y / H) * 100}%`;
+  const previous = useRef({ hole, partner });
+  const { x, y } = track.point(player, hole);
+  const left = `${(x / track.width) * 100}%`;
+  const top = `${(y / track.height) * 100}%`;
 
-  // Lift the peg, carry it to the new hole and set it down.
   useLayoutEffect(() => {
-    const el = ref.current;
+    const carrier = ref.current;
     const from = previous.current;
-    previous.current = hole;
-    if (
-      !el ||
-      from === hole ||
-      typeof el.animate !== "function" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const start = holePoint(player, from);
-    const duration = Math.min(950, 440 + Math.abs(hole - from) * 16);
-    el.animate(
-      [
-        { left: `${(start.x / W) * 100}%`, top: `${(start.y / H) * 100}%` },
-        { left, top },
-      ],
-      { duration, easing: "cubic-bezier(.45,0,.2,1)" },
-    );
-    el.querySelector<HTMLElement>(".fs-peg-body")?.animate(
-      [{ translate: "0 0" }, { translate: "0 -15px", offset: 0.45 }, { translate: "0 0" }],
-      { duration, easing: "ease-in-out" },
-    );
-  }, [hole, player, left, top]);
+    previous.current = { hole, partner };
+    if (!carrier || !isPegAdvance(from.hole, hole, from.partner, partner) || !carrier.animate || document.hidden) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!motionScale) return;
+    const { frames, duration } = pegTravel(player, from.hole, hole, track);
+    const timing = { duration: duration * motionScale, easing: "cubic-bezier(.36,.06,.30,1)" };
+    const body = carrier.querySelector<HTMLElement>(".fs-peg-body")!;
+    const shadow = carrier.querySelector<HTMLElement>(".fs-peg-shadow")!;
+    const flight = carrier.animate(frames, timing);
+    const lift = body.animate([
+      { transform: "none" },
+      { transform: "translateY(-60%) rotate(-5deg)", offset: 0.18 },
+      { transform: "translateY(-76%) rotate(-3deg)", offset: 0.52 },
+      { transform: "translateY(-50%) rotate(0deg)", offset: 0.8 },
+      { transform: "none" },
+    ], timing);
+    const contact = shadow.animate([
+      { transform: "rotate(-20deg)", opacity: 1 },
+      { transform: "translate(3px, 1px) rotate(-20deg) scale(1.5)", opacity: 0.4, offset: 0.30 },
+      { transform: "translate(2px, 1px) rotate(-20deg) scale(1.3)", opacity: 0.55, offset: 0.80 },
+      { transform: "rotate(-20deg)", opacity: 1 },
+    ], timing);
+    function settle() {
+      flight.cancel();
+      lift.cancel();
+      contact.cancel();
+      reducedMotion.removeEventListener("change", settle);
+      document.removeEventListener("visibilitychange", settle);
+    }
+    flight.onfinish = settle;
+    reducedMotion.addEventListener("change", settle);
+    document.addEventListener("visibilitychange", settle);
+    return settle;
+  }, [hole, partner, player, track, motionScale]);
 
   return (
-    <div ref={ref} className="fs-peg" style={{ left, top }}>
-      <span className="fs-peg-shadow" />
-      <span className="fs-peg-stand">
-        <span className={`fs-peg-body ${player === "you" ? "is-brass" : "is-red"}`} />
-      </span>
+    <div ref={ref} className="fs-peg-carrier" aria-hidden="true">
+      <div className="fs-peg" style={{ left, top }}>
+        <span className="fs-peg-shadow" />
+        <span className="fs-peg-stand">
+          <span className={`fs-peg-body ${player === "you" ? "is-brass" : "is-red"}`} />
+        </span>
+      </div>
     </div>
   );
 }
 
-export function Board({ pegs, target }: { pegs: Record<Player, PegPair>; target: number }) {
+/** The peg keys match the two lanes as rendered from this viewer's side of the board. */
+export function PegScore({ lane, value, className = "" }: { lane: Player; value: number; className?: string }) {
+  const room = useStudyRoom();
+  const peg = lane === "you" ? "brass peg" : "red peg";
+  const description = room ? peg : `${peg}, ${lane === "you" ? "inner" : "outer"} track`;
   return (
-    <div className="fs-board-perspective fs-board-crafted">
+    <strong className={`fs-peg-score ${className}`} role="img" aria-label={`${value} points, ${description}`} title={description}>
+      <PegGlyph className={lane === "you" ? "is-brass" : "is-red"} />
+      {value}
+    </strong>
+  );
+}
+
+export function Board({ pegs, target }: { pegs: Record<Player, PegPair>; target: number }) {
+  const room = useStudyRoom();
+  const finish = useContext(BoardFinishContext);
+  const track = room ? circuitTrack(target) : ovalTrack;
+  return (
+    <div className="fs-board-perspective fs-board-crafted" data-circuit-board={room ?? undefined} data-board-finish={finish}>
       <div className="fs-board-plane">
         <div className="fs-board-cast" />
         <div className="fs-board-edge" />
-        <BoardFace target={target} />
+        {room ? <CircuitBoardFace room={room} target={target} pegs={pegs} finish={finish} /> : <BoardFace target={target} finish={finish} />}
         <div className="fs-board-sheen" />
         {(["opp", "you"] as Player[]).flatMap((player) =>
           (["a", "b"] as const).map((key) => (
-            <Peg key={player + key} player={player} hole={pegs[player][key]} />
+            <Peg key={player + key} player={player} track={track} hole={pegs[player][key]} partner={pegs[player][key === "a" ? "b" : "a"]} />
           )),
         )}
       </div>

@@ -1,0 +1,112 @@
+.match-review {
+  --review-card: clamp(66px, 19.5vw, 94px);
+  --review-play-card: clamp(52px, 15vw, 74px);
+  max-width: 860px; margin: 0 auto; width: 100%; min-width: 0;
+  color: var(--theme-ink); font-family: var(--font-garamond);
+}
+.match-review .match-final {
+  background: linear-gradient(105deg, var(--theme-raised), var(--theme-surface));
+  color: var(--theme-ink); padding: 15px clamp(15px, 4vw, 32px) 18px;
+  border-bottom: 1px solid var(--theme-line);
+}
+.match-final-result, .match-final-score, .match-final-score > div { display: flex; align-items: center; }
+.match-final-result { gap: 8px 14px; justify-content: space-between; flex-wrap: wrap; }
+.match-final-result > span:last-child:not(:first-child) { font: 500 14px/1.4 var(--font-garamond); color: var(--theme-muted); }
+.match-final-score { justify-content: center; align-items: flex-start; gap: 12px; margin-top: 8px; }
+.match-final-score > div { flex: 1 1 0; min-width: 0; gap: 2px; flex-direction: column; text-align: center; }
+.match-final-score strong { font: 600 clamp(38px, 9vw, 52px)/1 var(--font-garamond); font-variant-numeric: lining-nums tabular-nums; }
+.match-final-score > div > span { font: 600 17px/1.15 var(--font-garamond); overflow-wrap: anywhere; }
+.match-final-dash { align-self: flex-start; line-height: 1; padding-top: 8px; color: var(--theme-accent); font-size: 24px; }
+.match-handbook { background: var(--theme-surface); color: var(--theme-ink); }
+.match-hand-reference { padding-inline: clamp(14px, 4vw, 32px); border-top: 1px solid var(--theme-line); font-size: 17px; }
+.match-hand-reference summary { min-height: 48px; padding-block: 12px; color: var(--theme-accent); cursor: pointer; }
+.match-hand-reference summary:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: -2px; }
+.match-hand-reference code { display: block; padding-bottom: 12px; overflow-wrap: anywhere; font-size: .9em; user-select: all; }
+[data-large-cards=true] .match-hand-reference { font-size: var(--large-body); }
+.match-hand-navigation, .match-review-views, .match-hand-arrows, .match-select-wrap { display: flex; align-items: center; }
+.match-hand-navigation { padding: 8px clamp(14px, 4vw, 32px) 11px; justify-content: space-between; gap: 12px; }
+.match-hand-navigation > div:first-child { min-width: 0; }
+.match-select-wrap { width: fit-content; position: relative; }
+.match-select-wrap select {
+  appearance: none; cursor: pointer; color: var(--theme-ink); background: transparent;
+  padding: 0 23px 0 0; min-height: 48px; font: 600 29px/1.1 var(--font-garamond);
+}
+.match-select-wrap select option { background: var(--theme-surface); color: var(--theme-ink); }
+.match-select-wrap svg { position: absolute; right: 0; width: 16px; height: 16px; transform: rotate(90deg); pointer-events: none; color: var(--theme-accent); }
+.match-hand-navigation p { margin: -3px 0 0; font: 500 15px/1.3 var(--font-garamond); color: var(--theme-muted); overflow-wrap: anywhere; }
+.match-hand-arrows { align-self: center; gap: 5px; flex: none; }
+.match-hand-arrows button { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--theme-line); border-radius: 50%; color: var(--theme-accent); }
+.match-hand-arrows svg { width: 21px; height: 21px; }
+.match-hand-arrows button:disabled { opacity: .45; }
+.match-review-views { padding-inline: clamp(14px, 4vw, 32px); gap: 6px; border-block: 1px solid var(--theme-line); }
+.match-review-views button {
+  flex: 1; min-height: 48px; color: var(--theme-muted); cursor: pointer; border-bottom: 3px solid transparent;
+  font: 600 17px/1.15 var(--font-garamond); padding: 7px 3px 4px;
+}
+.match-review-views button[aria-pressed=true] { color: var(--theme-ink); background: var(--theme-selected); border-bottom-color: var(--theme-accent); }
+.match-review button:focus-visible, .match-review select:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: -3px; }
+.match-card-spreads { padding: 0 clamp(14px, 4vw, 32px) 18px; }
+.match-card-group { min-width: 0; }
+.match-card-group h4, .match-pegging h4 { font: 600 18px/1.2 var(--font-garamond); margin: 0 0 10px; overflow-wrap: anywhere; }
+.match-card-spreads > * { padding-block: 17px 19px; }
+.match-card-spreads > * + * { border-top: 1px solid var(--theme-line); }
+.match-deal {
+  display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: start; gap: 8px;
+  width: min(100%, calc(var(--deal-card-count) * (var(--review-card) + 5px) + 18px));
+}
+.match-deal .match-card-group:only-child { grid-column: 1 / -1; }
+.match-deal > .match-card-group + .match-card-group { border-left: 1px solid var(--theme-line); padding-left: clamp(9px, 2vw, 16px); }
+.match-card-row { display: flex; align-items: flex-end; min-width: 0; }
+.match-card-row .fs-card { flex: none; }
+.match-card-row .fs-card + .fs-card {
+  margin-inline-start: min(5px, calc((100% - var(--review-count) * var(--review-card)) / var(--review-gaps)));
+}
+.match-pegging { padding: 16px clamp(14px, 4vw, 32px) 24px; }
+.match-pegging ol { list-style: none; padding: 0; margin: 0; }
+.match-pegging li {
+  display: grid; align-items: center; gap: 9px; grid-template-columns: 21px var(--review-play-card) minmax(0,1fr) auto;
+  padding: 8px 0; border-top: 1px solid var(--theme-line);
+}
+.match-play-number, .match-play-count { font: 500 15px/1.2 var(--font-garamond); font-variant-numeric: lining-nums tabular-nums; color: var(--theme-muted); }
+.match-play-count strong { color: var(--theme-ink); }
+.match-play-owner { font: 600 18px/1.15 var(--font-garamond); overflow-wrap: anywhere; }
+.match-go { color: var(--theme-accent); font: italic 600 19px/1 var(--font-garamond); }
+.match-points { width: calc(100% - 32px); margin: 8px 16px 0; border-collapse: collapse; table-layout: fixed; font: 500 17px/1.25 var(--font-garamond); }
+.match-points th, .match-points td { padding: 10px 5px; text-align: end; font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+.match-points th:first-child { text-align: start; }
+.match-points thead, .match-points tfoot { color: var(--theme-accent); border-bottom: 1px solid var(--theme-line); }
+.match-points tbody tr + tr { border-top: 1px solid var(--theme-line); }
+.match-points tbody th { font-weight: 500; }
+.match-points tfoot { border-top: 1px solid var(--theme-line); border-bottom: 0; font-weight: 700; }
+.match-review .match-review-note { margin: 0; padding: 22px 16px; font: 500 18px/1.4 var(--font-garamond); color: var(--theme-muted); background: var(--theme-surface); }
+[data-large-cards=true] .match-review { --review-card: clamp(76px, 23vw, 112px); --review-play-card: clamp(64px, 17vw, 86px); }
+[data-large-cards=true] .match-review :is(.match-final-result > span:last-child:not(:first-child), .match-hand-navigation p, .match-play-count, .match-play-number) { font-size: 17px; }
+[data-large-cards=true] .match-review :is(.match-final-score > div > span, .match-review-views button, .match-card-group h4, .match-pegging h4, .match-play-owner, .match-points, .match-review-note) { font-size: 20px; }
+@media (max-width: 350px) {
+  [data-large-cards=true] .match-deal { column-gap: 6px; }
+  [data-large-cards=true] .match-deal > .match-card-group + .match-card-group { padding-left: 6px; }
+}
+@media (min-width: 650px) and (min-height: 540px) {
+  .match-card-spreads { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 28px; }
+  .match-card-spreads > .match-deal { grid-column: 1 / -1; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .match-review { --review-card: clamp(67px, 11vw, 84px); display: grid; grid-template-columns: clamp(123px, 23%, 202px) minmax(0, 1fr); align-items: start; }
+  [data-large-cards=true] .match-review { --review-card: clamp(76px, 13vw, 98px); }
+  .match-review .match-final {
+    align-self: stretch; grid-row: 1 / span 2; padding: 14px 12px;
+    border-bottom: 0; border-right: 1px solid var(--theme-line);
+  }
+  .match-final-result, .match-final-score { align-items: flex-start; flex-direction: column; }
+  .match-final-result { gap: 5px; }
+  .match-final-score { gap: 12px; margin-top: 15px; }
+  .match-final-score > div { min-width: 0; max-width: 100%; align-items: flex-start; text-align: start; }
+  .match-final-score > .match-final-dash { display: none; }
+  .match-final-score strong { font-size: 30px; }
+  .match-final-score > div > span { font-size: 15px; }
+  .match-hand-navigation { padding: 3px 12px; }
+  .match-hand-navigation > div:first-child { display: flex; align-items: center; gap: 2px 10px; flex-wrap: wrap; }
+  .match-hand-navigation p { margin: 0; }
+  .match-review-views, .match-card-spreads { padding-inline: 12px; }
+  .match-card-spreads > * { padding-block: 12px 15px; }
+}

@@ -1,0 +1,17 @@
+.club-recovery-notice {
+  flex: none;
+  padding: .4rem .85rem;
+  border-inline-start: 3px solid var(--theme-accent);
+  background: var(--theme-surface);
+  color: var(--theme-ink);
+  font-size: .95rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.club-recovery-notice time { font-variant-numeric: tabular-nums; }
+.club-recovery-notice button { min-height: 48px; margin-inline-end: .4rem; }
+.fs-chat-controls { margin-block: .2rem .65rem; }
+.fs-chat-controls label { display: flex; gap: .75rem; align-items: center; justify-content: space-between; }
+.fs-chat-controls select { width: auto; min-height: 48px; }
+.fs-chat-message .club-text-button { min-height: 48px; padding-inline: .6rem; }
+.fs-chat-controls summary, .fs-chat-controls button { min-height: 48px; }

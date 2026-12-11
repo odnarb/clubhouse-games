@@ -7,9 +7,9 @@ The next available interaction receives a warm brass halo. The rest of the table
 | Game state | Highlight |
 |---|---|
 | Discard, fewer than two selected | Your hand |
-| Two cards selected | Lay away |
+| Two cards selected | Discard |
 | Your pegging turn | Every legal playable card, following its rotation |
-| No legal card at the current count | Go |
+| No legal card at the current count | Go is automatic. The next eligible action receives the highlight. |
 | Hand counting | Continue or Next hand, when available |
 | Finished casual game | Rematch, when available |
 | Finished practice tournament match | Back to the bracket |

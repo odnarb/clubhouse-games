@@ -1,0 +1,109 @@
+.fs-seat-profile, .fs-seat-ping > button {
+  display: inline-grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0;
+  border: 0; border-radius: 50%; color: inherit; background: transparent; cursor: pointer;
+}
+.fs-seat-profile:focus-visible, .fs-seat-ping button:focus-visible { outline: 2px solid #f2d696; outline-offset: -2px; }
+.fs-seat-profile:active .fs-avatar { transform: scale(.96); }
+.fs-seat-ping-slot { grid-area: ping; width: 48px; height: 48px; align-self: center; }
+.fs-seat-ping { position: relative; }
+.fs-seat-ping button svg { width: 20px; height: 20px; }
+.fs-seat-ping button:disabled { cursor: default; opacity: .72; }
+.fs-seat-ping .fs-ping-feedback {
+  position: absolute; z-index: 55; top: 100%; left: 0; width: max-content; max-width: min(190px,55vw);
+  padding: 7px 12px; border-radius: 7px; font-size: 16px; color: var(--theme-ink); background: var(--theme-raised);
+  border: 1px solid var(--theme-line);
+}
+.fs-large-seat > .fs-seat-profile { grid-area: avatar; }
+.fs-table-profile-place { margin: 12px 0; font-size: 17px; overflow-wrap: anywhere; }
+.fs-guide-dock { position: relative; display: grid; place-items: center; }
+.fs-coach-dock { position: absolute; right: 0; bottom: calc(100% + 6px); }
+.fs-app .fs-table .fs-table-actions .fs-icon-btn { width: 48px; height: 48px; background: transparent; }
+.fs-app .fs-table .fs-table-actions .fs-icon-btn svg { width: 19.2px; height: 19.2px; }
+.fs-app .fs-table .fs-game-header.fs-large-header { min-height: 0; height: auto; }
+.fs-table .fs-game-header.fs-large-header .fs-large-seat {
+  grid-template-columns: 48px minmax(0,1fr) auto; grid-template-rows: auto auto;
+  grid-template-areas: "avatar name ping" "avatar score ping"; justify-items: start;
+  padding: 4px 5px; column-gap: 3px; row-gap: 0;
+}
+.fs-table .fs-game-header.fs-large-header .fs-large-seat .fs-turn-name {
+  max-width: 100%; font-size: clamp(17px,4.7vw,22px); padding-inline: 3px;
+}
+.fs-table .fs-game-header.fs-large-header .fs-large-seat .fs-peg-score { font-size: 32px; margin: 0; }
+.fs-large-header .fs-seat-details { grid-column: 1 / -1; grid-row: 3; justify-self: start; min-height: 0; }
+.fs-large-header .fs-seat-details:empty { display: none; }
+.fs-table .fs-table-caption { min-height: 21px; padding-block: 1px; font-size: 15px; }
+.fs-table.is-landscape .fs-large-header .fs-seat-details { grid-column: 2 / -1; }
+.fs-winning-points {
+  display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; align-items: center;
+  padding: max(12px,var(--safe-top)) clamp(12px,5vw,32px) max(12px,var(--safe-bottom));
+  color: var(--table-ink,var(--theme-ink)); gap: 10px;
+}
+.fs-winning-reading { width: min(100%,580px); flex: 1; min-height: 0; overflow-y: auto; padding: 3px; }
+.fs-winning-reading h2 { font: 600 clamp(28px,6vmin,40px)/1.1 'Cormorant Garamond', Georgia, serif; }
+.fs-winning-reading h3 { font: 600 22px/1.15 'Cormorant Garamond', Georgia, serif; margin: 10px 0 4px; }
+.fs-win-award { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; font-size: 20px; }
+.fs-win-award strong { white-space: nowrap; font: 700 clamp(30px,8vmin,52px)/1.2 'Cormorant Garamond', Georgia, serif; }
+.fs-winning-cards { --count-card-limit: clamp(42px,16vw,96px); --played-card-limit: var(--count-card-limit); }
+.fs-winning-reading ul { padding: 4px 0; }
+.fs-winning-reading li { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--table-keyline); }
+.fs-winning-reading li small { flex: 1; line-height: 1.15; }
+.fs-winning-reading li b { margin-left: auto; }
+.fs-winning-points > .fs-btn { flex: none; width: min(100%,320px); min-height: 48px; }
+
+@media (orientation: landscape) {
+  .fs-app .fs-table.is-landscape .fs-game-header.fs-large-header .fs-large-seat {
+    grid-template-columns: 48px minmax(0,1fr) auto auto;
+    grid-template-rows: minmax(24px,auto) auto;
+    grid-template-areas: "avatar name score ping" "avatar details score ping";
+    align-content: center; min-height: 54px; padding-block: 2px;
+  }
+  .fs-table.is-landscape .fs-large-seat .fs-seat-details { grid-area: details; }
+  .fs-app .fs-table.is-landscape .fs-large-header .fs-peg-score { font-size: 30px; }
+  [data-large-cards="true"] .fs-table.is-landscape .fs-play-surface[data-seated-play="true"] {
+    grid-template-rows: minmax(0,1fr) auto;
+  }
+  [data-large-cards="true"] .fs-table.is-landscape [data-seated-play="true"] > .fs-hand-fan { max-height: 100%; }
+}
+
+.fs-app .fs-table .fs-game-header.fs-normal-header {
+  position: relative; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); height: auto; padding: 0;
+}
+.fs-normal-header .fs-normal-seat {
+  display: grid; grid-template-columns: 48px minmax(0,1fr) auto; grid-template-rows: auto auto;
+  grid-template-areas: "avatar name name" "avatar score ping"; align-items: center;
+  gap: 0 4px; padding: 2px 4px; min-width: 0; margin: 0;
+}
+.fs-normal-seat + .fs-normal-seat { border-left: 1px solid rgb(193 159 96 / 32%); }
+.fs-normal-seat > .fs-seat-profile, .fs-normal-seat > .fs-avatar { grid-area: avatar; }
+.fs-normal-seat .fs-turn-name { grid-area: name; justify-self: start; max-width: 100%; }
+.fs-normal-seat .fs-peg-score { grid-area: score; font-size: 26px; line-height: 1; }
+.fs-normal-seat .fs-seat-details { grid-column: 1 / -1; grid-row: 3; justify-self: start; min-height: 0; }
+.fs-normal-seat .fs-seat-details:empty { display: none; }
+.fs-normal-header .fs-table-caption { grid-column: 1 / -1; }
+/* Keep the opponent's reminder target beside the score and card backs. It spans both
+   rows, leaving the name the full width above it even when the clock is running. */
+.fs-table:not(.is-landscape) .fs-game-header [data-ping] {
+  grid-template-areas: "avatar name name" "avatar score ping" "details details ping";
+}
+.fs-table:not(.is-landscape) .fs-game-header [data-ping] .fs-seat-details { grid-area: details; }
+/* Hold the card-back row when a player runs out of cards or the dealer changes. */
+.fs-table:not(.is-landscape) .fs-game-header[data-showing-hands] .fs-seat-details { display: flex; min-height: 16px; }
+@media (orientation: landscape) {
+  .fs-normal-header .fs-normal-seat {
+    grid-template-columns: 48px minmax(0,1fr) auto auto; grid-template-rows: minmax(24px,auto) auto;
+    grid-template-areas: "avatar name score ping" "avatar details score ping"; min-height: 52px;
+  }
+  .fs-normal-header .fs-normal-seat .fs-seat-details { grid-area: details; justify-content: flex-start; }
+}
+@media (orientation: landscape) and (max-width: 620px) {
+  .fs-table.is-landscape .fs-game-header.fs-large-header {
+    grid-template-columns: minmax(0, 1fr) 15% minmax(0, 1fr);
+  }
+  .fs-app .fs-table.is-landscape .fs-game-header.fs-large-header .fs-large-seat {
+    grid-template-areas: "avatar name score ping" "avatar details details ping";
+  }
+  .fs-table.is-landscape .fs-large-seat .fs-seat-details {
+    flex-wrap: nowrap; column-gap: 3px;
+  }
+  .fs-table.is-landscape .fs-large-seat .fs-seat-details .fs-caps { padding-inline: 3px; letter-spacing: .05em; }
+}

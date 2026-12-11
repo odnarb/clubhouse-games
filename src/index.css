@@ -14,10 +14,25 @@
 @import '@fontsource-variable/geist-mono';
 @import 'tailwindcss';
 /* Compile layer priorities across the entire app for Android 12's original WebView. */
+@import './fireside/theme-palette.css';
+@import './fireside/career.css';
 @import './fireside/fireside.css';
+@import './fireside/table/manual-count.css';
+@import './fireside/table/hand-deal.css';
+@import './fireside/table/large-cards.css';
+@import './fireside/table-theme-picker.css';
+@import './fireside/table/turn-clock-controls.css';
+@import './fireside/tournament-rules.css';
+@import './fireside/bot-difficulty.css';
 @import './fireside/realistic-board.css';
 @import './fireside/hints/hints.css';
 @import './mvp/club.css';
+@import './clubhouse.css';
+@import './poker/poker.css';
+@import './poker/poker-lounge.css';
+@import './game-switch.css';
+@import './poker/poker-table.css';
+@import './fireside/table/turn-name.css';
 @import './mvp/reimagined.css';
 @import './mvp/player-screens.css';
 @import './mvp/coach.css';
@@ -26,10 +41,44 @@
 @import './mvp/tournament-screens.css';
 @import './mvp/membership.css';
 @import './mvp/app-downloads.css';
+@import './mvp/fireside-club.css';
+@import './fireside/study-rooms.css';
+@import './fireside/table/board-inspection.css';
+@import './fireside/lodge-contrast.css';
+@import './fireside/table/table-contrast.css';
+@import './mvp/service-contrast.css';
+@import './mvp/table-recovery.css';
+@import './fireside/large-display.css';
+@import './fireside/large-clubhouse.css';
+@import './mvp/large-services.css';
+@import './fireside/table/table-usability.css';
+@import './fireside/table/normal-table-fit.css';
+@import './fireside/table/personal-presentation.css';
+@import './fireside/table/game-result.css';
+@import './fireside/table/victory.css';
+@import './fireside/match-archive.css';
+@import './fireside/match-review.css';
+@import './fireside/shared-phone.css';
+@import './mvp/table-link.css';
+@import './fireside/learning.css';
+@import './fireside/table/seat-controls.css';
+@import './fireside/table/hand-score-review.css';
 
-:root { --app-height: 100vh; }
+:root { --window-height: 100vh; --app-height: var(--window-height); }
 @supports (height: 100dvh) {
-  :root { --app-height: 100dvh; }
+  :root { --window-height: 100dvh; }
+}
+/* MainActivity keeps the WebView inside the system bars and cutout. Leave a little
+   space inside that measured rectangle on compact phones, including with the IME open. */
+html[data-android-app] {
+  --frame-top: 4px;
+  --frame-bottom: 6px;
+  --app-height: calc(var(--window-height) - var(--frame-top) - var(--frame-bottom));
+}
+html[data-android-app] #root {
+  box-sizing: border-box;
+  height: var(--window-height);
+  padding-block: var(--frame-top) var(--frame-bottom);
 }
 
 @theme {
@@ -43,7 +92,7 @@
   --color-ink-raised: #171513;
   --color-paper: #ece6dc;
   --color-muted: #9d968c;
-  --color-faint: #6c665f;
+  --color-faint: #a69b89;
   --color-line: rgb(236 230 220 / 0.11);
   --color-ivory: #f3e9d2;
   --color-brass: #c9963f;
@@ -78,10 +127,25 @@
   }
 }
 
+/* The two strokes keep keyboard focus visible on paper, wood and every felt. */
+:root :is(button, a[href], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #edd598;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #172019;
+}
+@media (forced-colors: active) {
+  :root :is(button, a[href], input, select, textarea, summary, [tabindex]):focus-visible {
+    outline-color: Highlight;
+  }
+}
+
 @layer base {
   html {
     color-scheme: dark;
     background-color: var(--color-ink);
+  }
+  html[data-felt], html[data-felt] body {
+    background-color: var(--theme-canvas);
   }
 
   /* Freeze page scroll while a modal dialog is open. */

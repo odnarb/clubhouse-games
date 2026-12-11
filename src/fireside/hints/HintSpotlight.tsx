@@ -32,7 +32,7 @@ function visibleRect(element: HTMLElement, scope: HTMLElement, bounds: Rect, pad
   // A hand container does not include the lifted/rotated cards in its own layout box.
   // Follow the visible controls, including their selection transforms, as one calm group.
   if (element.dataset.hintTarget === 'cards') {
-    const cards = Array.from(element.querySelectorAll<HTMLElement>('button:not(:disabled)'))
+    const cards = Array.from(element.querySelectorAll<HTMLElement>('button:not(:disabled):not([aria-disabled="true"])'))
       .filter(card => card.getClientRects().length && getComputedStyle(card).visibility !== 'hidden')
       .map(card => card.getBoundingClientRect())
     if (cards.length) {
@@ -186,6 +186,7 @@ export function HintSpotlight({ scopeRef, enabled, target, refreshKey }: Props) 
         {target !== 'play' && layout.targets.map((rect, index) => (
           <g key={index} className="fs-hint-halo">
             <rect {...rectProps(rect)} className="fs-hint-glow" />
+            <rect {...rectProps(rect)} className="fs-hint-keyline" />
             <rect {...rectProps(rect)} className="fs-hint-ring" />
           </g>
         ))}

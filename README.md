@@ -1,16 +1,34 @@
-# Table121
+# ClubHouse · Table 121 and Brasswick Poker
 
-A smartphone cribbage clubhouse built with React, Capacitor, Auth0, Express and Firestore. The Fireside design uses a wooden board, green felt, brass details and illustrated traditional cards. Android 12/API 31 is the minimum OS.
+A smartphone card room built with React, Capacitor, Express and Firestore. Table 121 offers cribbage and Brasswick Poker offers Texas Hold’em. Both games have offline and local Wi-Fi play. Android 12/API 31 is the minimum OS.
 
-The current local build is **0.2.6-mvp (8)**. Try scheduled tournaments, Club table styles and match archives, hand-by-hand scorecards, saved practice choices and account privacy controls. The [local acceptance record](docs/LOCAL-MVP-0.2.6.md) includes a two-phone walkthrough and tracks the remaining launch work.
+Build **0.3.9-mvp (56)** has one app-drawer icon, **ClubHouse**. Open it to choose **Table 121 Cribbage** or **Brasswick Poker**, or switch games from either lobby. Each game’s settings let you add an optional Home screen shortcut on supported Android launchers. [Poker and local hosting](docs/BRASSWICK-POKER.md) · [Android download](http://192.168.1.243:5173/download)
+
+In cribbage, use **You → Settings → Check for updates** to get newer APKs from your Wi-Fi clubhouse. Tap either seated player's portrait during a game to open their profile. Completed games earn experience and board finishes. The lodge also offers the daily discard and private pass and play. [Android updates](ANDROID.md) · [Table, notification and design changes](docs/CLUBHOUSE-BUILD-38.md)
+
+Live games and offline practice share the Fireside lodge and table. Under **You → Settings**, **Large mode** enlarges the clubhouse and hides the board at the table. **Cards, sound & controls** lets you enlarge the table text while keeping the board, change motion, adjust the two sound levels and confirm pegging plays. Drag a card to rearrange your hand or use **Table settings → Arrange hand**.
+
+Hosts can run a four- or eight-player tournament with single or double elimination. Registered players enter their assigned match automatically when the bracket starts. Back returns to the bracket, where players can reopen the match. Every table calls Go automatically when a player has no legal card. Hosts who want automatic scoring can switch off **Count your own points** in **Tournament settings** during registration or in **Table settings** while a custom table is waiting for its opponent.
+
+Connected players choose a unique handle. A full name is optional. Leaving it blank displays the player’s @handle. The Wi-Fi download page shows the build number and compile time next to the APK.
+
+Under **You → Match history**, open a result to review its hands full-screen. **Cards** shows your hand, discards, starter and cards revealed at the show. **Pegging** follows the play order and running count. **Points** shows what each seat actually earned. A dark red **L** in the list becomes **Loss** in the review. Older matches display the scores and cards that were saved.
+
+Club Pro members can choose **Midnight Marquetry**, **Prairie Card Room**, or **Celadon & Honey** in **You → Settings → Club Pro rooms** or in table settings. Each room has its own venue, playing surface, deck, and wooden board. Once the app has loaded your Pro membership online, the same rooms are available in offline practice.
+
+The bottom table controls are **Back · Chat · Settings · ?**. The question mark opens the scoring guide. In a Quick match, Back lets you cancel a search or confirm **Forfeit and leave** once play has started. Back from a custom table keeps your seat. **My tables** shows your waiting and active games. Finished games appear in **Match history**.
+
+The [build 20 design audit](design/Design-audit.md) records the Large mode changes, contrast measurements, button checks and S10e screenshots.
 
 ## Application modes
 
 **Clubhouse** is the connected application: free registered memberships, profiles, friends, invitations, public/friends/private tables, two-player cribbage, table chat, match history and free tournament brackets. The server owns the shuffle, hidden hands, legal actions and scores. Clients receive only their permitted view and recover the latest game through polling and revision checks.
 
-**Offline practice** remains playable without an account or network. Friends and social activity are simulated; your practice statistics and history count only your completed games. The original Figma export on the Desktop is preserved.
+**Offline mode** is playable without an account or network. Friends and social activity are simulated. Your practice statistics and history count only your completed games. Turning the setting off reconnects to the clubhouse. The original Figma export on the Desktop is preserved.
 
-**Local Wi-Fi clubhouse** runs against this PC's Firestore emulator without Auth0, GCP or Stripe setup. Start `./scripts/dev/lan.ps1`, then open the printed address with `/download` for the Android APK and QR. The local app now bundles its screens and offline practice; **Local server** configures multiplayer without rebuilding when the PC address changes. Local player names persist per server. The launcher saves verified snapshots every five minutes and on `-Stop`; `-Status` reports backup health. See [local testing](docs/LOCAL-TESTING.md) and [backup/restore](docs/LOCAL-BACKUPS.md).
+**Dealing** uses a physical riffle model. A casual table gathers its previous 52 cards, riffles three to five times and cuts. In a tournament or a custom table with tournament rules, every deal starts with an independently randomized pack, followed by four or five riffles and a cut. A new game or rematch always starts with a fresh shuffled deck. The animation plays once per deal. [Riffle shuffle research by Bayer and Diaconis](https://www.stat.berkeley.edu/~aldous/157/Papers/bayer_diaconis.pdf)
+
+**Local Wi-Fi clubhouse** runs against this PC's Firestore emulator without Auth0, GCP or Stripe setup. Start `./scripts/dev/lan.ps1`, then open the printed address with `/download` for the Android APK and QR. The local app now bundles its screens and offline practice; **Wi-Fi connection** configures multiplayer without rebuilding when the PC address changes. Local player names persist per server. The launcher saves verified snapshots every five minutes and on `-Stop`; `-Status` reports backup health. See [local testing](docs/LOCAL-TESTING.md) and [backup/restore](docs/LOCAL-BACKUPS.md).
 
 **Club Plus and Club Pro** extend the membership comparison with proposed allowances of 20 and 100 AI assistant analyses per UTC month. The implemented coach explains discard and pegging options at connected casual tables using the cribbage engine. It cannot inspect hidden opponent cards, make a move, or operate in any tournament or rated game. Paid activation and billing remain unavailable; local test plans are assigned through a restricted emulator-only command. See [coaching behavior](docs/AI-COACH.md) and [membership/mobile delivery status](docs/CLUB-AND-ANDROID-DELIVERY.md).
 
@@ -50,8 +68,8 @@ Open the URL printed by Vite and use different local names in separate browser p
 
 - [docs/AUTH0.md](docs/AUTH0.md): email/password signup and login through Auth0 Universal Login, separate web and Android clients, callback URLs and local CLI provisioning.
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): local Docker build, Artifact Registry push, Cloud Run API/web hosting, Firestore rules/indexes and an IAM-private maintenance Function. Scripts print a plan by default; `-Apply` executes it. No CI/CD is configured.
-- [ANDROID.md](ANDROID.md): Android SDK, JDK, signing, APK build and installation. `scripts/build-android.ps1` creates `artifacts/Table121-MVP-debug.apk` using the existing local development signing key. A configured Android build requires the **Native** Auth0 client ID and the deployed HTTPS API URL.
-- [docs/CLUB-AND-ANDROID-DELIVERY.md](docs/CLUB-AND-ANDROID-DELIVERY.md): Free/Club/Plus/Pro feature status, local app downloads and QR, Google Play publication settings, and the more realistic cribbage board. `-LocalServerUrl` creates a separate `Table121-Local-debug.apk` for the private LAN server; it is a development test edition.
+- [Android build and installation](ANDROID.md) covers the Android SDK, JDK, signing and the single `artifacts/Table121-debug.apk` output. Pass `-LocalServerUrl` to prefill the clubhouse address. Players can change it later in Settings.
+- [Club plans and Android delivery](docs/CLUB-AND-ANDROID-DELIVERY.md) covers feature availability, the download QR and Google Play publication settings.
 - [ROADMAP.md](ROADMAP.md): implementation status and remaining acceptance gates.
 - [VALIDATION.md](VALIDATION.md) and [VALIDATION-MVP.md](VALIDATION-MVP.md): recorded checks, artifacts and limits. Implementation does not imply a live deployment or completed physical-device acceptance.
 

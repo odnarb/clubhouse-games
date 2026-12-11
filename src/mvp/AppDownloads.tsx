@@ -6,12 +6,12 @@ import { privateLanHost } from "./config";
 type Build = {
   url: string;
   version: string;
+  versionCode?: number;
   bytes: number;
   sha256: string;
   builtAt: string;
-  localServerUrl: string | null;
-  localRuntime?: "bundled";
 };
+const apkPath = "/downloads/Table121.apk";
 const storeSetting = String(import.meta.env.VITE_PLAY_STORE_URL ?? "");
 const storeUrl =
   /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.table121\.cribbage(?:&[^#]*)?$/.test(
@@ -42,30 +42,42 @@ function DownloadIcon() {
 }
 
 export function AppDownloadTeaser() {
+  const { build } = useAndroidBuild();
   if (Capacitor.isNativePlatform()) return null;
   return (
     <a className="app-download-teaser" href="/download">
       <PhoneIcon />
       <span>
-        <strong>Your next game, in your hand.</strong>
-        <small>Get Table121 for Android phones and tablets</small>
+        <strong>Get ClubHouse for Android</strong>
+        <small>{build ? <BuildTime build={build} /> : "Phones and tablets · Android 12+"}</small>
       </span>
       <span aria-hidden="true">→</span>
     </a>
   );
 }
 
-export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
-  const [builds, setBuilds] = useState<Build[]>([]);
+function BuildTime({ build }: { build: Build }) {
+  const when = new Date(build.builtAt);
+  return <time dateTime={build.builtAt}>Compiled {when.toLocaleString(undefined, {
+    year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  })}</time>;
+}
+
+function useAndroidBuild() {
+  const [build, setBuild] = useState<Build | null>(null);
   const [loading, setLoading] = useState(localPage);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [qr, setQr] = useState("");
-  const [qrError, setQrError] = useState(false);
+  useEffect(() => {
+    if (!localPage) return;
+    const refresh = () => { if (!document.hidden) setAttempt(value => value + 1); };
+    const timer = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, []);
   useEffect(() => {
     if (!localPage) return;
     const controller = new AbortController();
-    setLoading(true);
     setError(null);
     fetch("/downloads/latest.json", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
@@ -73,41 +85,38 @@ export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
         const result = await response.json();
         if (!Array.isArray(result.builds))
           throw new Error("Downloads are temporarily unavailable.");
-        setBuilds(
-          result.builds.filter(
-            (build: Build) =>
-              ["/downloads/Table121-Local.apk", "/downloads/Table121-Offline.apk"].includes(
-                build.url,
-              ) &&
-              typeof build.bytes === "number" &&
-              /^[a-f0-9]{64}$/.test(build.sha256),
-          ),
+        const current = result.builds.find((item: Build | null) =>
+          item?.url === apkPath && typeof item.version === "string" &&
+          Number.isSafeInteger(item.bytes) && item.bytes > 0 &&
+          Number.isFinite(Date.parse(item.builtAt)) && /^[a-f0-9]{64}$/.test(item.sha256),
         );
+        if (!controller.signal.aborted) setBuild(current ?? null);
       })
       .catch(() => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
+          setBuild(null);
           setError("The download server could not be reached. Try again.");
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
   }, [attempt]);
-  const local = builds.find(
-    (build) =>
-      build.url === "/downloads/Table121-Local.apk" &&
-      (build.localRuntime === "bundled" || build.localServerUrl === location.origin),
-  );
-  const offline = builds.find((build) => build.url === "/downloads/Table121-Offline.apk");
-  const primary = local ?? offline;
-  const href = primary
-    ? new URL(primary.url, location.origin).href
+  return { build, loading, error, retry: () => { setLoading(true); setAttempt(value => value + 1); } };
+}
+
+export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
+  const { build, loading, error, retry } = useAndroidBuild();
+  const [qr, setQr] = useState<{ href: string; image: string } | null>(null);
+  const [qrError, setQrError] = useState(false);
+  const href = build
+    ? new URL(build.url, location.origin).href
     : storePublished
       ? storeUrl!
       : null;
   useEffect(() => {
     let active = true;
-    setQr("");
     setQrError(false);
     if (href)
       void QRCode.toDataURL(href, {
@@ -117,7 +126,7 @@ export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
         color: { dark: "#14251aff", light: "#ffffffff" },
       })
         .then((value) => {
-          if (active) setQr(value);
+          if (active) setQr({ href, image: value });
         })
         .catch(() => {
           if (active) setQrError(true);
@@ -134,44 +143,31 @@ export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
     >
       <div className="app-download-copy">
         <h2 id="app-download-title">
-          Take your seat
-          <br />
-          on Android.
+          ClubHouse for Android
         </h2>
-        <p className="app-download-intro">
-          The wooden board. A familiar hand of cards. Your clubhouse, on your phone or tablet.
-        </p>
         {loading ? (
           <p role="status">Checking the latest Android build…</p>
         ) : error ? (
           <div role="alert">
             <p>{error}</p>
-            <button className="club-text-button" onClick={() => setAttempt((value) => value + 1)}>
-              Retry downloads
+            <button className="club-text-button" onClick={retry}>
+              Try again
             </button>
           </div>
-        ) : primary ? (
+        ) : build ? (
           <>
-            <a className="fs-btn app-download-primary" href={primary.url} download>
+            <a className="fs-btn app-download-primary" href={build.url} download>
               <DownloadIcon />
-              {local ? "Download Android app" : "Download offline practice"}
+              Download APK
             </a>
             <p className="app-build-meta">
-              {primary.version.replace("-mvp", "")} · {(primary.bytes / 1024 / 1024).toFixed(1)} MB
+              {build.version.replace("-mvp", "")}{build.versionCode && ` (build ${build.versionCode})`} · {(build.bytes / 1024 / 1024).toFixed(1)} MB
               · Android 12+
+              <br /><BuildTime build={build} />
             </p>
             <p className="app-download-condition">
-              {local
-                ? local.localRuntime === "bundled"
-                  ? "Offline practice and local multiplayer in one app. Keep this PC awake and use the same Wi-Fi for connected games."
-                  : "Local test edition. Keep this PC running and connect your phone or tablet to the same Wi-Fi."
-                : "Standalone practice edition. Play the bot offline; connected accounts are not configured in this build."}
+              Play Table 121 cribbage and Brasswick Poker with friends on Wi-Fi or against bots offline.
             </p>
-            {local && offline && (
-              <a className="app-secondary-download" href={offline.url} download>
-                Prefer standalone offline practice? Download that APK
-              </a>
-            )}
           </>
         ) : (
           <p className="app-download-condition">
@@ -200,30 +196,23 @@ export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
               </span>
             </div>
           )}
-          {!storePublished && (
-            <p>
-              Not published on Google Play yet.
-              <br />
-              Use the local APK while we test.
-            </p>
-          )}
         </div>
         {standalone && (
           <div className="app-download-links">
-            <a href="/">Continue in this browser</a>
+            <a href="/clubhouse">Choose a game in this browser</a>
             <a href="/membership">Explore Club Plus &amp; Pro</a>
           </div>
         )}
       </div>
       <aside className="app-qr-panel" aria-label="Download on another device">
-        <h3>Scan. Download. Pull up a chair.</h3>
-        {qr ? (
+        <h3>Scan with your phone</h3>
+        {qr && qr.href === href ? (
           <a
-            href={href!}
+            href={qr.href}
             className="app-qr-link"
-            aria-label="Download the APK shown in this QR code"
+            aria-label={build ? "Download ClubHouse for Android" : "Get ClubHouse on Google Play"}
           >
-            <img src={qr} width="264" height="264" alt="QR code for the Android download" />
+            <img src={qr.image} width="264" height="264" alt="QR code for the Android download" />
           </a>
         ) : (
           <div className="app-qr-placeholder">
@@ -232,24 +221,21 @@ export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
               {loading
                 ? "Preparing your download…"
                 : qrError
-                  ? "Use the download button instead."
-                  : "Your download QR code will appear here when a build is available."}
+                  ? "The QR code couldn’t load."
+                  : "The QR code will appear when the app is available."}
             </p>
           </div>
         )}
-        <p>
-          Open your phone’s camera and point it at the code.
-          {localPage ? " Both devices need the same Wi-Fi." : ""}
-        </p>
+        {localPage && <p>Use the same Wi-Fi as this computer.</p>}
         {href && (
           <a className="app-qr-address" href={href}>
             {href.replace(/^https?:\/\//, "")}
           </a>
         )}
       </aside>
-      {standalone && primary && (
+      {standalone && build && (
         <details className="app-install-help">
-          <summary>Installing the local test app</summary>
+          <summary>Installation help</summary>
           <ol>
             <li>Download the APK on your Android phone or tablet.</li>
             <li>
@@ -257,26 +243,11 @@ export function AppDownloads({ standalone = false }: { standalone?: boolean }) {
               it.
             </li>
             <li>
-              Choose Install or Update, then open Table121.{" "}
-              {local
-                ? local.localRuntime === "bundled"
-                  ? `Open Local server and connect to ${location.origin}, then choose a local player name. Reuse it to return to your saved games.`
-                  : "Choose a local player name; reuse it to return to your saved games."
-                : "Choose offline practice to play."}
+              Choose Install or Update. Open ClubHouse and pick Table 121 Cribbage or Brasswick Poker.
             </li>
           </ol>
-          <p>
-            The local and offline editions update the same app. You can switch by installing the
-            other APK. Local player names are test identities, not password-protected accounts.
-          </p>
-          {local?.localRuntime === "bundled" && (
-            <p>
-              The app opens even when the computer is off. Choose offline practice, or reconnect
-              when your server is available. If the PC’s address changes, update Local server in the
-              app.
-            </p>
-          )}
-          <p className="app-apk-hash">SHA-256: {primary.sha256}</p>
+          <p>Keep this computer awake for Wi-Fi games. For solo play, choose Play offline in poker or turn on Offline mode in cribbage settings.</p>
+          <p className="app-apk-hash">SHA-256: {build.sha256}</p>
         </details>
       )}
     </section>
@@ -287,8 +258,8 @@ export function AppDownloadPage() {
   return (
     <main className="club-app app-download-page">
       <header>
-        <a href="/" aria-label="Table121 clubhouse">
-          Table<span>121</span>
+        <a href="/clubhouse" aria-label="ClubHouse game chooser">
+          Club<span>House</span>
         </a>
         <span>Android · Phone &amp; tablet</span>
       </header>

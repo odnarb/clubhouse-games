@@ -3,31 +3,27 @@ import dealUrl from '../assets/audio/classic-v1/deal.wav?url'
 import flipUrl from '../assets/audio/classic-v1/flip.wav?url'
 import pegUrl from '../assets/audio/classic-v1/peg.wav?url'
 import turnUrl from '../assets/audio/classic-v1/turn.wav?url'
-import reminderUrl from '../assets/audio/classic-v1/reminder.wav?url'
+import reminderUrl from '../assets/audio/classic-v1/turn-reminder.wav?url'
 import winUrl from '../assets/audio/classic-v1/win.wav?url'
 import messageUrl from '../assets/audio/classic-v1/message.wav?url'
-import { createSoundPlayer } from './audioPlayer'
+import { createBrowserSoundPlayer } from './audioPlayer'
+import { readTablePreferences, subscribeTablePreferences } from './table-preferences'
 
 let haptics = true
 let nativeActive = true
 const visible = () => typeof document === 'undefined' || !document.hidden
 const feedbackActive = () => nativeActive && visible()
 
-const player = createSoundPlayer({
-  urls: { shuffle: shuffleUrl, deal: dealUrl, flip: flipUrl, peg: pegUrl, turn: turnUrl, reminder: reminderUrl, win: winUrl, message: messageUrl },
-  createContext: () => {
-    if (typeof window === 'undefined') return null
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    return Ctor ? new Ctor() : null
-  },
-  fetchAudio: async (url) => {
-    const response = await fetch(url)
-    if (!response.ok) throw new Error(`Sound asset unavailable (${response.status})`)
-    return response.arrayBuffer()
-  },
-  now: () => performance.now(),
-  isVisible: feedbackActive,
-})
+const player = createBrowserSoundPlayer({
+  shuffle: shuffleUrl, deal: dealUrl, flip: flipUrl, peg: pegUrl, turn: turnUrl, reminder: reminderUrl, win: winUrl, message: messageUrl,
+}, feedbackActive)
+
+function applyVolume() {
+  const { tableVolume, alertVolume } = readTablePreferences()
+  player.setVolumes(tableVolume / 100, alertVolume / 100)
+}
+applyVolume()
+subscribeTablePreferences(applyVolume)
 
 export const sounds = {
   unlock: () => player.unlock(),
@@ -41,7 +37,8 @@ export const sounds = {
   message: () => player.play('message'),
   // Existing callers use the same local pack, with quieter selection feedback.
   card: () => player.play('deal'),
-  tick: () => player.play('flip', 0.45),
+  handleCard: () => player.play('flip', 0.65),
+  menuClick: () => player.play('peg', 0.28),
   chime: () => player.play('peg'),
 }
 

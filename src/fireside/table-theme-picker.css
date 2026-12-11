@@ -1,0 +1,56 @@
+.fs-theme-picker { min-width: 0; width: 100%; }
+.fs-theme-picker > summary {
+  display: flex; align-items: center; gap: 12px; min-height: 56px;
+  padding: 8px 12px; color: var(--theme-ink); background: var(--theme-surface);
+  border: 1px solid var(--theme-line); border-radius: 7px; cursor: pointer; list-style: none;
+}
+.fs-theme-picker > summary::-webkit-details-marker { display: none; }
+.fs-theme-picker > summary svg { width: 20px; height: 20px; flex: none; color: var(--theme-accent); }
+.fs-theme-picker > summary span { flex: 1; font: 600 14px/1.2 'Cormorant Garamond', Georgia, serif; color: var(--theme-muted); }
+.fs-theme-picker > summary strong { display: block; color: var(--theme-ink); font-size: 21px; }
+.fs-theme-picker[open] > summary svg:last-child { transform: rotate(90deg); }
+.fs-theme-picker > .fs-design-list { padding: 8px 0 0; margin: 0; border: 0; min-width: 0; }
+.fs-theme-picker .fs-room-swatch { width: 100%; height: 46px; min-height: 0; border-radius: 4px; }
+.fs-theme-picker .fs-room-choice:focus-within, .fs-theme-picker > summary:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
+.fs-theme-picker .fs-room-choice {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 19px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 66px;
+  padding: 6px 8px 6px 6px;
+  margin: 0 0 5px;
+  border: 1px solid rgb(163 133 76 / 55%);
+  border-radius: 7px;
+  text-align: left;
+  background: var(--theme-surface);
+  color: var(--theme-ink); cursor: pointer; position: relative;
+}
+.fs-theme-picker .fs-room-choice:disabled { opacity: 1; }
+.fs-theme-picker .fs-room-choice[data-selected='true'] {
+  border-color: var(--theme-accent);
+  box-shadow: inset 0 0 0 1px var(--theme-accent);
+}
+.fs-room-preview { height: 50px; position: relative; }
+.fs-room-preview img:first-child {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  object-fit: cover;
+}
+.fs-room-preview .fs-room-deck {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  height: 32px;
+  width: auto;
+  border-radius: 2px;
+  transform: rotate(7deg);
+  box-shadow: 0 1px 3px #17120e;
+}
+.fs-room-copy strong, .fs-room-copy small { display: block; }
+.fs-room-copy strong { font-size: 18px; line-height: 1.1; }
+.fs-room-copy small { margin-top: 2px; font-size: 14px; line-height: 1.15; color: var(--theme-muted); }
+.fs-room-state svg { height: 18px; width: 18px; color: #e6c37f; }

@@ -1,0 +1,29 @@
+/* Shade the two text bands independently of the daylight in the room photograph. */
+.fs-lodge-photo-shade {
+  background: linear-gradient(to bottom, rgb(var(--theme-shadow-rgb) / .85), rgb(var(--theme-shadow-rgb) / .43) 28%, rgb(var(--theme-shadow-rgb) / .72) 45%, rgb(var(--theme-shadow-rgb) / .8) 72%, var(--theme-canvas));
+}
+.fs-lodge-photo h1, .fs-lodge-photo h1 + p { color: #fff3db; }
+.fs-lodge-photo .fs-gilt, .fs-lodge .fs-felt-panel .fs-gilt {
+  background-image: linear-gradient(to bottom, #fff2c9, #ecc677 52%, #d5a65c 75%, #f7da9c);
+}
+.fs-lodge-tile-detail, .fs-profile-detail { color: #e2d8c4; }
+.fs-profile-stats .fs-gilt { color: #f2d18e; background: none; filter: none; }
+.fs-lodge .fs-chip.is-live {
+  color: #ffd7c9;
+  background: #542c28;
+}
+.fs-room-directory-cover h1 {
+  background: linear-gradient(to top, #101411d9, #101411a3 75%, transparent);
+}
+.fs-directory-note { color: var(--room-muted, #d9cdb7); }
+.fs-meta-live { color: #f4ad98; }
+.fs-app[data-room="celadon"] .fs-room-directory .fs-meta-live { color: #762d22; }
+
+/* Celadon cloth is light. Its profile tabs and dialogs still sit on dark walnut. */
+.fs-app[data-room="celadon"] .fs-seg button[aria-pressed="true"] {
+  color: #f8f2dd;
+  background: #2f5243;
+  box-shadow: inset 0 0 0 1px #b5c9b3;
+}
+.fs-app[data-room="celadon"] .fs-room-directory-body { --room-muted: #304737; }
+.fs-app[data-room="celadon"] .fs-room-directory .fs-label { color: var(--room-ink); }

@@ -1,16 +1,16 @@
 # Bundled Android local app
 
-The local Android edition now packages the complete interface and offline practice. It no longer opens Vite as a remote WebView page. The PC still hosts local multiplayer, accounts and coaching data, but it is not required to load the app or play offline practice.
+Table121 packages the complete interface and offline practice. The PC hosts Wi-Fi multiplayer, accounts and coaching data. Players can launch the app and play offline when the PC is off.
 
 ## Build and connect
 
-Use `scripts/build-android.ps1 -LocalTesting` to build a local edition with no preset connection. Optionally supply `-LocalServerUrl 'http://192.168.1.20:5173'` to provide an initial address. Both produce `artifacts/Table121-Local-debug.apk`. Supply the existing Node/JDK/SDK arguments described in ANDROID.md as needed. The script always rebuilds the web assets so the JavaScript and native capabilities match.
+Use `scripts/build-android.ps1` to build `artifacts/Table121-debug.apk`. Optionally pass `-LocalServerUrl` to prefill the private clubhouse address. See [Android build options](../ANDROID.md).
 
 In the app, open **Local server** from the welcome screen or account Settings. Enter the PC address printed by the LAN launcher. Connect probes `/healthz` and requires a Table121 development server backed by Firestore before replacing the saved address. An unreachable or wrong server leaves the old connection intact. Closing the dialog during a probe cancels the pending connection change.
 
 A changed PC address no longer requires another APK. The native app saves the selected address on the phone. Disconnecting removes the active connection without deleting offline practice or server-held games. Returning to a server restores its remembered local test name; sign out clears that name. These passwordless emulator identities are not production accounts or secrets. Names are scoped to the exact server origin, so different addresses have separate sign-ins. Local games remain on their original server.
 
-Both the local and normal edition use the same package and development signing key. Installing one replaces the other. Their bundled WebView origin is now `https://localhost`, so offline practice in these new bundled editions uses the same origin. Old 0.2.4 local-edition saves belonged to the remote PC origin and are not automatically migrated. Server data is separate and is unaffected by APK updates.
+The same APK updates either previous bundled build using the existing package ID, signing key and WebView origin (`https://localhost`). Practice games stay on the device. The historical 0.2.4 remote WebView stored practice under the PC origin.
 
 ## Transport and release boundary
 
@@ -20,7 +20,7 @@ The dedicated `Table121Local` Capacitor plugin requires all of: a debug native b
 
 The debug local edition permits native HTTP so players can change their server address at runtime. Its WebView loads the bundled assets with network loading disabled. The plugin uses Android's `HttpURLConnection`, disables system proxies and redirects, and accepts only `/api/` requests with a validated `dev:` identity. The health probe sends no credentials. Requests are limited to 16 KiB. Android manages its connection pool and the Vite proxy keeps its connection to the local API alive. The native transport validates declared response lengths and retries an interrupted GET once. A write with an interrupted response stays on the explicit retry path with its existing request identifier.
 
-The normal edition disables the local bridge and retains deny-by-default cleartext policy. Gradle rejects release builds containing a remote `server.url` or an enabled local bridge, and release native code independently rejects the capability. Local builds do not fall back to production Auth0 configuration. Production Auth0 tokens remain memory-cached; secure persistent production sessions remain future work. No signing key, production login, cloud resource or store publication is created here.
+The Play release bundle disables the local testing bridge and enforces its production network policy. The sideloaded app scopes local player identities to the selected clubhouse.
 
 ## Earlier 0.2.5 verification
 

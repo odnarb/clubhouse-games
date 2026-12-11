@@ -35,26 +35,26 @@ The Vite development server exposes only these download routes when explicit loc
 
 | Route | Source or behavior |
 | --- | --- |
-| `/downloads/latest.json` | Metadata for available APKs whose adjacent JSON manifests pass validation |
-| `/downloads/Table121-Local.apk` | `artifacts/Table121-Local-debug.apk` |
-| `/downloads/Table121-Offline.apk` | `artifacts/Table121-MVP-debug.apk` |
+| `/downloads/latest.json` | One entry for the current verified APK when available |
+| `/downloads/Table121.apk` | `artifacts/Table121-debug.apk` |
+| `/downloads/Table121-Local.apk` and `/downloads/Table121-Offline.apk` | Previously shared addresses for the same current APK |
 
 The middleware supports GET/HEAD, returns `no-store`, rejects other download paths and does not expose the artifacts directory. It is attached to development serving, not the production bundle. Metadata is written by the build script after signature verification and includes version, byte count, SHA-256, build time and the packaged local server origin.
 
-The download page prefers the local APK only when its recorded server origin exactly matches the page's origin. Otherwise it offers the standalone APK if available. The QR encodes the primary APK's absolute URL on this server. Missing builds have an explicit waiting state; failed manifest requests have a retry action; failed QR generation preserves the download button.
+The page offers one Download Table121 button. Its QR encodes the same APK URL on this host. A failed metadata request offers a retry.
 
-The two APK editions use the same package ID and development signing key. Installing one updates the same app; they are not separate apps that run side by side. The local edition loads the PC's development server and needs that PC awake on the same trusted Wi-Fi. It uses local test identities and server-held local games. The standalone edition bundles the application and supports offline practice while production Auth0/API settings remain unconfigured. Web storage belongs to its origin; do not assume practice saves are shared between these editions.
+The app bundles its interface, offline practice and the connection to the Wi-Fi clubhouse. Players switch modes in Settings. Installing the unified APK updates either prior bundled build under the same signing key and package ID.
 
-Build the local edition with the private IPv4 address printed by the LAN launcher:
+To prefill the clubhouse address, use the private IPv4 address printed by the LAN launcher.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 `
   -LocalServerUrl 'http://192.168.1.20:5173'
 ```
 
-The example address must be replaced with the current PC address. A changed address requires a new local APK. The build rejects public origins, hostnames, credentials, paths, query strings and fragments. Omitting `-LocalServerUrl` produces the bundled standalone edition and clears an inherited local URL for that build. Node/JDK/SDK options and installation details are in [ANDROID.md](../ANDROID.md); startup and local account instructions are in [LOCAL-TESTING.md](LOCAL-TESTING.md).
+Players can change the address later under **Wi-Fi connection**. Omitting `-LocalServerUrl` leaves the starting address blank. [Build options](../ANDROID.md) · [Local account setup](LOCAL-TESTING.md)
 
-Native local login requires the development runtime (`DEV === true`), all three explicit client flags (`VITE_DEV_AUTH`, `VITE_DEV_LAN`, `VITE_DEV_NATIVE_LAN`) and a matching canonical private origin. The LAN launcher supplies these flags. A normal production bundle cannot enable development login with flags alone. Auth0 and production deployment remain a separate release path.
+Native Wi-Fi sign-in uses the debug-only native bridge and a validated private origin. Browser sign-in uses the LAN launcher's development settings. Production authentication uses Auth0.
 
 Two shared local test identities are prepared: `plus_demo` has Club Plus with 20 analyses per UTC month, and `pro_demo` has Club Pro with 100. Enter the exact name at local sign-in; no password is required. These accounts were provisioned through the trusted emulator-only command. Their games and monthly usage are shared by everyone using the same name, so remaining allowances may be lower after testing. These are not production accounts or purchased subscriptions. Use different members to fill the two seats, then open **AI coach** during your own discard or pegging turn at a casual table.
 

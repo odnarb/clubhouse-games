@@ -32,3 +32,17 @@
   width: 100%;
   min-height: 48px;
 }
+.club-update-content {
+  display: grid;
+  gap: 12px;
+}
+.club-dialog .club-update-content p {
+  margin: 0;
+}
+.club-update-content [role="status"] {
+  display: grid;
+  gap: 6px;
+}
+.club-update-content > button {
+  min-height: 48px;
+}

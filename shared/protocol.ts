@@ -1,8 +1,12 @@
 import type { Card } from "../src/game/cards";
-import type { GameEvent, PegPair, Phase, Player, ShowStep } from "../src/game/engine";
+import type { TournamentElimination } from "./tournament-bracket";
+import type { GameEvent, GameState, PegPair, Phase, Player, ShowStep } from "../src/game/engine";
+import type { TournamentRules } from "./table-rules";
+import type { TurnClockSettings } from "./turn-clock";
 import type { CoachAdvice } from "../src/game/coach";
 import type { MembershipPlanTier } from "./membership-plans";
 import type { TableFelt } from "./table-styles";
+import type { BestHand, BoardFinish, MatchCareerReceipt } from "./career";
 import type { HandLedger } from "../src/game/scorecard";
 
 export type Seat = Player;
@@ -22,6 +26,7 @@ export type Membership = {
   joinedAt: string;
 };
 export type Member = {
+  level?: number;
   id: string;
   displayName: string;
   handle: string;
@@ -33,6 +38,7 @@ export type Member = {
   skill?: SkillRating;
 };
 export type MemberSettings = {
+  boardFinish?: BoardFinish;
   felt: TableFelt;
   hints: boolean;
   sound: boolean;
@@ -61,7 +67,12 @@ export type MemberProfile = {
   watchTableId: string | null;
 };
 export type Me = {
+  careerXp?: number;
+  bestHand?: BestHand | null;
   member: Member;
+  /** Raw, optional public name for editing. The member projection contains the effective label. */
+  fullName: string;
+  needsHandle: boolean;
   membership: Membership;
   settings: MemberSettings;
   stats: Stats;
@@ -77,6 +88,7 @@ export type FriendRequest = {
 };
 export type TableInvite = {
   id: string;
+  offerId?: string;
   tableId: string;
   tableName: string;
   from: Member;
@@ -93,6 +105,10 @@ export type SocialSnapshot = {
   tournamentInvites: Tournament[];
 };
 export type TableSummary = {
+  quickMatch?: boolean;
+  turnClock?: TurnClockSettings;
+  autoGo?: boolean;
+  rules?: TournamentRules;
   id: string;
   name: string;
   hostId: string;
@@ -126,17 +142,34 @@ export type PublicGame = {
   previous: { card: Card; by: Seat }[];
   pegs: Record<Seat, PegPair>;
   scores: Record<Seat, number>;
-  show: { index: number; step: ShowStep } | null;
+  show: {
+    index: number;
+    step: Omit<ShowStep, "score"> & { score: ShowStep["score"] | null };
+    /** Completed counts in play order. Older servers send only the current step. */
+    review?: ShowStep[];
+  } | null;
+  pendingCount?: Pick<NonNullable<GameState["pendingCount"]>, "owner" | "stage" | "source" | "declared"> | null;
+  lastCount?: GameState["lastCount"];
   events: GameEvent[];
 };
+export type TablePing = { id: string; from: Seat; to: Seat; sentAt: string };
 export type TableSnapshot = TableSummary & {
+  /** Only the seated viewer's verified rewards for this finished match. */
+  matchCareer?: MatchCareerReceipt;
+  /** Current seat invitations visible to the seated host in the waiting room. */
+  pendingInviteeIds?: string[];
+  lastPing?: TablePing;
+  nextPingAt?: string;
+  recovery?: SeatRecovery | null;
+  turnDeadlines?: Partial<Record<Seat, number>>;
+  clockProposal?: { id: string; by: Seat; settings: TurnClockSettings } | null;
   seat: Seat | null;
   game: PublicGame | null;
-  availableActions: ("discard" | "play" | "go" | "continue" | "join" | "leave" | "rematch")[];
+  availableActions: (TableAction["type"] | "join" | "leave" | "rematch" | "ping")[];
   legalCardIds: string[];
   acknowledged: Seat[];
   rematchRequested: Seat[];
-  endReason: "completed" | "forfeit" | null;
+  endReason: "completed" | "forfeit" | "disconnect" | null;
 };
 export type ChatMessage = {
   id: string;
@@ -145,8 +178,27 @@ export type ChatMessage = {
   text: string;
   createdAt: string;
 };
+/** Visible only to the remaining seat or the event organizer. Times are server time. */
+export type SeatRecovery = {
+  absent: Seat;
+  deadline: number | null;
+  remainingSeconds: number | null;
+  canResolve: boolean;
+};
 export type MatchRecord = {
+  /** Sent only on the eligible owner's detailed completed record. */
+  canReviewDiscards?: boolean;
+  /** Up to three real cards on the account owner's match list. Public profiles omit these. */
+  previewCards?: Card[];
   scorecard?: HandLedger[];
+  /** Cards surviving in an older game's final table snapshot, with no inferred plays or points. */
+  retainedHand?: {
+    number: number;
+    dealer: Seat;
+    own: Card[];
+    starter: Card | null;
+    shown: Pick<ShowStep, "owner" | "isCrib" | "cards">[];
+  };
   id: string;
   tableId: string;
   gameNo: number;
@@ -155,13 +207,17 @@ export type MatchRecord = {
   them: number;
   won: boolean;
   skunk: boolean;
-  reason: "completed" | "forfeit";
+  reason: "completed" | "forfeit" | "disconnect";
   completedAt: string;
   matchType?: MatchType;
 };
 export const MATCH_HISTORY_PAGE_SIZE = 50;
 export type MatchHistoryPage = { history: MatchRecord[]; nextCursor: string | null };
 export type CreateTableInput = {
+  inviteeId?: string;
+  autoGo?: boolean;
+  turnClock?: TurnClockSettings;
+  rules?: TournamentRules;
   requestId?: string;
   name: string;
   target: 61 | 121;
@@ -173,6 +229,7 @@ export type TableAction =
   | { type: "discard"; cardIds: string[] }
   | { type: "play"; cardId: string }
   | { type: "go" }
+  | { type: "declare-count" | "claim-muggins"; points: number }
   | { type: "continue" };
 export type ActionRequest = { requestId: string; revision: number; action: TableAction };
 export type CoachUsage = {
@@ -190,7 +247,7 @@ export type CoachResponse = {
   advice: CoachAdvice;
   usage: CoachUsage;
 };
-export type CoachChoice = Exclude<TableAction, { type: "continue" }>;
+export type CoachChoice = Extract<TableAction, { type: "discard" | "play" | "go" }>;
 /** Private saved advice. A null choice means no matching action was recorded. */
 export type CoachNotebookEntry = {
   id: string;
@@ -217,7 +274,7 @@ export type CoachGameReview = {
   you: number;
   them: number;
   won: boolean;
-  reason: "completed" | "forfeit";
+  reason: "completed" | "forfeit" | "disconnect";
   entries: CoachNotebookEntry[];
   summary: { analysedDecisions: number; recordedChoices: number; followedRecommendations: number };
   coverage: "coached-decisions-only";
@@ -225,6 +282,7 @@ export type CoachGameReview = {
   summaryScope: "page";
 };
 export type MutationRequest = { requestId: string; revision?: number };
+export type TableRulesInput = { requestId: string; revision: number; rules: TournamentRules | null; autoGo?: boolean };
 export type ApiError = { error: { code: string; message: string; requestId?: string } };
 export type Health = {
   status: "ok";
@@ -233,7 +291,10 @@ export type Health = {
   storage: "firestore" | "memory";
   auth: "auth0" | "development";
 };
+export type TournamentSeat = { tournamentId: string; tableId: string };
+export type TournamentAssignments = { seats: TournamentSeat[]; hasActiveRegistration: boolean };
 export type TournamentMatch = {
+  recovery?: SeatRecovery | null;
   id: string;
   tableId: string;
   players: [Member, Member];
@@ -241,6 +302,9 @@ export type TournamentMatch = {
   scores: [number, number] | null;
 };
 export type Tournament = {
+  elimination?: TournamentElimination;
+  autoGo?: boolean;
+  rules?: TournamentRules;
   id: string;
   name: string;
   hostId: string;
@@ -264,6 +328,9 @@ export type Tournament = {
   canStart: boolean;
 };
 export type CreateTournamentInput = {
+  elimination?: TournamentElimination;
+  autoGo?: boolean;
+  rules?: TournamentRules;
   requestId?: string;
   name: string;
   visibility: Visibility;
@@ -280,11 +347,15 @@ export type TournamentScheduleInput = {
   scheduleRevision: number;
 };
 
+export type TournamentRulesInput = { revision: number; rules: TournamentRules; autoGo?: boolean };
+
 /** Authenticated member's own portable data. Never includes any private game state. */
 export type MemberDataExport = {
   schemaVersion: 1;
   exportedAt: string;
   account: Omit<Member, "online"> & {
+    careerXp?: number;
+    bestHand?: BestHand | null;
     auth0Subject: string;
     membership: Membership;
     settings: MemberSettings;
@@ -327,7 +398,7 @@ export type MemberDataExport = {
     them: number;
     won: boolean;
     skunk: boolean;
-    reason: "completed" | "forfeit";
+    reason: "completed" | "forfeit" | "disconnect";
     completedAt: string;
     matchType?: MatchType;
   }[];

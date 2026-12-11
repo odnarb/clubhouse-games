@@ -37,13 +37,13 @@ export function AccountDeletion({ api, handle }: { api: ClubApi; handle: string 
   }
   return (
     <>
-      <h2>Close local account</h2>
+      <h2>Close your clubhouse account</h2>
       <ErrorNotice message={status.error} onRetry={status.refresh} />
       <ErrorNotice message={confirm ? null : error} />
       {request?.status === "pending" ? (
         <>
           <p role="status">
-            Deletion requested {new Date(request.requestedAt).toLocaleDateString()}. The server host
+            Deletion requested {new Date(request.requestedAt).toLocaleDateString()}. The clubhouse host
             will confirm with you before processing.
           </p>
           <p className="club-muted">
@@ -56,8 +56,8 @@ export function AccountDeletion({ api, handle }: { api: ClubApi; handle: string 
       ) : request ? (
         <p role="status">
           {request.status === "completed"
-            ? "Your local account has been closed."
-            : "The server host is processing your deletion request."}
+            ? "Your account on this clubhouse has been closed."
+            : "The clubhouse host is processing your deletion request."}
         </p>
       ) : (
         <button
@@ -80,18 +80,17 @@ export function AccountDeletion({ api, handle }: { api: ClubApi; handle: string 
           }}
         >
           <p>
-            Your server host must approve this request. You can withdraw it before processing.
-            Finish or leave open games and events first.
+            Finish or leave your games and events first. The clubhouse host reviews your request. You can withdraw it before processing begins.
           </p>
           <p>
-            Processing removes your local profile, friends, invitations, messages, personal match
-            history and coaching notebook. Shared game results show “Former player.” Moderation
-            records and older server backups are retained. Your local login name is permanently
-            retired on this server.
+            Closing your account removes your profile, friends, invitations, messages, personal match
+            history and coaching notebook from this clubhouse. Shared game results will show “Former
+            player.” The host keeps moderation records and older backups. No one can reuse your
+            player name on this clubhouse.
           </p>
           <div className="club-form">
             <label>
-              <span>Type your handle <strong>{handle}</strong> to confirm</span>
+              <span>Type your player name <strong>{handle}</strong> to confirm</span>
               <input
                 value={typed}
                 autoCapitalize="none"
@@ -111,7 +110,7 @@ export function AccountDeletion({ api, handle }: { api: ClubApi; handle: string 
               disabled={busy || typed !== handle}
               onClick={() => void save(false)}
             >
-              {busy ? "Submitting…" : "Submit request"}
+              {busy ? "Requesting deletion…" : "Request deletion"}
             </button>
           </div>
         </ClubDialog>

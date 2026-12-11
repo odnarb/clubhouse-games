@@ -1,0 +1,19 @@
+.ch-game-switch[data-game] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 14px;
+  margin-bottom: 10px;
+  border: 1px solid var(--theme-line);
+  border-radius: 12px;
+  color: var(--theme-ink);
+  background: var(--theme-surface);
+  font: 600 21px/1.15 'Cormorant Garamond', Georgia, serif;
+  text-align: left;
+}
+.ch-game-switch img { flex: none; border-radius: 22%; }
+.ch-game-switch svg { flex: none; width: 20px; height: 20px; margin-inline-start: auto; }
+.ch-game-switch:focus-visible { outline: 3px solid var(--theme-accent); outline-offset: 2px; }
+[data-large-cards="true"] .ch-game-switch { font-size: 24px; }

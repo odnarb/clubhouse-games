@@ -3,11 +3,11 @@ import { useCallback, useState } from "react";
 import { MATCH_HISTORY_PAGE_SIZE, type MatchHistoryPage } from "../../shared/protocol";
 import type { ClubApi } from "./api";
 import { Empty, ErrorNotice, useRemote } from "./ui";
-import { HandScorecard } from "../fireside/HandScorecard";
+import { MatchHistoryRow, type ArchiveEntry } from "../fireside/MatchHistoryRow";
 
 const ROWS_PER_SCREEN = 10;
 
-export function MatchHistory({ api }: { api: ClubApi }) {
+export function MatchHistory({ api, onOpen }: { api: ClubApi; onOpen: (entry: ArchiveEntry) => void }) {
   const [cursors, setCursors] = useState<string[]>([]);
   const [offset, setOffset] = useState(0);
   const cursor = lastItem(cursors);
@@ -40,7 +40,6 @@ export function MatchHistory({ api }: { api: ClubApi }) {
   }
   return (
     <>
-      <h1 className="re-title">Your match history</h1>
       <ErrorNotice message={page.error} onRetry={page.refresh} />
       <p className="club-muted" role="status">
         {page.data && visible.length
@@ -49,26 +48,11 @@ export function MatchHistory({ api }: { api: ClubApi }) {
             ? "Loading results…"
             : ""}
       </p>
-      <div className="club-list">
-        {visible.map((record) => (
-          <article key={record.id}>
-            <div className="club-history-row">
-              <div>
-                <strong>
-                  {record.won ? "Won" : "Lost"} against {record.opponent.displayName}
-                </strong>
-                <small>
-                  {new Date(record.completedAt).toLocaleDateString()}
-                  {record.reason === "forfeit" ? " · Forfeit" : ""}
-                </small>
-              </div>
-              <strong>
-                {record.you}–{record.them}
-              </strong>
-            </div>
-            {record.scorecard && <HandScorecard rows={record.scorecard} />}
-          </article>
-        ))}
+      <div className="fs-match-list">
+        {visible.map(record => {
+          const entry = { record, opponentName: record.opponent.displayName };
+          return <MatchHistoryRow key={record.id} {...entry} onOpen={() => onOpen(entry)} />;
+        })}
       </div>
       {page.data && !records.length && (
         <Empty title="No completed online games yet">Your final scores will appear here.</Empty>

@@ -94,8 +94,8 @@ const features: Record<MembershipPlanTier, readonly Feature[]> = {
     },
     {
       icon: "skill",
-      title: "Guided interaction hints",
-      detail: "Optional brass highlights help you find the next control",
+      title: "Guided hints",
+      detail: "A brass glow shows where to play next",
     },
   ],
   club: [
@@ -115,8 +115,8 @@ const features: Record<MembershipPlanTier, readonly Feature[]> = {
   plus: [
     {
       icon: "coach",
-      title: `${MONTHLY_COACH_ALLOWANCE.plus} AI assistant analyses / month`,
-      detail: "Discard and pegging guidance in non-tournament games",
+      title: `${MONTHLY_COACH_ALLOWANCE.plus} AI coach tips a month`,
+      detail: "Get help with discards and pegging in casual games",
     },
     {
       icon: "ticket",
@@ -131,9 +131,14 @@ const features: Record<MembershipPlanTier, readonly Feature[]> = {
   ],
   pro: [
     {
+      icon: "palette",
+      title: "Three signature card rooms",
+      detail: "Midnight Marquetry, Prairie Card Room, and Celadon & Honey, each with its own board and deck",
+    },
+    {
       icon: "coach",
-      title: `${MONTHLY_COACH_ALLOWANCE.pro} AI assistant analyses / month`,
-      detail: "Five times the Plus allowance for non-tournament games",
+      title: `${MONTHLY_COACH_ALLOWANCE.pro} AI coach tips a month`,
+      detail: "Five times the Plus allowance for casual games",
     },
     {
       icon: "history",
@@ -155,18 +160,18 @@ const features: Record<MembershipPlanTier, readonly Feature[]> = {
 const summaries: Record<MembershipPlanTier, string> = {
   free: "Core play & free events",
   club: "4 proposed member entries",
-  plus: `${MONTHLY_COACH_ALLOWANCE.plus} coach analyses / month`,
-  pro: `${MONTHLY_COACH_ALLOWANCE.pro} coach analyses / month`,
+  plus: `${MONTHLY_COACH_ALLOWANCE.plus} coach tips a month`,
+  pro: `${MONTHLY_COACH_ALLOWANCE.pro} coach tips a month`,
 };
 const descriptions: Record<MembershipPlanTier, string> = {
-  free: "A seat at the table, always.",
-  club: "More ways to gather.",
-  plus: "A little guidance for your next hand.",
-  pro: "More room to study your game.",
+  free: "Play casual games and enter free tournaments.",
+  club: "Host scheduled tournaments and choose more table designs.",
+  plus: "Get discard and pegging advice in casual games.",
+  pro: "Study saved hands and play in three signature rooms.",
 };
 function priceLabel(tier: MembershipPlanTier) {
   const price = MEMBERSHIP_PLANS[tier].monthlyPriceUsd;
-  return price === null ? "Price to come" : price === 0 ? "$0" : `$${price.toFixed(2)}`;
+  return price === null ? "Price pending" : price === 0 ? "$0" : `$${price.toFixed(2)}`;
 }
 
 export function MembershipScreen({
@@ -188,22 +193,16 @@ export function MembershipScreen({
       <header className="membership-top">
         <button className="membership-back" onClick={onClose}>
           <Mark kind="back" />
-          Your seat
+          Back
         </button>
-        <span className="re-badge">Plans in preview</span>
       </header>
       <div className="membership-scroll">
         <div className="membership-intro">
           <h1 className="re-title" id="membership-title">
             Membership
           </h1>
-          <p className="re-subtitle">A place to play. A way to grow.</p>
           <p className="membership-availability">
-            Paid memberships aren’t open yet. Compare proposed plans; your current membership stays
-            unchanged.
-          </p>
-          <p className="membership-current">
-            Your plan <strong>{MEMBERSHIP_PLANS[currentTier].name}</strong>
+            Paid plans are coming soon. Everyday play is free.
           </p>
         </div>
         <div className="membership-plan-area">
@@ -222,13 +221,9 @@ export function MembershipScreen({
                 </span>
                 <span className="membership-choice-price">
                   {priceLabel(tier)}
-                  <small>
-                    {tier === "free"
-                      ? "always"
-                      : tier === "pro"
-                        ? "proposed plan"
-                        : "proposed USD / month"}
-                  </small>
+                  {MEMBERSHIP_PLANS[tier].monthlyPriceUsd !== null && (
+                    <small>{tier === "free" ? "per month" : "USD / month · proposed"}</small>
+                  )}
                 </span>
                 <span className="membership-choice-summary">{summaries[tier]}</span>
                 {tier === currentTier && (
@@ -267,11 +262,10 @@ export function MembershipScreen({
             </ul>
             {hasCoach && (
               <div className="membership-coach-note">
-                <strong>Your hand. Your decision.</strong>
+                <strong>How coaching works</strong>
                 <p>
-                  The AI assistant uses the cribbage engine to explain legal options from your own
-                  hand and public cards. It never plays a card for you. Each new analysis uses one
-                  monthly allowance; usage resets monthly in UTC.
+                  The coach can see your hand and the cards on the table. Each time you ask for advice
+                  uses one of your monthly tips. Your allowance resets on the first of the month (UTC).
                 </p>
               </div>
             )}
@@ -291,8 +285,7 @@ export function MembershipScreen({
               Fair tournament play
             </h2>
             <p>
-              No AI assistance in any tournament, on any plan. Membership never changes skill
-              rating.
+              Coaching is off during rated games and tournaments. Your rating comes from your results.
             </p>
           </div>
         </div>
@@ -303,19 +296,12 @@ export function MembershipScreen({
           onClick={() => (isCurrent || selected === "free" ? onClose() : setReview(true))}
         >
           <Mark kind={hasCoach ? "coach" : "key"} />
-          {isCurrent
-            ? `Keep my ${plan.name} membership`
-            : selected === "free"
-              ? "Continue with my current plan"
-              : `Preview ${plan.name}`}
-        </button>
-        <p>No payment or plan change is made here.</p>
-        <button className="membership-continue-free" onClick={onClose}>
-          Back to your seat
+          {isCurrent || selected === "free" ? "Done" : `Preview ${plan.name}`}
         </button>
       </footer>
       {review && (
         <ClubDialog
+          className="membership-review-dialog"
           title={`${plan.name} membership preview`}
           onClose={() => setReview(false)}
           footer={
@@ -346,15 +332,11 @@ export function MembershipScreen({
             </ul>
             {hasCoach && (
               <p>
-                <strong>Non-tournament games only.</strong> The engine-based AI assistant offers
-                tactical guidance, not a live chat or a guaranteed best move. Tournament coaching is
-                disabled for every plan.
+                The coach suggests discards and pegging plays in casual games.
               </p>
             )}
             <p>
-              Prices, allowances and billing terms will be confirmed before memberships open. This
-              preview doesn’t create a subscription, change your plan or collect payment
-              information.
+              Prices and allowances may change before memberships open.
             </p>
           </div>
         </ClubDialog>

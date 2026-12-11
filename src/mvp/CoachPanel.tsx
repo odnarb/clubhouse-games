@@ -3,22 +3,23 @@ import type {
   CoachRequest,
   CoachResponse,
   CoachUsage,
-  Me,
   TableSnapshot,
 } from "../../shared/protocol";
-import { MEMBERSHIP_PLANS } from "../../shared/membership-plans";
+import { MEMBERSHIP_PLANS, MONTHLY_COACH_ALLOWANCE } from "../../shared/membership-plans";
+import { IconSparkle } from "../fireside/icons";
 import { ApiFailure, ClubApi, failureMessage, requestId } from "./api";
 import { ClubDialog, ErrorNotice, useRemote } from "./ui";
 
+// Launch checklist: docs/AI-COACH.md. Keep the launcher above the scoring guide.
+export const TABLE_COACH_LAUNCHER_ENABLED = false;
+
 export function CoachPanel({
   table,
-  me,
   api,
   compact = false,
   onOpenChange,
 }: {
   table: TableSnapshot;
-  me: Me;
   api: ClubApi;
   compact?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -28,7 +29,7 @@ export function CoachPanel({
     onOpenChange?.(open);
     return () => onOpenChange?.(false);
   }, [open, onOpenChange]);
-  if (!table.seat) return null;
+  if (!table.seat || table.rules) return null;
   return (
     <>
       <button
@@ -38,30 +39,20 @@ export function CoachPanel({
         title="AI coach"
         onClick={() => setOpen(true)}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          aria-hidden="true"
-        >
-          <path d="M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4zM20 4h-4a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h3z" />
-        </svg>
+        <IconSparkle />
         {!compact && "AI coach"}
       </button>
-      {open && <CoachDialog table={table} me={me} api={api} onClose={() => setOpen(false)} />}
+      {open && <CoachDialog table={table} api={api} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
 function CoachDialog({
   table,
-  me,
   api,
   onClose,
 }: {
   table: TableSnapshot;
-  me: Me;
   api: ClubApi;
   onClose: () => void;
 }) {
@@ -82,9 +73,7 @@ function CoachDialog({
     };
   }, []);
   const allowed = !table.tournamentId && (table.matchType ?? "casual") === "casual";
-  const actionable = table.availableActions.some((action) =>
-    ["discard", "play", "go"].includes(action),
-  );
+  const actionable = table.availableActions.includes("discard") || table.availableActions.includes("play");
   const current =
     response?.tableId === table.id && response.revision === table.revision ? response : null;
   const status = usage.data;
@@ -122,12 +111,10 @@ function CoachDialog({
   return (
     <ClubDialog className="coach-dialog" title="AI coach" onClose={onClose}>
       <div className="coach-content">
-        <p className="coach-intro">Understand your options, then make your own play.</p>
         {!allowed ? (
           <div className="coach-unavailable">
-            <h3>Independent play at this table</h3>
             <p>
-              AI coaching is unavailable in tournament and rated games, for every membership level.
+              Coaching is off during tournament and rated games.
             </p>
           </div>
         ) : (
@@ -137,7 +124,7 @@ function CoachDialog({
                 <strong>{MEMBERSHIP_PLANS[status.tier].name}</strong>
                 <span>
                   {status.limit
-                    ? `${status.remaining} of ${status.limit} analyses left this month`
+                    ? `${status.remaining} of ${status.limit} tips left this month`
                     : "AI coaching is not included"}
                 </span>
                 {status.limit > 0 && (
@@ -159,16 +146,15 @@ function CoachDialog({
               <div className="coach-unavailable">
                 <h3>Included with Plus and Pro</h3>
                 <p>
-                  Club Plus includes 20 analyses each month; Club Pro includes 100. These are
-                  proposed allowances. Paid membership activation is not available yet.
+                  The proposed plans include {MONTHLY_COACH_ALLOWANCE.plus} tips a month with Plus
+                  and {MONTHLY_COACH_ALLOWANCE.pro} with Pro.
+                  Paid memberships are coming soon.
                 </p>
-                <p>Your current plan is {MEMBERSHIP_PLANS[me.membership.tier].name}.</p>
               </div>
             )}
             {eligible && !actionable && !current && (
               <p className="coach-unavailable">
-                Ask when it is time to discard or play your card. No analysis is charged while you
-                wait.
+                Advice is available when it’s your turn to discard or peg.
               </p>
             )}
             {current && (
@@ -203,8 +189,7 @@ function CoachDialog({
             <ErrorNotice message={error} />
             {staleRetry && !busy && (
               <p className="coach-retry-note">
-                A previous request may have reached the server. Retry retrieves that result without
-                another charge, or{" "}
+                Retry to recover your last tip without using another one, or{" "}
                 <button className="club-text-button" onClick={nextPosition}>
                   use the current position
                 </button>
@@ -234,10 +219,7 @@ function CoachDialog({
             )}
           </>
         )}
-        <p className="coach-footnote">
-          Uses your hand and visible cards only. It never sees the opponent’s hidden hand. Advice
-          comes from the local game engine, not a conversational AI service.
-        </p>
+        {allowed && <p className="coach-footnote">The coach bases its suggestions on your hand and the cards on the table.</p>}
       </div>
     </ClubDialog>
   );

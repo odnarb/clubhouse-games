@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { IconX } from "../fireside/icons";
+import { IconChevronLeft, IconX } from "../fireside/icons";
 import { ApiFailure, failureMessage } from "./api";
 import { syncDialogScroll } from "../components/dialog-scroll";
+import { useSwipeDismiss } from "../components/use-swipe-dismiss";
+import { avatarInitials } from "../member-labels";
 
 export function useRemote<T>(
   load: ((signal: AbortSignal) => Promise<T>) | null,
-  interval = 5000,
+  interval: number | null = 5000,
   merge?: (previous: T | null, next: T) => T,
 ) {
   const [data, setData] = useState<T | null>(null);
@@ -53,7 +55,7 @@ export function useRemote<T>(
       }
     };
     void run();
-    const timer = setInterval(() => {
+    const timer = interval === null ? null : setInterval(() => {
       if (document.visibilityState !== "hidden") void run();
     }, interval);
     const resume = () => {
@@ -64,7 +66,7 @@ export function useRemote<T>(
     return () => {
       live = false;
       controller.abort();
-      clearInterval(timer);
+      if (timer !== null) clearInterval(timer);
       window.removeEventListener("online", resume);
       document.removeEventListener("visibilitychange", resume);
     };
@@ -78,15 +80,20 @@ export function ClubDialog({
   children,
   footer,
   className,
+  backLabel,
+  role,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  backLabel?: string;
+  role?: "dialog" | "alertdialog";
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
+  const dismissRef = useSwipeDismiss(ref, onClose, { viewKey: title });
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -95,6 +102,8 @@ export function ClubDialog({
     dialog?.showModal();
     syncDialogScroll();
     const back = (event: Event) => {
+      const openDialogs = document.querySelectorAll("dialog[open]");
+      if (openDialogs[openDialogs.length - 1] !== dialog) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       closeRef.current();
@@ -104,12 +113,13 @@ export function ClubDialog({
       window.removeEventListener("table121:back", back, true);
       dialog?.close();
       syncDialogScroll();
-      previous?.focus();
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);
   return (
     <dialog
-      ref={ref}
+      ref={dismissRef}
+      role={role}
       className={className ? `club-dialog ${className}` : "club-dialog"}
       aria-labelledby={titleId}
       onCancel={(event) => {
@@ -117,14 +127,19 @@ export function ClubDialog({
         onClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
       }}
     >
-      <header>
+      <header data-swipe-handle>
+        {backLabel && <button type="button" className="club-icon-button" aria-label={backLabel} onClick={onClose}>
+          <IconChevronLeft />
+        </button>}
         <h2 id={titleId}>{title}</h2>
-        <button className="club-icon-button" aria-label={`Close ${title}`} onClick={onClose}>
+        {!backLabel && <button className="club-icon-button" aria-label={`Close ${title}`} onClick={onClose}>
           <IconX />
-        </button>
+        </button>}
       </header>
       <div className="club-dialog-body">{children}</div>
       {footer && <footer>{footer}</footer>}
@@ -162,12 +177,7 @@ export function Empty({ title, children }: { title: string; children: ReactNode 
 export function Initials({ name }: { name: string }) {
   return (
     <span className="club-avatar" aria-hidden>
-      {name
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part[0])
-        .join("")
-        .toUpperCase()}
+      {avatarInitials(name)}
     </span>
   );
 }

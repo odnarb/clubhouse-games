@@ -1,0 +1,18 @@
+/* The six real hand slots and the opponent's six backs receive alternating deals. */
+.fs-hand-fan[data-dealing] .fs-card-face {
+  animation: fs-deal-to-hand var(--deal-time) cubic-bezier(.17,.68,.22,1) var(--deal-delay) both;
+}
+.fs-mini-hand[data-dealing] .fs-card-back {
+  animation: fs-deal-to-seat var(--deal-time) ease-out var(--deal-delay) both;
+}
+@keyframes fs-deal-to-hand {
+  from { opacity: 0; transform: translate(var(--deal-from-x),-48px) scale(.58) rotate(-8deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fs-deal-to-seat {
+  from { opacity: 0; transform: translate(10px,18px) rotate(-14deg) scale(1.18); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fs-hand-fan[data-dealing] .fs-card-face, .fs-mini-hand[data-dealing] .fs-card-back { animation: none; }
+}

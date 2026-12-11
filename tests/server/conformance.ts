@@ -2,9 +2,14 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { type TestContext } from "node:test";
 import { GameService } from "../../server/service";
+import { hash } from "../../server/ids";
 import { registerPrivacyConformance } from "./privacy-conformance";
 import type { Store } from "../../server/store";
-import type { CreateTableInput, CreateTournamentInput, TableSnapshot } from "../../shared/protocol";
+import type { CreateTableInput, CreateTournamentInput, TableAction, TableSnapshot } from "../../shared/protocol";
+import { DEFAULT_TOURNAMENT_RULES } from "../../shared/table-rules";
+import { DEAL_DURATION_MS } from "../../shared/deal-timing";
+import { newDeck } from "../../src/game/cards";
+import { scoreHand } from "../../src/game/scoring";
 import type {
   CoachAnalysisDoc,
   InviteDoc,
@@ -16,6 +21,7 @@ import { chooseDiscard, choosePlay } from "../../src/game/ai";
 import { runMaintenance } from "../../server/maintenance";
 import { OperatorService } from "../../server/operator-service";
 import { advisePosition } from "../../src/game/coach";
+import { dailyDeal } from "../../src/game/discard-review";
 
 const rid = () => randomUUID();
 const isCode = (code: string) => (error: any) => error?.code === code;
@@ -40,6 +46,29 @@ export function registerConformance(
       },
     };
   }
+  test(`${label}: watch invitations never allocate a seat or reveal the viewer's own private hand`, async t => {
+    const f = await fixture(t);
+    const [host, guest, stranger] = f.ids;
+    const table = await f.service.createTable(host, { name: "Club pairs", target: 61, visibility: "private", spectators: true });
+    await f.service.invite(host, table.id, guest);
+    const preview = await f.service.table(guest, table.id, true);
+    assert.equal(preview.seat, null);
+    assert.deepEqual(preview.availableActions, []);
+    assert.equal(preview.players.opp, null);
+    await assert.rejects(f.service.table(stranger, table.id, true), isCode("NOT_FOUND"));
+    f.advance(86400001);
+    await assert.rejects(f.service.table(guest, table.id, true), isCode("NOT_FOUND"));
+    await f.service.invite(host, table.id, guest);
+    await f.service.join(guest, table.id, { requestId: rid() });
+    const watch = await f.service.table(host, table.id, true);
+    assert.equal(watch.seat, null);
+    assert.deepEqual(watch.game?.ownHand, []);
+    assert.deepEqual(watch.legalCardIds, []);
+    assert.deepEqual(watch.availableActions, []);
+    assert.equal((await f.service.table(host, table.id)).game?.ownHand.length, 6);
+    const closedRail = await f.service.createTable(host, { name: "Quiet table", target: 61, visibility: "public", spectators: false });
+    await assert.rejects(f.service.table(guest, closedRail.id, true), isCode("WATCH_UNAVAILABLE"));
+  });
   async function activeTable(
     f: Awaited<ReturnType<typeof fixture>>,
     target: 61 | 121 = 61,
@@ -59,6 +88,41 @@ export function registerConformance(
     return t.id;
   }
 
+  test(`${label}: a seated player can repeat a private reminder after the bell without changing the game or its clock`, async t => {
+    const f = await fixture(t);
+    const [a, b, watcher] = f.ids;
+    const waiting = await f.service.createTable(a, { name: "Turn reminders", visibility: "public", spectators: true,
+      target: 61, turnClock: { seconds: 15, bell: true } });
+    const id = waiting.id;
+    await f.service.join(b, id, { requestId: rid(), revision: waiting.revision });
+    let table = await f.service.table(a, id);
+    assert.ok(!table.availableActions.includes("ping"));
+    table = await f.service.action(a, id, { requestId: rid(), revision: table.revision,
+      action: { type: "discard", cardIds: table.legalCardIds.slice(0, 2) } });
+    f.advance(90_000);
+    assert.ok(table.availableActions.includes("ping"));
+    const send = { requestId: rid(), revision: table.revision };
+    const [receipt, duplicate] = await Promise.all([f.service.ping(a,id,send), f.service.ping(a,id,send)]);
+    assert.deepEqual(receipt, duplicate);
+    const recipient = await f.service.table(b,id);
+    assert.equal(recipient.lastPing?.id, send.requestId);
+    assert.deepEqual(recipient.turnDeadlines, table.turnDeadlines);
+    assert.equal(recipient.revision, table.revision);
+    assert.equal((await f.service.table(a,id)).nextPingAt, receipt.nextAllowedAt);
+    assert.equal((await f.service.table(a,id)).lastPing, undefined);
+    assert.equal((await f.service.table(watcher,id,true)).lastPing, undefined);
+    await assert.rejects(f.service.ping(watcher,id,{requestId:rid()}), isCode("SEAT_REQUIRED"));
+    await assert.rejects(f.service.ping(a,id,{requestId:rid()}), isCode("PING_COOLDOWN"));
+    f.advance(60_001);
+    assert.equal((await f.service.table(b,id)).lastPing, undefined);
+    const second = {requestId:rid(), revision:recipient.revision};
+    await f.service.ping(a,id,second);
+    assert.equal((await f.service.table(b,id)).lastPing?.id, second.requestId);
+    await f.service.action(b,id,{ requestId:rid(), revision:recipient.revision,
+      action: {type:"discard",cardIds:recipient.legalCardIds.slice(0,2)} });
+    assert.equal((await f.service.table(b,id)).lastPing,undefined);
+  });
+
   async function testTier(
     f: Awaited<ReturnType<typeof fixture>>,
     actor: string,
@@ -69,6 +133,270 @@ export function registerConformance(
       tx.set("members", actor, { ...member, membership: { ...member.membership, tier } });
     });
   }
+
+  test(`${label}: background play holds tournament seats, keeps the member online, and leaves real loss recoverable`, async t => {
+    const f = await fixture(t), [host] = f.ids;
+    const event = await f.service.tournaments.create(host, {name:"Evening club", visibility:"public", size:4, target:61, spectators:true});
+    for (const member of f.ids.slice(1)) await f.service.tournaments.setRegistration(member,event.id,true);
+    const started = await f.service.tournaments.start(host,event.id);
+    const match = started.rounds[0][0];
+    const [sitting, backgrounded] = match.players.map(p=>p.id);
+    const poll = () => f.service.table(sitting,match.tableId,false,true);
+    await poll();
+    await f.service.activity(backgrounded,{background:true});
+    f.advance(8*60_000);
+    const protectedSeat = await poll();
+    assert.equal(protectedSeat.status,"playing");
+    assert.equal(protectedSeat.recovery,undefined);
+    assert.equal(protectedSeat.players.opp?.online,true);
+    await assert.rejects(f.service.resolveAbsence(sitting,match.tableId,{requestId:rid(),absent:"opp",deadline:0}),isCode("SEAT_RECOVERED"));
+    assert.equal((await f.service.activity(backgrounded,{background:true})).notices.filter(n=>n.kind==="turn").length,1);
+    f.advance(9*60_000);
+    assert.equal((await poll()).recovery,undefined);
+    await f.service.activity(backgrounded,{background:false});
+    f.advance(40_000);
+    assert.equal((await poll()).recovery?.remainingSeconds,300);
+    assert.equal((await f.service.table(backgrounded,match.tableId)).endReason,null);
+  });
+  test(`${label}: phone alerts isolate turns, explicit invitations, scheduled entries and visible friend-hosted tournaments`, async t => {
+    const f=await fixture(t),[member,friend,guest,stranger]=f.ids;
+    const activity=()=>f.service.activity(member,{background:true,club:true});
+    const request=await f.service.requestFriend(friend,member);
+    assert.ok((await activity()).notices.some(n=>n.kind==="friend-request"));
+    await f.service.respondFriend(member,request.id,true);
+    const table=await f.service.createTable(friend,{name:"Afternoon table",visibility:"private",target:61,spectators:true});
+    await f.service.invite(friend,table.id,member);
+    const create=(owner:string,name:string,visibility:"public"|"private")=>f.service.tournaments.create(owner,{name,visibility,size:4,target:61,spectators:true});
+    const publicEvent=await create(friend,"Friday game","public");
+    const hidden=await create(friend,"Private game","private");
+    const invitation=await create(friend,"Invited game","private");
+    await f.service.tournaments.invite(friend,invitation.id,member);
+    const outside=await create(stranger,"Stranger hosts","public");
+    await f.store.transact(async tx=>{
+      const e=(await tx.get<TournamentDoc>("tournaments",invitation.id))!;
+      e.scheduledStartAt="2026-11-20T18:10:00.000Z"; tx.set("tournaments",e.id,e);
+    });
+    const alerts=(await activity()).notices;
+    for(const [kind,target] of [["table-invite",table.id],["tournament-invite",invitation.id],["upcoming",invitation.id],["friend-host",publicEvent.id]])
+      assert.ok(alerts.some(n=>n.kind===kind&&n.target===target),kind);
+    assert.ok(!alerts.some(n=>n.target===hidden.id||n.target===outside.id));
+    assert.deepEqual((await activity()).notices,alerts);
+    assert.ok((await f.service.activity(member,{background:true,club:true,since:Date.parse("2030-01-01")})).notices
+      .some(n=>n.kind==="friend-host"&&n.target===publicEvent.id));
+    assert.ok(!JSON.stringify(alerts).includes("Invited game"));
+    await f.service.respondInvite(member,table.id+"_"+member,true);
+    assert.ok((await activity()).notices.some(n=>n.kind==="turn"&&n.target===table.id));
+    assert.ok(!(await f.service.activity(guest,{background:true,club:true})).notices.some(n=>n.target===table.id));
+    f.advance(11*60_000);
+    assert.ok(!(await activity()).notices.some(n=>n.kind==="upcoming"));
+    await f.service.block(member,friend,true);
+    assert.ok(!(await activity()).notices.some(n=>["friend-host","tournament-invite"].includes(n.kind)));
+  });
+  test(`${label}: a tournament seat can return, and a witnessed disconnect settles one bracket result`, async t => {
+    const f = await fixture(t, 5), [host, outsider] = [f.ids[0], f.ids[4]];
+    const event = await f.service.tournaments.create(host, {
+      name: "Recovery night", visibility: "public", size: 4, target: 61, spectators: false,
+    });
+    for (const id of f.ids.slice(1, 4)) await f.service.tournaments.setRegistration(id, event.id, true);
+    const started = await f.service.tournaments.start(host, event.id);
+    const match = started.rounds[0].find(row => row.players.every(p => p.id !== host))!;
+    const [here, away] = match.players.map(p => p.id);
+    const poll = (id: string) => f.service.table(id, match.tableId, false, true);
+    const wait = async (ms = 20_000) => { f.advance(ms); return poll(here); };
+    const initial = await poll(here);
+    await poll(away);
+    await wait();
+    const first = (await wait()).recovery!;
+    assert.equal(first.absent, "opp");
+    assert.equal(first.remainingSeconds, 300);
+    assert.equal(first.canResolve, false);
+    assert.equal(initial.revision, (await poll(here)).revision);
+    const request = { requestId: rid(), absent: first.absent, deadline: first.deadline! };
+    await assert.rejects(f.service.resolveAbsence(here, match.tableId, request), isCode("SEAT_RECOVERED"));
+    await assert.rejects(f.service.resolveAbsence(outsider, match.tableId, request), isCode("NOT_AUTHORIZED"));
+    await poll(away);
+    assert.equal((await poll(here)).recovery, undefined);
+    await wait();
+    const second = (await wait()).recovery!;
+    assert.notEqual(second.deadline, first.deadline);
+    // With no live witness, even an organizer cannot turn a shared outage into a loss.
+    f.advance(9 * 60_000);
+    const secondRequest = { ...request, deadline: second.deadline! };
+    await assert.rejects(f.service.resolveAbsence(host, match.tableId, secondRequest), isCode("SEAT_RECOVERED"));
+    const restarted = (await poll(here)).recovery!;
+    assert.equal(restarted.remainingSeconds, 300);
+    for (let i = 0; i < 15; i++) await wait();
+    const ready = (await poll(here)).recovery!;
+    assert.equal(ready.canResolve, true);
+    assert.equal((await f.service.tournaments.get(host, event.id)).rounds[0].find(m => m.id === match.id)?.recovery?.deadline, ready.deadline);
+    assert.equal((await f.service.tournaments.get(outsider, event.id)).rounds[0].find(m => m.id === match.id)?.recovery, undefined);
+    await assert.rejects(f.service.resolveAbsence(host, match.tableId, secondRequest), isCode("SEAT_RECOVERED"));
+    const settlement = { ...request, requestId: rid(), deadline: ready.deadline! };
+    await Promise.all([f.service.resolveAbsence(host, match.tableId, settlement), f.service.resolveAbsence(host, match.tableId, settlement)]);
+    assert.equal((await poll(away)).endReason, "disconnect");
+    assert.equal((await f.service.history(here)).history[0].reason, "disconnect");
+    assert.equal((await f.service.me(here)).stats.won, 1);
+    assert.equal((await f.service.me(away)).stats.lost, 1);
+    assert.equal((await f.service.tournaments.get(host, event.id)).rounds[0].find(m => m.id === match.id)?.winnerId, here);
+  });
+
+  test(`${label}: spectator chat is read-only during tournament rules and casual seats stay reserved`, async t => {
+    const f = await fixture(t), [host, guest, watcher] = f.ids;
+    const table = await f.service.createTable(host, { name: "Club table", target: 61, visibility: "public",
+      spectators: true, rules: DEFAULT_TOURNAMENT_RULES });
+    await f.service.join(guest, table.id, { requestId: rid() });
+    const send = (actor: string) => f.service.sendMessage(actor, table.id, { requestId: rid(), text: "Good luck!" });
+    await assert.rejects(send(watcher), isCode("SPECTATOR_CHAT_READ_ONLY"));
+    await send(host);
+    assert.equal((await f.service.messages(watcher, table.id)).length, 1);
+    const poll = () => f.service.table(host, table.id, false, true);
+    await poll(); f.advance(20_000); await poll(); f.advance(20_000);
+    const reserved = (await poll()).recovery!;
+    assert.equal(reserved.absent, "opp");
+    assert.equal(reserved.deadline, null);
+    assert.equal(reserved.canResolve, false);
+    f.advance(900_000);
+    assert.equal((await poll()).status, "playing");
+    assert.equal((await f.service.table(host, table.id, true, true)).recovery, undefined);
+    await f.service.leave(host, table.id, { requestId: rid() });
+    assert.equal((await send(watcher)).text, "Good luck!");
+
+    const event = await f.service.tournaments.create(host, {
+      name: "Open gallery", visibility: "public", size: 4, target: 61, spectators: true,
+    });
+    for (const id of f.ids.slice(1)) await f.service.tournaments.setRegistration(id, event.id, true);
+    const started = await f.service.tournaments.start(host, event.id);
+    const match = started.rounds[0].find(row => row.players.every(p => p.id !== watcher))!;
+    const gallery = await f.service.table(watcher, match.tableId);
+    assert.equal(gallery.seat, null);
+    assert.deepEqual(gallery.game?.ownHand, []);
+    assert.deepEqual(gallery.availableActions, []);
+    await f.service.sendMessage(match.players[0].id, match.tableId, { requestId: rid(), text: "Hello" });
+    await assert.rejects(f.service.sendMessage(watcher, match.tableId, { requestId: rid(), text: "Hello" }), isCode("SPECTATOR_CHAT_READ_ONLY"));
+    assert.equal((await f.service.messages(watcher, match.tableId))[0].text, "Hello");
+  });
+
+  test(`${label}: quick search pairs simultaneous applicants, resumes one table, retries once, and respects blocks`, async t => {
+    const f = await fixture(t, 4), [a, b, c, d] = f.ids;
+    const firstRequest = { requestId: rid() }, secondRequest = { requestId: rid() };
+    const [first, second] = await Promise.all([f.service.quickMatch(a, firstRequest), f.service.quickMatch(b, secondRequest)]);
+    assert.equal(first.id, second.id);
+    const live = await f.service.table(a, first.id);
+    assert.equal(live.quickMatch, true);
+    assert.equal(live.status, "playing");
+    assert.equal(live.seat, first.seat);
+    assert.equal((await f.service.quickMatch(a, { requestId: rid() })).id, first.id);
+    await f.service.leave(a, first.id, { requestId: rid(), revision: live.revision });
+    assert.equal((await f.service.quickMatch(a, firstRequest)).id, first.id);
+    assert.equal((await f.service.quickMatch(b, secondRequest)).status, "finished");
+    const waiting = await f.service.quickMatch(c, { requestId: rid() });
+    await f.service.block(c, d, true);
+    const privateWait = await f.service.quickMatch(d, { requestId: rid() });
+    assert.notEqual(waiting.id, privateWait.id);
+    assert.equal(privateWait.status, "waiting");
+    assert.equal((await f.service.quickMatch(a, { requestId: rid() })).status, "playing");
+  });
+
+  test(`${label}: leaving a quick match clears My tables and only scores a game that started`, async t => {
+    const f = await fixture(t, 3);
+    const [host, guest, watcher] = f.ids;
+    const mine = async (actor: string) => (await f.service.tables(actor, "mine")).map(table => table.id);
+    const custom = await f.service.createTable(host, { name: "Saturday club", visibility: "public", spectators: true, target: 61 });
+    const waiting = await f.service.quickMatch(host, { requestId: rid() });
+    assert.deepEqual(new Set(await mine(host)), new Set([custom.id, waiting.id]));
+    const cancelled = await f.service.leave(host, waiting.id, { requestId: rid(), revision: waiting.revision });
+    assert.equal(cancelled.status, "closed");
+    assert.deepEqual(await mine(host), [custom.id]);
+    assert.equal((await f.service.history(host)).history.length, 0);
+
+    const search = await f.service.quickMatch(host, { requestId: rid() });
+    const live = await f.service.quickMatch(guest, { requestId: rid() });
+    assert.equal(live.id, search.id);
+    assert.notEqual(live.id, waiting.id);
+    await assert.rejects(f.service.leave(host, live.id, { requestId: rid(), revision: search.revision }), isCode("REVISION_CONFLICT"));
+    await assert.rejects(f.service.leave(watcher, live.id, { requestId: rid() }), isCode("NOT_SEATED"));
+    assert.equal((await f.service.table(host, live.id)).status, "playing");
+    const exit = { requestId: rid(), revision: live.revision };
+    const result = await f.service.leave(host, live.id, exit);
+    assert.equal(result.endReason, "forfeit");
+    assert.equal((await f.service.leave(host, live.id, exit)).revision, result.revision);
+    assert.deepEqual(await mine(host), [custom.id]);
+    assert.deepEqual(await mine(guest), []);
+    for (const player of [host, guest]) {
+      const { history } = await f.service.history(player);
+      assert.equal(history.length, 1);
+      assert.equal(history[0].tableId, live.id);
+      assert.equal(history[0].won, player === guest);
+      assert.equal(history[0].reason, "forfeit");
+    }
+    assert.notEqual((await f.service.quickMatch(host, { requestId: rid() })).id, live.id);
+  });
+
+  test(`${label}: creator clocks time actual decisions, preserve other-seat deadlines, and never force a move`, async t => {
+    const f = await fixture(t), [a,b,watch] = f.ids;
+    const defaults = {name:"Timed club",visibility:"public",spectators:true,target:61} as const;
+    await assert.rejects(f.service.createTable(a,{...defaults,turnClock:{seconds:7,bell:false} as any}), isCode("INVALID_INPUT"));
+    const create = {requestId:rid(),...defaults,turnClock:{seconds:15 as const,bell:true}};
+    const t0 = await f.service.createTable(a, create);
+    assert.deepEqual(t0.turnDeadlines, {});
+    assert.deepEqual(t0.turnClock, create.turnClock);
+    await assert.rejects(f.service.createTable(a,{...create,turnClock:{seconds:60,bell:false}}),isCode("IDEMPOTENCY_CONFLICT"));
+    let v = await f.service.join(b,t0.id,{requestId:rid()});
+    const deadline = v.turnDeadlines!.you!;
+    assert.equal(deadline, Date.parse(v.updatedAt) + 15000 + DEAL_DURATION_MS);
+    assert.equal(v.turnDeadlines!.opp,deadline);
+    const propose = {requestId:rid(),settings:{seconds:30,bell:false}};
+    await assert.rejects(f.service.setClock(b,t0.id,propose),isCode("HOST_ONLY"));
+    await assert.rejects(f.service.setClock(watch,t0.id,propose),isCode("NOT_SEATED"));
+    f.advance(20000);
+    const move = {type:"discard" as const, cardIds:v.legalCardIds.slice(0,2)};
+    v = await f.service.action(b,v.id,{requestId:rid(),revision:v.revision,action:move});
+    assert.deepEqual(v.turnDeadlines, {you:deadline});
+    v=await f.service.setClock(a,v.id,{requestId:rid(),settings:{seconds:15,bell:false}});
+    assert.deepEqual(v.turnDeadlines,{you:deadline});
+    v=await f.service.setClock(a,v.id,{requestId:rid(),settings:{seconds:30,bell:true}});
+    assert.deepEqual(v.turnDeadlines,{you: Date.parse(v.updatedAt)+30000});
+    v=await f.service.action(a,v.id,{requestId:rid(),revision:v.revision,action:{type:"discard",cardIds:v.legalCardIds.slice(0,2)}});
+    assert.equal(Object.keys(v.turnDeadlines!).length,1);
+    assert(v.turnDeadlines![v.game!.turn!]);
+    v=await f.service.leave(a,v.id,{requestId:rid()});
+    assert.deepEqual(v.turnDeadlines,{});
+    await assert.rejects(f.service.setClock(a,t0.id,propose),isCode("CLOCK_UNAVAILABLE"));
+  });
+
+  test(`${label}: quick-match clock offers need the other seat's consent to the exact proposal`, async t => {
+    const f=await fixture(t),[a,b,c]=f.ids;
+    const {id}=await f.service.quickMatch(a,{requestId:rid()});
+    const offer={requestId:rid(),settings:{seconds:30 as const,bell:true}};
+    await assert.rejects(f.service.setClock(a,id,offer),isCode("NEED_OPPONENT"));
+    await f.service.quickMatch(b,{requestId:rid()});
+    let v=await f.service.setClock(a,id,offer);
+    const proposalId=v.clockProposal!.id;
+    assert.deepEqual(v.clockProposal,{id:proposalId,by:"you",settings:offer.settings});
+    assert.equal(v.turnClock!.seconds,0);
+    assert.deepEqual(v.turnDeadlines,{});
+    assert.equal((await f.service.setClock(a,id,offer)).revision,v.revision);
+    assert.equal((await f.service.table(c,id)).clockProposal,null);
+    const approve={requestId:rid(),proposalId,revision:v.revision,accept:true};
+    await assert.rejects(f.service.respondClock(a,id,approve),isCode("OPPONENT_ONLY"));
+    await assert.rejects(f.service.respondClock(c,id,approve),isCode("NOT_SEATED"));
+    await assert.rejects(f.service.setClock(b,id,{...offer,requestId:rid()}),isCode("PROPOSAL_PENDING"));
+    v=await f.service.action(a,id,{requestId:rid(),revision:v.revision,action:{type:"discard",cardIds:v.legalCardIds.slice(0,2)}});
+    v=await f.service.respondClock(b,id,approve);
+    assert.equal(v.clockProposal,null);
+    assert.deepEqual(v.turnClock,offer.settings);
+    assert.deepEqual(v.turnDeadlines,{opp: Date.parse(v.updatedAt)+30000});
+    assert.equal((await f.service.respondClock(b,id,approve)).revision,v.revision);
+    const discardOffer={requestId:rid(),settings:{seconds:0,bell:false}};
+    const toCancel=await f.service.setClock(b,id,discardOffer);
+    await assert.rejects(f.service.respondClock(a,id,{requestId:rid(),proposalId,accept:true}),isCode("PROPOSAL_EXPIRED"));
+    await f.service.respondClock(b,id,{requestId:rid(),proposalId:toCancel.clockProposal!.id,accept:false});
+    const newer={...discardOffer,requestId:rid()};
+    const toDecline=await f.service.setClock(a,id,newer);
+    v=await f.service.respondClock(b,id,{requestId:rid(),proposalId:toDecline.clockProposal!.id,accept:false});
+    assert.equal(v.clockProposal,null);
+    assert.deepEqual(v.turnClock,offer.settings);
+  });
 
   test(`${label}: match archives and club styles follow the signed-in member's current tier`, async (t) => {
     const f = await fixture(t, 2),
@@ -82,6 +410,16 @@ export function registerConformance(
       (await f.service.updateMe(a, { settings: { felt: "spruce" } })).settings.felt,
       "spruce",
     );
+    for (const tier of ["free", "club", "plus"] as const) {
+      await testTier(f, a, tier);
+      await assert.rejects(f.service.updateMe(a, { settings: { felt: "midnight" } }), isCode("CLUB_STYLE_REQUIRED"));
+    }
+    await testTier(f, a, "pro");
+    for (const felt of ["midnight", "prairie", "celadon"] as const) {
+      assert.equal((await f.service.updateMe(a, { settings: { felt } })).settings.felt, felt);
+    }
+    await testTier(f, a, "club");
+    assert.equal((await f.service.me(a)).settings.felt, "green");
     const completedAt = "2026-11-21T10:00:00.000Z";
     await f.store.transact(async (tx) => {
       for (let i = 0; i < 102; i++) {
@@ -108,16 +446,20 @@ export function registerConformance(
     assert.equal(second.history.length, 50);
     assert.equal(last.history.length, 2);
     assert.equal(last.nextCursor, null);
+    assert.equal((await f.service.matchDetail(a, last.history[0].id)).id, last.history[0].id);
     assert.equal(
       new Set([...first.history, ...second.history, ...last.history].map((r) => r.id)).size,
       102,
     );
     await testTier(f, b, "pro");
     await assert.rejects(f.service.history(b, first.nextCursor), isCode("INVALID_CURSOR"));
+    await assert.rejects(f.service.matchDetail(b, first.history[0].id), isCode("NOT_FOUND"));
     await testTier(f, a, "free");
     assert.equal((await f.service.me(a)).settings.felt, "green");
     assert.equal((await f.service.history(a)).nextCursor, null);
     await assert.rejects(f.service.history(a, first.nextCursor), isCode("CLUB_HISTORY_REQUIRED"));
+    assert.equal((await f.service.matchDetail(a, first.history[49].id)).id, first.history[49].id);
+    await assert.rejects(f.service.matchDetail(a, second.history[0].id), isCode("CLUB_HISTORY_REQUIRED"));
   });
 
   test(`${label}: coaching checks membership, seating, tournament exclusion and turn before charging`, async (t) => {
@@ -383,6 +725,48 @@ export function registerConformance(
     await assert.rejects(f.service.coaching.notebook(a), isCode("MEMBERSHIP_INACTIVE"));
   });
 
+  test(`${label}: daily discard accepts the first valid throw once per member and UTC day`, async t => {
+    const f = await fixture(t, 2), [a, b] = f.ids;
+    const start = await f.service.coaching.dailyStatus(a);
+    assert.deepEqual(start, { day: "2026-11-20", cardIds: null });
+    const hand = dailyDeal(start.day).cards.map(c => c.id);
+    const attempts = [hand.slice(0,2), hand.slice(2,4)];
+    await assert.rejects(f.service.coaching.submitDaily(a, { day:start.day, cardIds:[hand[0],hand[0]] }), isCode("INVALID_INPUT"));
+    const answers = await Promise.all(attempts.map(cardIds => f.service.coaching.submitDaily(a, { day:start.day, cardIds })));
+    assert.deepEqual(answers[0],answers[1]);
+    assert.deepEqual(await f.service.coaching.dailyStatus(a),answers[0]);
+    assert.equal((await f.service.coaching.dailyStatus(b)).cardIds,null);
+    assert.equal((await f.service.me(a)).stats.played,0);
+    f.advance(86_400_000);
+    assert.deepEqual(await f.service.coaching.dailyStatus(a),{day:"2026-11-21",cardIds:null});
+    await assert.rejects(f.service.coaching.submitDaily(a,{day:start.day,cardIds:attempts[0]}),isCode("DAILY_CHANGED"));
+  });
+
+  test(`${label}: archive discard review accepts only own finished casual hands for Pro`, async t => {
+    const f=await fixture(t,3), [a,b,viewer]=f.ids, id=await activeTable(f);
+    await testTier(f,a,"pro");
+    await testTier(f,viewer,"pro");
+    const table=await f.service.table(a,id), recordId=id+"_"+table.gameNo+"_"+a;
+    await assert.rejects(f.service.coaching.discardReview(a,recordId,1),isCode("NOT_FOUND"));
+    const chosen=table.game!.ownHand.slice(0,2).map(c=>c.id);
+    await f.service.action(a,id,{requestId:rid(),revision:table.revision,action:{type:"discard",cardIds:chosen}});
+    const turn=await f.service.table(b,id);
+    await f.service.leave(b,id,{requestId:rid(),revision:turn.revision});
+    assert.equal((await f.service.matchDetail(a,recordId)).canReviewDiscards,true);
+    const review=await f.service.coaching.discardReview(a,recordId,1);
+    assert.deepEqual(review.chosen.cards.map(c=>c.id).sort(),[...chosen].sort());
+    assert.equal((await f.service.coaching.usage(a)).used,0);
+    await assert.rejects(f.service.coaching.discardReview(viewer,recordId,1),isCode("NOT_FOUND"));
+    await assert.rejects(f.service.coaching.discardReview(b,recordId,1),isCode("NOTEBOOK_MEMBERSHIP_REQUIRED"));
+    await assert.rejects(f.service.coaching.discardReview(a,recordId,99),isCode("REVIEW_UNAVAILABLE"));
+    await f.store.transact(async tx=>{
+      const current=(await tx.get<TableDoc>("tables",id))!;
+      tx.set("tables",id,{...current,rules:DEFAULT_TOURNAMENT_RULES});
+    });
+    assert.equal((await f.service.matchDetail(a,recordId)).canReviewDiscards,undefined);
+    await assert.rejects(f.service.coaching.discardReview(a,recordId,1),isCode("COACH_CASUAL_ONLY"));
+  });
+
   test(`${label}: saved casual review records accepted own decisions across opponent revisions and rematches`, async (t) => {
     const f = await fixture(t, 3),
       [a, b, spectator] = f.ids,
@@ -532,6 +916,70 @@ export function registerConformance(
     assert.equal((await f.service.searchMembers(a, reserved))[0].id, b);
   });
 
+  test(`${label}: handles are claimed atomically, names are optional, and sign-in defaults stay private`, async (t) => {
+    const f = await fixture(t, 2), [a, b] = f.ids;
+    const raw = await f.service.provision({ subject: `auth0|${rid()}`, name: "private@example.test" });
+    assert.equal((await f.store.get<MemberDoc>("members", raw))!.displayName, "Club member");
+    assert(!JSON.stringify((await f.service.memberProfile(a, raw)).member).includes("private@example.test"));
+    assert.deepEqual(await f.service.handleAvailability(a, "Same_Handle"), { available: true });
+    const claims = await Promise.allSettled([
+      f.service.updateMe(a, { handle: "Same_Handle" }), f.service.updateMe(b, { handle: "same_handle" }),
+    ]);
+    assert.equal(claims.filter(result => result.status === "fulfilled").length, 1);
+    assert(claims.some(result => result.status === "rejected" && isCode("HANDLE_TAKEN")(result.reason)));
+    const winner = claims[0].status === "fulfilled" ? a : b, loser = winner === a ? b : a;
+    assert.deepEqual(await f.service.handleAvailability(loser, "SAME_HANDLE"), { available: false });
+    assert.deepEqual(await f.service.handleAvailability(winner, "same_handle"), { available: true });
+    const claimed = await f.service.me(winner);
+    assert.equal(claimed.needsHandle, false);
+    assert.equal(claimed.member.displayName, "@same_handle");
+    assert.equal(claimed.fullName, "");
+    assert.equal((await f.service.updateMe(winner, { fullName: "Ana Silva" })).member.displayName, "Ana Silva");
+    assert.equal((await f.service.updateMe(winner, { fullName: "  ", handle: "New_Peg" })).member.displayName, "@new_peg");
+    assert.equal((await f.service.updateMe(loser, { handle: "same_handle" })).member.displayName, "@same_handle");
+    const denied = await f.service.me(winner);
+    await assert.rejects(f.service.updateMe(winner, { fullName: "Wrong", handle: "same_handle" }), isCode("HANDLE_TAKEN"));
+    assert.deepEqual(await f.service.me(winner), denied);
+    const tableId = await activeTable(f);
+    assert.equal((await f.service.table(winner, tableId)).players[claimed.member.id === a ? "you" : "opp"]?.displayName, "@new_peg");
+    assert.deepEqual(Object.values((await f.store.get<TableDoc>("tables", tableId))!.game!.names).sort(), ["@new_peg", "@same_handle"]);
+    const renamed = await f.service.updateMe(winner, { displayName: "B", handle: "new_peg" });
+    assert.equal(renamed.fullName, "B");
+    const snapshot = await f.service.table(winner, tableId);
+    assert(!JSON.stringify(snapshot).includes("@new_peg cut"));
+    assert(!snapshot.game!.events.some(event => event.label.includes("@new_peg")));
+  });
+
+  test(`${label}: existing chosen handles and edited names survive setup while provider defaults stay private`, async (t) => {
+    const f = await fixture(t, 0);
+    const cases = [
+      { subject: "dev:original_login", name: "original_login", previous: "original_login", expected: "", customHandle: false },
+      { subject: "dev:local_alias", name: "local_alias", previous: "Pat Jones", expected: "Pat Jones", customHandle: false },
+      { subject: "auth0|1234", name: "Private Provider Name", previous: "Private Provider Name", expected: "", customHandle: true },
+      { subject: "auth0|5678", name: "Provider Name", previous: "Club Captain", expected: "Club Captain", customHandle: true },
+      { subject: "auth0|9012", name: undefined, previous: "private@example.test", expected: "", customHandle: true },
+    ];
+    for (const [i, c] of cases.entries()) {
+      const id = await f.service.provision(c);
+      const handle = c.customHandle ? `club_${i}` : `player_${id.slice(2, 14)}`;
+      await f.store.transact(async tx => {
+        const doc = (await tx.get<MemberDoc>("members", id))!;
+        delete doc.fullName;
+        delete doc.handleChosen;
+        tx.set("members", id, { ...doc, handle, displayName: c.previous });
+        tx.set("handles", handle, { memberId: id });
+      });
+      await f.service.provision(c);
+      const current = await f.service.me(id);
+      assert.equal(current.needsHandle, !c.customHandle);
+      assert.equal(current.member.handle, handle);
+      assert.equal(current.fullName, c.expected);
+      assert.equal(current.member.displayName, c.expected || `@${handle}`);
+      // Deliberately retaining one's old generated handle completes setup as well.
+      if (!c.customHandle) assert.equal((await f.service.updateMe(id, { handle })).needsHandle, false);
+    }
+  });
+
   test(`${label}: guided hints default on, upgrade older members and persist explicit choices`, async (t) => {
     const f = await fixture(t, 1),
       [id] = f.ids;
@@ -559,6 +1007,51 @@ export function registerConformance(
     assert.equal((await f.store.get<MemberDoc>("members", id))!.settings.hints, false);
   });
 
+  test(`${label}: one-step friend invitations create one private table and roll back a failed invitation`, async t => {
+    const f = await fixture(t, 3);
+    const [host, guest, other] = f.ids;
+    const input: CreateTableInput = {
+      name: "", target: 121, visibility: "private", spectators: false, requestId: rid(), inviteeId: guest,
+    };
+    const [first, repeat] = await Promise.all([f.service.createTable(host, input), f.service.createTable(host, input)]);
+    assert.equal(first.id, repeat.id);
+    assert.equal(first.visibility, "private");
+    assert.deepEqual(first.pendingInviteeIds, [guest]);
+    assert.equal((await f.service.table(guest, first.id)).pendingInviteeIds, undefined);
+    assert.deepEqual((await f.service.social(guest)).invites.map(i => i.tableId), [first.id]);
+    await assert.rejects(f.service.createTable(host, { ...input, inviteeId: other }), isCode("IDEMPOTENCY_CONFLICT"));
+    await f.service.block(other, host, true);
+    await assert.rejects(f.service.createTable(host, { ...input, inviteeId: other, requestId: rid() }), isCode("UNAVAILABLE"));
+    assert.equal((await f.store.list("tables")).length, 1);
+    assert.equal((await f.store.list("invites")).length, 1);
+
+    f.advance();
+    const fresh = await f.service.createTable(host, { ...input, requestId: rid() });
+    assert.notEqual(fresh.id, first.id);
+    assert.equal((await f.service.createTable(host, input)).status, "closed", "A delayed retry must not reopen the old table.");
+    assert.deepEqual((await f.service.tables(host, "mine")).map(table => table.id), [fresh.id]);
+    const offers = (await f.service.social(guest)).invites;
+    assert.deepEqual(offers.map(i => i.tableId), [fresh.id]);
+    const joined = await f.service.respondInvite(guest, offers[0].id, true);
+    assert.equal(joined?.id, fresh.id);
+    assert.equal(joined?.seat, "opp");
+  });
+
+  test(`${label}: one-step friend invitations can replace a reservation at the active table limit`, async t => {
+    const f = await fixture(t, 3);
+    const [host, guest, other] = f.ids;
+    const input: CreateTableInput = { name: "", target: 121, visibility: "private", spectators: false };
+    for (let i = 0; i < 9; i++) await f.service.createTable(host, input);
+    const first = await f.service.createTable(host, { ...input, requestId: rid(), inviteeId: guest });
+    f.advance(61_000);
+    await assert.rejects(f.service.createTable(host, { ...input, requestId: rid(), inviteeId: other }), isCode("TABLE_LIMIT"));
+    assert.equal((await f.service.social(other)).invites.length, 0);
+    const fresh = await f.service.createTable(host, { ...input, requestId: rid(), inviteeId: guest });
+    assert.equal((await f.service.table(host, first.id)).status, "closed");
+    assert.deepEqual((await f.service.social(guest)).invites.map(i => i.tableId), [fresh.id]);
+    assert.equal((await f.service.tables(host, "mine")).length, 10);
+  });
+
   test(`${label}: table creation retries are normalized, concurrent, actor-scoped and charged once`, async (t) => {
     const f = await fixture(t, 2),
       [host, guest] = f.ids;
@@ -577,6 +1070,9 @@ export function registerConformance(
     assert.equal(new Set(created.map((value) => value.id)).size, 1);
     assert.equal((await f.store.list("tables")).length, 1);
     assert.equal(created[0].name, "One evening");
+    assert.equal(created[0].autoGo, true);
+    assert.equal((await f.service.createTable(host, { ...input, autoGo: false })).id, created[0].id);
+    await assert.rejects(f.service.createTable(host, { ...input, autoGo: "false" } as any), isCode("INVALID_INPUT"));
     assert(!Object.hasOwn(created[0], "creationFingerprint"));
     await assert.rejects(
       f.service.createTable(host, { ...input, target: 121 }),
@@ -728,6 +1224,392 @@ export function registerConformance(
     );
   });
 
+  test(`${label}: old creation receipts still match when a Go preference is present or omitted`, async t => {
+    const f = await fixture(t, 1), [host] = f.ids;
+    const input = { name: "Saturday", size: 4, target: 61, visibility: "public", spectators: true, requestId: rid() } as const;
+    const table = await f.service.createTable(host, input);
+    const event = await f.service.tournaments.create(host, input);
+    await f.store.transact(async tx => {
+      const oldTable = (await tx.get<TableDoc>("tables", table.id))!;
+      const oldEvent = (await tx.get<TournamentDoc>("tournaments", event.id))!;
+      delete oldTable.autoGo;
+      delete oldEvent.autoGo;
+      oldTable.creationFingerprint = hash(JSON.stringify({ name: input.name, target: 61, visibility: "public", spectators: true }));
+      oldEvent.creationFingerprint = hash(JSON.stringify({ name: input.name, size: 4, target: 61, visibility: "public", spectators: true, entryFee: 0, rules: DEFAULT_TOURNAMENT_RULES }));
+      tx.set("tables", table.id, oldTable);
+      tx.set("tournaments", event.id, oldEvent);
+    });
+    for (const retry of [input, { ...input, autoGo: false }, { ...input, autoGo: true }]) {
+      assert.equal((await f.service.createTable(host, retry)).autoGo, true);
+      assert.equal((await f.service.tournaments.create(host, retry)).autoGo, true);
+    }
+    // The oldest events were created before either scoring rules or elimination choices existed.
+    await f.store.transact(async tx => {
+      const old = (await tx.get<TournamentDoc>("tournaments", event.id))!;
+      delete old.rules;
+      delete old.elimination;
+      old.creationFingerprint = hash(JSON.stringify({ name: input.name, size: 4, target: 61, visibility: "public", spectators: true, entryFee: 0 }));
+      tx.set("tournaments", event.id, old);
+    });
+    const edited = await f.service.tournaments.setRules(host, event.id, {
+      revision: event.revision, autoGo: true, rules: { muggins: false, manualPegging: false, manualCounting: false }
+    });
+    const replay = await f.service.tournaments.create(host, { ...input, elimination: "single" });
+    assert.equal(replay.id, event.id);
+    assert.equal(replay.elimination, "single");
+    assert.deepEqual(replay.rules, edited.rules);
+    await assert.rejects(f.service.tournaments.create(host, { ...input, elimination: "double" }), isCode("IDEMPOTENCY_CONFLICT"));
+  });
+
+  test(`${label}: waiting table hosts can revise rules until a second seat joins`, async t => {
+    const f = await fixture(t, 3), [host, guest, observer] = f.ids;
+    const options = { name: "Evening table", target: 61, visibility: "public", spectators: true, requestId: rid() } as const;
+    const table = await f.service.createTable(host, options);
+    const edit = { requestId: rid(), revision: table.revision, autoGo: false, rules: { ...DEFAULT_TOURNAMENT_RULES, manualCounting: false } };
+    await assert.rejects(f.service.setRules(observer, table.id, edit), isCode("HOST_ONLY"));
+    const changed = await f.service.setRules(host, table.id, edit);
+    assert.equal(changed.autoGo, true);
+    assert.deepEqual(changed.rules, edit.rules);
+    assert.equal((await f.service.setRules(host, table.id, edit)).revision, changed.revision);
+    assert.equal((await f.service.setRules(host, table.id, { ...edit, autoGo: true })).revision, changed.revision);
+    await assert.rejects(f.service.setRules(host, table.id, { ...edit, rules: null }), isCode("IDEMPOTENCY_CONFLICT"));
+    // A retry from an upgraded client must match an older receipt written with autoGo:false.
+    await f.store.transact(async tx => {
+      const doc = (await tx.get<TableDoc>("tables", table.id))!;
+      doc.processed[edit.requestId].fingerprint = hash(JSON.stringify({ type: "set-rules", autoGo: false, rules: changed.rules }));
+      tx.set("tables", table.id, doc);
+    });
+    const { autoGo: _legacyGo, ...currentEdit } = edit;
+    assert.equal((await f.service.setRules(host, table.id, currentEdit)).revision, changed.revision);
+    await assert.rejects(f.service.setRules(host, table.id, { ...edit, requestId: rid(), rules: null }), isCode("REVISION_CONFLICT"));
+    const joined = await f.service.join(guest, table.id, { requestId: rid(), revision: changed.revision });
+    const stored = (await f.store.get<TableDoc>("tables", table.id))!;
+    assert.equal(stored.game!.autoGo, true);
+    assert.deepEqual(stored.game!.rules, edit.rules);
+    await assert.rejects(f.service.setRules(host, table.id, { ...edit, revision: joined.revision, requestId: rid() }), isCode("RULES_LOCKED"));
+    assert.equal((await f.service.setRules(host, table.id, edit)).revision, joined.revision);
+    assert.equal((await f.service.createTable(host, options)).id, table.id);
+    const quick = await f.service.quickMatch(observer, { requestId: rid() });
+    await assert.rejects(f.service.setRules(observer, quick.id, { ...edit, requestId: rid(), revision: quick.revision }), isCode("RULES_LOCKED"));
+  });
+
+  test(`${label}: levels backfill completed records, ignore forfeits and guard cosmetic board rewards`, async t => {
+    const f = await fixture(t), [actor, opponent] = f.ids;
+    const tableId = await activeTable(f);
+    await f.service.leave(actor, tableId, { requestId: rid() });
+    assert.equal((await f.service.me(actor)).careerXp, 0);
+    assert.equal((await f.service.me(opponent)).careerXp, 0);
+    await assert.rejects(f.service.updateMe(actor, { careerXp: 1000, settings: { boardFinish: "honey" } }), isCode("BOARD_LEVEL_REQUIRED"));
+    const subject = await f.store.transact(async tx => {
+      const member = (await tx.get<MemberDoc>("members", actor))!;
+      delete member.careerXp;
+      // Old counters include the forfeited match, bot drills and invitations create no records.
+      member.stats.played = 3;
+      const record = (await tx.list<import("../../server/model").RecordDoc>("matchRecords", { filters: [{ field: "memberId", op: "==", value: actor }] }))[0];
+      for (const number of [2, 3]) {
+        const id = tableId + "_" + number + "_" + actor;
+        tx.set("matchRecords", id, { ...record, id, gameNo: number, reason: "completed", you: 31, them: 61 });
+      }
+      tx.set("members", actor, member);
+      return member.authSubject;
+    });
+    await Promise.all([f.service.provision({ subject }), f.service.provision({ subject })]);
+    const result = await f.service.updateMe(actor, { settings: { boardFinish: "honey" } });
+    assert.equal(result.careerXp, 50);
+    assert.equal(result.member.level, 2);
+    assert.equal(result.member.skill?.status, "unrated");
+    assert.equal(result.settings.boardFinish, "honey");
+    assert.equal(result.membership.tier, "free");
+    const publicProfile = await f.service.memberProfile(opponent, actor);
+    assert.equal(publicProfile.member.level, 2);
+    assert.equal("careerXp" in publicProfile.member, false);
+    await assert.rejects(f.service.updateMe(actor, { settings: { boardFinish: "mahogany" } }), isCode("BOARD_LEVEL_REQUIRED"));
+
+    // The previous release already credited completions but had no best-hand field.
+    await f.store.transact(async tx => {
+      const member = (await tx.get<MemberDoc>("members", actor))!;
+      delete member.bestHand;
+      const id = tableId + "_2_" + actor;
+      const record = (await tx.get<import("../../server/model").RecordDoc>("matchRecords", id))!;
+      const deck = newDeck(), get = (id: string) => deck.find(card => card.id === id)!;
+      record.scorecard![0].cards = { starter: get("5D"), plays: [],
+        shown: [{ owner: "you", isCrib: false, cards: ["5S", "5H", "5C", "11D"].map(get) }] };
+      tx.set("members", actor, member);
+      tx.set("matchRecords", id, record);
+    });
+    await Promise.all([f.service.provision({ subject }), f.service.provision({ subject })]);
+    const migrated = await f.service.me(actor);
+    assert.equal(migrated.careerXp, 60);
+    assert.equal(migrated.bestHand?.points, 29);
+  });
+
+  test(`${label}: counted hands award only their owner, once, without exposing manual answers or importing practice XP`, async t => {
+    const f = await fixture(t, 3), [host, guest, watcher] = f.ids;
+    const id = await activeTable(f);
+    const deck = newDeck(), card = (id: string) => deck.find(c => c.id === id)!;
+    const cards = ["5S", "5H", "5C", "11D"].map(card), starter = card("5D");
+    const revision = await f.store.transact(async tx => {
+      const table = (await tx.get<TableDoc>("tables", id))!, game = table.game!;
+      table.rules = game.rules = DEFAULT_TOURNAMENT_RULES;
+      game.phase = "show";
+      game.dealer = "you";
+      game.starter = starter;
+      game.hands.you = cards;
+      game.pegs.you = { a: 59, b: 60 };
+      game.show = { index: 0, steps: [
+        { owner: "opp", isCrib: false, cards: game.hands.opp.slice(0, 4), score: { total: 0, items: [] } },
+        { owner: "you", isCrib: false, cards, score: scoreHand(cards, starter) },
+      ] };
+      table.acknowledged = ["opp"];
+      tx.set("tables", id, table);
+      return table.revision;
+    });
+    // An old client parked on the first count cannot consent to a deal the players haven't reviewed.
+    const stale = { revision, requestId: rid(), action: { type: "continue" as const } };
+    await assert.rejects(f.service.action(host, id, stale), isCode("INVALID_MOVE"));
+    const [exposed, resumed] = await Promise.all([f.service.table(host, id), f.service.table(guest, id)]);
+    assert.equal(exposed.revision, resumed.revision);
+    assert.deepEqual(exposed.acknowledged, []);
+    assert.deepEqual(exposed.game!.show!.review?.map(step => step.owner), ["opp"]);
+    await assert.rejects(f.service.action(host, id, stale), isCode("REVISION_CONFLICT"));
+    assert.equal(exposed.game!.pendingCount?.stage, "declare");
+    assert.equal(exposed.matchCareer, undefined);
+    assert.deepEqual((await f.service.me(host)).bestHand, null);
+    assert.equal((await f.service.updateMe(host, { bestHand: { points: 29 }, practiceXp: 10000, careerXp: 10000 })).careerXp, 0);
+    const declare = { revision: exposed.revision, requestId: rid(), action: { type: "declare-count", points: 29 } } as const;
+    await Promise.all([f.service.action(host, id, declare), f.service.action(host, id, declare)]);
+    const owner = await f.service.me(host);
+    const [winningView, losingView, spectator] = await Promise.all([host, guest, watcher].map(actor => f.service.table(actor, id)));
+    assert.deepEqual(winningView.matchCareer, { bestHand: { points: 29, cards, starter }, goodHands: 0, greatHands: 1,
+      handXp: 10, completionXp: 25, totalXp: 35 });
+    assert.deepEqual(losingView.matchCareer, { bestHand: null, goodHands: 0, greatHands: 0, handXp: 0, completionXp: 25, totalXp: 25 });
+    assert.equal(spectator.matchCareer, undefined);
+    assert.equal(owner.careerXp, 35); // 10 for the 29 hand plus 25 for finishing, even though the last peg moved one hole.
+    assert.deepEqual(owner.bestHand, { points: 29, cards, starter });
+    assert.equal((await f.service.me(guest)).careerXp, 25);
+    assert.equal((await f.service.me(watcher)).careerXp, 0);
+    assert.equal(JSON.stringify(await f.service.memberProfile(guest, host)).includes('"bestHand"'), false);
+  });
+
+  test(`${label}: concurrent reconnects resolve an old forced Go, transfer its clock and settle a winning Go once`, async t => {
+    const f = await fixture(t, 3), [host, guest, watcher] = f.ids;
+    const deck = newDeck();
+    const card = (id: string) => deck.find(c => c.id === id)!;
+    for (const winning of [false, true]) {
+      const id = await activeTable(f);
+      const priorRevision = await f.store.transact(async tx => {
+        const table = (await tx.get<TableDoc>("tables", id))!;
+        const game = table.game!;
+        table.autoGo = false;
+        delete game.autoGo;
+        table.turnClock = { seconds: 30, bell: true };
+        table.turnDeadlines = { you: 1 };
+        game.phase = "pegging";
+        game.peg.sequence = [{ by: "opp", card: card("10D") }, { by: "you", card: card("10S") }, { by: "opp", card: card("10H") }];
+        game.peg.count = 30;
+        game.peg.lastBy = "opp";
+        game.peg.turn = "you";
+        game.peg.remaining = { you: [card("9D")], opp: [card(winning ? "8C" : "1C")] };
+        if (winning) game.pegs.opp = { a: 60, b: 59 };
+        tx.set("tables", id, table);
+        return table.revision;
+      });
+      const [near, far, publicView] = await Promise.all([host, guest, watcher].map(actor => f.service.table(actor, id)));
+      for (const view of [near, far, publicView]) {
+        assert.equal(view.revision, priorRevision + 1);
+        assert.equal(view.autoGo, true);
+        assert(!view.availableActions.includes("go"));
+        assert.equal(view.game!.events.filter(e => e.kind === "say-go" && e.player === "you").length, 1);
+      }
+      assert.deepEqual(publicView.game!.ownHand, []);
+      if (winning) {
+        assert.equal(far.game!.winner, "opp");
+        assert.equal(far.status, "finished");
+        assert.equal(far.scores.opp, 61);
+        assert.deepEqual(far.turnDeadlines, {});
+        assert.equal((await f.service.me(guest)).stats.won, 1);
+        assert.deepEqual(await Promise.all([host, guest, watcher].map(async member => (await f.service.me(member)).careerXp)), [25, 25, 0]);
+        assert.equal((await f.service.history(guest)).history.length, 1);
+      } else {
+        assert.equal(far.game!.turn, "opp");
+        assert.deepEqual(far.legalCardIds, ["1C"]);
+        assert.ok(far.turnDeadlines);
+        assert.equal(far.turnDeadlines.you, undefined);
+        assert.ok(far.turnDeadlines.opp! > 1);
+      }
+      f.advance();
+      const resumed = await f.service.table(host, id);
+      assert.equal(resumed.revision, near.revision);
+      assert.deepEqual(resumed.turnDeadlines, near.turnDeadlines);
+    }
+  });
+
+  test(`${label}: automatic tournament counting completes a hand without Go or score declarations`, async t => {
+    const f = await fixture(t, 3), [host, guest, watcher] = f.ids;
+    const table = await f.service.createTable(host, { name: "Saturday pairs", target: 121, visibility: "public", spectators: true,
+      rules: { ...DEFAULT_TOURNAMENT_RULES, manualCounting: false } });
+    await f.service.join(guest, table.id, { requestId: rid() });
+    const act = async (actor: string, action: TableAction) => {
+      f.advance();
+      const view = await f.service.table(actor, table.id);
+      return f.service.action(actor, table.id, { requestId: rid(), revision: view.revision, action });
+    };
+    for (const actor of [host, guest]) {
+      const view = await f.service.table(actor, table.id);
+      await act(actor, { type: "discard", cardIds: view.game!.ownHand.slice(0, 2).map(card => card.id) });
+    }
+    let view = await f.service.table(host, table.id);
+    for (let i = 0; i < 8; i++) {
+      assert.equal(view.game!.phase, "pegging");
+      assert.equal(view.game!.pendingCount, null);
+      const actor = view.game!.turn === "you" ? host : guest;
+      const hand = await f.service.table(actor, table.id);
+      assert.ok(hand.legalCardIds.length);
+      assert.deepEqual((await f.service.table(watcher, table.id)).game!.ownHand, []);
+      view = await act(actor, { type: "play", cardId: hand.legalCardIds[0] });
+    }
+    assert.equal(view.game!.phase, "show");
+    assert.equal(view.game!.pendingCount, null);
+    const review = view.game!.show!.review!;
+    assert.equal(review.length, 3);
+    assert.deepEqual(review.map(step => step.isCrib), [false, false, true]);
+    for (const step of review)
+      assert.deepEqual(step.score, scoreHand(step.cards, view.game!.starter!, step.isCrib));
+    const [hostProgress, guestProgress] = await Promise.all([host, guest].map(actor => f.service.me(actor)));
+    for (const step of review.slice(0, 2)) {
+      const progress = step.owner === "you" ? hostProgress : guestProgress;
+      assert.equal(progress.bestHand?.points, step.score.total);
+      assert.deepEqual(progress.bestHand?.cards, step.cards);
+    }
+    assert.deepEqual((await f.service.table(watcher, table.id)).game!.show!.review, review);
+    const ready = await act(host, { type: "continue" });
+    assert.deepEqual(ready.game!.show!.review, review);
+    view = await act(guest, { type: "continue" });
+    assert.equal(view.game!.phase, "discard");
+    assert.deepEqual((await f.service.me(host)).bestHand, hostProgress.bestHand);
+    assert.deepEqual((await f.service.me(guest)).bestHand, guestProgress.bestHand);
+  });
+
+  test(`${label}: custom tournament counts are private, seat-bound, and recoverable across reconnects`, async (t) => {
+    const f = await fixture(t, 3), [host, guest, watcher] = f.ids;
+    const input: CreateTableInput = {
+      name: "Counting room", target: 61, visibility: "public", spectators: true,
+      rules: DEFAULT_TOURNAMENT_RULES, requestId: rid(),
+    };
+    for (const rules of [null, {}, { muggins: "yes", manualPegging: false }, { ...input.rules, manualCounting: "false" }, { ...input.rules, extra: true }])
+      await assert.rejects(f.service.createTable(host, { ...input, rules } as any), isCode("INVALID_INPUT"));
+    const table = await f.service.createTable(host, input);
+    assert.deepEqual(table.rules, input.rules);
+    assert.equal(table.tournamentId, null);
+    assert.equal((await f.service.createTable(host, input)).id, table.id);
+    await assert.rejects(f.service.createTable(host, { ...input, rules: undefined }), isCode("IDEMPOTENCY_CONFLICT"));
+    await f.service.join(guest, table.id, { requestId: rid(), revision: table.revision });
+    await assert.rejects(
+      f.service.coaching.advise(host, table.id, { requestId: rid(), revision: table.revision + 1 }),
+      isCode("COACH_TOURNAMENT_DISABLED"),
+    );
+    // Give both seats a pair so the first show always has a real missed-point opportunity.
+    await f.store.transact(async (tx) => {
+      const doc = (await tx.get<TableDoc>("tables", table.id))!;
+      const deck = newDeck(), you = ["5S", "5H", "10H", "13D", "1S", "2S"],
+        opp = ["7C", "7H", "8C", "8D", "3S", "4S"];
+      doc.game!.hands = { you: deck.filter(c => you.includes(c.id)), opp: deck.filter(c => opp.includes(c.id)) };
+      doc.game!.deck = deck.filter(c => !you.includes(c.id) && !opp.includes(c.id));
+      tx.set("tables", table.id, doc);
+    });
+    const act = async (actor: string, action: TableAction) => {
+      f.advance();
+      const { revision } = await f.service.table(actor, table.id);
+      return f.service.action(actor, table.id, { requestId: rid(), revision, action });
+    };
+    await act(host, { type: "discard", cardIds: ["1S", "2S"] });
+    let latest = await act(guest, { type: "discard", cardIds: ["3S", "4S"] });
+    let manualPlays = 0;
+    for (let i = 0; latest.game!.phase === "pegging" && i < 60; i++) {
+      const game = latest.game!, actor = game.turn === "you" ? host : guest;
+      const view = await f.service.table(actor, table.id);
+      if (game.pendingCount) {
+        assert.deepEqual(Object.keys(game.pendingCount).sort(), ["declared", "owner", "source", "stage"]);
+        const declaration = game.pendingCount.stage === "declare";
+        if (declaration && game.pendingCount.source === "play") manualPlays++;
+        latest = await act(actor, { type: declaration ? "declare-count" : "claim-muggins", points: 0 });
+      } else {
+        assert(!view.availableActions.includes("go"));
+        assert(view.legalCardIds.length);
+        latest = await act(actor, { type: "play", cardId: view.legalCardIds[0] });
+      }
+    }
+    assert.equal(manualPlays, 8);
+    assert.equal(latest.game!.phase, "show");
+    const first = latest.game!.show!.step;
+    const priorReceipt = latest.game!.lastCount;
+    assert(priorReceipt, "completed pegging has a public count receipt");
+    const owner = first.owner === "you" ? host : guest, opponent = owner === host ? guest : host;
+    const total = scoreHand(first.cards, latest.game!.starter!).total;
+    assert(total >= 2);
+    assert.equal(first.score, null);
+    assert.deepEqual(latest.game!.show!.review, []);
+    assert.equal((await f.service.table(watcher, table.id)).game!.show!.step.score, null);
+    await assert.rejects(act(opponent, { type: "continue" }), isCode("INVALID_MOVE"));
+    await assert.rejects(act(opponent, { type: "declare-count", points: 0 }), isCode("INVALID_MOVE"));
+    await assert.rejects(act(owner, { type: "declare-count", points: 30 }), isCode("INVALID_MOVE"));
+    const declared = await act(owner, { type: "declare-count", points: total - 2 });
+    const review = await new GameService(f.store).table(opponent, table.id);
+    assert.deepEqual(review.game!.lastCount, priorReceipt, "the current hand has no receipt during review");
+    assert.equal(review.game!.show!.step.score, null);
+    assert.deepEqual(review.game!.pendingCount, { owner: first.owner, stage: "muggins", source: "hand", declared: total - 2 });
+    assert(review.availableActions.includes("claim-muggins"));
+    await assert.rejects(act(watcher, { type: "claim-muggins", points: 2 }), isCode("NOT_SEATED"));
+    await assert.rejects(act(owner, { type: "claim-muggins", points: 2 }), isCode("INVALID_MOVE"));
+    const claim = { requestId: rid(), revision: declared.revision, action: { type: "claim-muggins" as const, points: 2 } };
+    const claimed = await f.service.action(opponent, table.id, claim);
+    assert.equal(claimed.scores[claimed.seat!], declared.scores[claimed.seat!] + 2);
+    assert.equal(claimed.game!.pendingCount?.stage, "declare");
+    assert.deepEqual(claimed.game!.lastCount, {
+      owner: first.owner, source: "hand", declared: total - 2, credited: total - 2, claim: 2, claimCredit: 2,
+    });
+    assert.deepEqual((await new GameService(f.store).table(watcher, table.id)).game!.lastCount, claimed.game!.lastCount);
+    assert.equal(claimed.game!.show!.step.score, null);
+    const published = claimed.game!.show!.review!;
+    assert.equal(published.length, 1);
+    assert.equal(published[0].score.total, total);
+    assert.deepEqual(published[0].receipt, claimed.game!.lastCount);
+    assert.equal((await f.service.action(opponent, table.id, claim)).revision, claimed.revision);
+    await assert.rejects(act(opponent, claim.action), isCode("INVALID_MOVE"));
+    await assert.rejects(act(host, { type: "continue" }), isCode("INVALID_MOVE"));
+    const second = await f.service.table(guest, table.id);
+    assert.deepEqual(second.game!.lastCount, claimed.game!.lastCount);
+    assert.equal(second.game!.show!.index, 1);
+    assert.equal(second.game!.pendingCount!.owner, second.game!.dealer);
+    assert.equal(second.game!.show!.step.score, null);
+    // The other seat counts the dealer's hand. A legal overcount consumes its attempt.
+    const dealerTotal = scoreHand(second.game!.show!.step.cards, second.game!.starter!).total;
+    assert(dealerTotal < 29);
+    const overcount = await act(opponent, { type: "declare-count", points: dealerTotal + 1 });
+    assert.deepEqual(overcount.scores, second.scores);
+    assert.deepEqual(overcount.game!.lastCount, claimed.game!.lastCount);
+    await assert.rejects(act(opponent, { type: "declare-count", points: dealerTotal }), isCode("INVALID_MOVE"));
+    const recovered = await act(owner, { type: "claim-muggins", points: dealerTotal });
+    assert.deepEqual(recovered.game!.lastCount, {
+      owner: second.game!.dealer, source: "hand", declared: dealerTotal + 1, credited: 0, claim: dealerTotal, claimCredit: dealerTotal,
+    });
+    assert.equal(recovered.scores[recovered.seat!], second.scores[recovered.seat!] + dealerTotal);
+    const crib = await f.service.table(guest, table.id);
+    assert.equal(crib.game!.show!.review?.length, 2);
+    assert.deepEqual(crib.game!.show!.review![1].receipt, recovered.game!.lastCount);
+    assert.equal(crib.game!.pendingCount!.source, "crib");
+    assert.equal(crib.game!.show!.step.cards.length, 4);
+    assert.equal(crib.game!.show!.step.score, null);
+    const forfeited = await f.service.leave(host, table.id, { requestId: rid(), revision: crib.revision });
+    assert.equal(forfeited.game!.pendingCount, null);
+    assert.equal(forfeited.game!.show, null);
+    const wantRematch = await f.service.rematch(host, table.id, { requestId: rid(), revision: forfeited.revision });
+    const rematch = await f.service.rematch(guest, table.id, { requestId: rid(), revision: wantRematch.revision });
+    assert.equal(rematch.gameNo, 2);
+    assert.equal(rematch.game!.lastCount, null);
+    assert.deepEqual((await f.store.get<TableDoc>("tables", rematch.id))!.game!.rules, input.rules);
+  });
+
   test(`${label}: tournament creation retries retain identity and final state without charging twice`, async (t) => {
     const f = await fixture(t, 2),
       [host, other] = f.ids;
@@ -744,6 +1626,14 @@ export function registerConformance(
       f.service.tournaments.create(host, { ...input, name: "One club cup", entryFee: 0 }),
     ]);
     assert.equal(created[0].id, created[1].id);
+    assert.deepEqual(created[0].rules, DEFAULT_TOURNAMENT_RULES);
+    assert.equal(created[0].autoGo, true);
+    assert.equal((await f.service.tournaments.create(host, { ...input, autoGo: false })).id, created[0].id);
+    await assert.rejects(f.service.tournaments.create(host, { ...input, autoGo: null } as any), isCode("INVALID_INPUT"));
+    await assert.rejects(
+      f.service.tournaments.create(host, { ...input, rules: { muggins: false, manualPegging: true } }),
+      isCode("IDEMPOTENCY_CONFLICT"),
+    );
     assert.equal((await f.store.list("tournaments")).length, 1);
     assert(!Object.hasOwn(created[0], "creationFingerprint"));
     await assert.rejects(
@@ -785,7 +1675,8 @@ export function registerConformance(
       isCode("ORGANIZER_MEMBERSHIP_REQUIRED"),
     );
     await testTier(f, host, "club");
-    for (const time of ["invalid", "2026-02-31T20:00:00.000Z", "2026-11-20T17:00:00.000Z"])
+    for (const time of ["invalid", "2026-02-31T20:00:00.000Z", "2026-11-20T17:00:00.000Z",
+      "2026-11-20T18:13:00.000Z", "2026-11-20T18:15:01.000Z", "2026-11-20T18:15:00.025Z"])
       await assert.rejects(
         f.service.tournaments.create(host, { ...input, scheduledStartAt: time }),
         isCode("INVALID_START_TIME"),
@@ -801,6 +1692,10 @@ export function registerConformance(
       isCode("IDEMPOTENCY_CONFLICT"),
     );
     const change = { scheduledStartAt: later, scheduleRevision: 0 };
+    await assert.rejects(
+      f.service.tournaments.setSchedule(host, event.id, { ...change, scheduledStartAt: "2026-11-20T18:31:00.000Z" }),
+      isCode("INVALID_START_TIME"),
+    );
     await assert.rejects(
       f.service.tournaments.setSchedule(guests[0], event.id, change),
       isCode("FORBIDDEN"),
@@ -878,6 +1773,26 @@ export function registerConformance(
       }),
       isCode("REGISTRATION_CLOSED"),
     );
+  });
+
+  test(`${label}: a legacy off-grid start is preserved until the host reschedules`, async t => {
+    const f = await fixture(t, 1);
+    const [host] = f.ids;
+    const event = await f.service.tournaments.create(host, {
+      name: "Legacy evening", size: 4, target: 121, spectators: true, visibility: "public",
+    });
+    const legacy = "2026-11-20T19:02:00.000Z";
+    await f.store.transact(async tx => {
+      const record = (await tx.get<TournamentDoc>("tournaments", event.id))!;
+      tx.set("tournaments", event.id, { ...record, scheduledStartAt: legacy });
+    });
+    assert.equal((await f.service.tournaments.get(host, event.id)).scheduledStartAt, legacy);
+    const same = await f.service.tournaments.setSchedule(host, event.id, { scheduledStartAt: legacy, scheduleRevision: 0 });
+    assert.equal(same.scheduleRevision, 0);
+    await testTier(f, host, "club");
+    const updated = await f.service.tournaments.setSchedule(host, event.id,
+      { scheduledStartAt: "2026-11-20T19:05:00.000Z", scheduleRevision: 0 });
+    assert.equal(updated.scheduleRevision, 1);
   });
 
   test(`${label}: discovery finds older visible tables and tournaments beyond full hidden pages`, async (t) => {
@@ -1019,8 +1934,8 @@ export function registerConformance(
               g.count,
             )!.id,
           };
-        else if (view.availableActions.includes("go")) action = { type: "go" };
         else if (view.availableActions.includes("continue")) action = { type: "continue" };
+        assert(!view.availableActions.includes("go"));
         if (action)
           await f.service.action(actor, id, { requestId: rid(), revision: view.revision, action });
       }
@@ -1054,31 +1969,44 @@ export function registerConformance(
           );
           assert.equal(total, score);
         }
-        return record;
+        assert.equal(record.previewCards?.length, 3);
+        assert.ok(record.scorecard.every(hand => !hand.cards));
+        const detail = await f.service.matchDetail(actor, record.id);
+        assert.deepEqual(detail.scorecard?.[0].cards?.dealt?.slice(0, 3), record.previewCards);
+        assert.equal(detail.scorecard?.[0].cards?.plays.filter(play => play.card).length, 8);
+        assert.equal(detail.scorecard?.[0].cards?.shown.length, 3);
+        return detail;
       }),
     );
     assert.deepEqual(
       records[0].scorecard!.map((hand) => hand.you),
       records[1].scorecard!.map((hand) => hand.opp),
     );
+    const first = records[0].scorecard![0].cards!, second = records[1].scorecard![0].cards!;
+    assert.deepEqual(first.plays.map(play => play.card), second.plays.map(play => play.card));
+    assert.ok(first.plays.every((play, index) => play.by !== second.plays[index].by));
+    assert.ok(first.dealt!.every(card => !second.dealt!.some(other => other.id === card.id)));
     assert.equal(
       JSON.stringify(await f.service.memberProfile(a, b)).includes('"scorecard"'),
       false,
     );
+    assert.ok((await f.service.memberProfile(a, b)).recentMatches.every(match => !match.previewCards));
     const req = { requestId: rid(), revision: latest.revision };
     const waiting = await f.service.rematch(a, id, req);
     assert.equal(waiting.status, "finished");
     await f.service.rematch(a, id, req);
-    const next = await f.service.rematch(b, id, { requestId: rid(), revision: waiting.revision });
+    const acceptRematch = { requestId: rid(), revision: waiting.revision };
+    const next = await f.service.rematch(b, id, acceptRematch);
     assert.equal(next.status, "playing");
     assert.equal(next.gameNo, 2);
+    assert.deepEqual(await f.service.rematch(b, id, acceptRematch), next);
     assert.equal((await f.service.me(a)).stats.played, 1);
   });
 
-  test(`${label}: show acknowledgement cannot skip another player's count or reveal future crib`, async (t) => {
+  test(`${label}: the whole show opens immediately and a single ready from each player deals exactly once`, async (t) => {
     const f = await fixture(t),
       [a, b] = f.ids,
-      id = await activeTable(f);
+      id = await activeTable(f, 121);
     // Reach show through legal network-visible moves; no secret game mutation is needed.
     for (let i = 0; i < 100; i++) {
       let found = false;
@@ -1095,7 +2023,7 @@ export function registerConformance(
           action = { type: "discard", cardIds: g.ownHand.slice(0, 2).map((c) => c.id) };
         if (v.availableActions.includes("play"))
           action = { type: "play", cardId: v.legalCardIds[0] };
-        if (v.availableActions.includes("go")) action = { type: "go" };
+        assert(!v.availableActions.includes("go"));
         if (action)
           await f.service.action(actor, id, { requestId: rid(), revision: v.revision, action });
       }
@@ -1103,14 +2031,23 @@ export function registerConformance(
     }
     const before = await f.service.table(a, id);
     assert.equal(before.game!.phase, "show");
-    assert.equal(before.game!.show!.index, 0);
+    assert.equal(before.game!.show!.index, 2);
     assert(!Object.hasOwn(before.game!.show!, "steps"));
+    const review = before.game!.show!.review!;
+    assert.deepEqual(review.map(step => step.owner), [before.game!.dealer === "you" ? "opp" : "you", before.game!.dealer, before.game!.dealer]);
+    assert.deepEqual((await f.service.table(b, id)).game!.show!.review, review);
+    await assert.rejects(f.service.action(f.ids[2], id, {
+      requestId: rid(), revision: before.revision, action: { type: "continue" },
+    }), isCode("NOT_SEATED"));
     const one = await f.service.action(a, id, {
       requestId: rid(),
       revision: before.revision,
       action: { type: "continue" },
     });
-    assert.equal(one.game!.show!.index, 0);
+    assert.equal(one.game!.hand, before.game!.hand);
+    assert.deepEqual(one.acknowledged, [before.seat]);
+    assert.deepEqual(one.game!.show!.review, review);
+    assert.deepEqual((await new GameService(f.store).table(b, id)).game!.show!.review, review);
     await assert.rejects(
       f.service.action(a, id, {
         requestId: rid(),
@@ -1119,12 +2056,14 @@ export function registerConformance(
       }),
       isCode("INVALID_MOVE"),
     );
-    const both = await f.service.action(b, id, {
-      requestId: rid(),
-      revision: one.revision,
-      action: { type: "continue" },
-    });
-    assert.equal(both.game!.show!.index, 1);
+    // Both phones can tap on the same revision, even if the second request arrives late.
+    const deal = { action: { type: "continue" as const }, revision: before.revision, requestId: rid() };
+    const next = await f.service.action(b, id, deal);
+    assert.equal(next.game!.hand, before.game!.hand + 1);
+    const committed = (await f.store.get<TableDoc>("tables", id))!.game!;
+    assert.equal(new Set([...committed.deck, ...committed.hands.you, ...committed.hands.opp].map(card => card.id)).size, 52);
+    assert.deepEqual(await f.service.action(b, id, deal), next);
+    assert.deepEqual((await f.store.get<TableDoc>("tables", id))!.game, committed);
   });
 
   test(`${label}: real friend requests, blocked chat, invitations and report isolation`, async (t) => {
@@ -1187,7 +2126,7 @@ export function registerConformance(
     assert.equal((await f.service.social(guest)).invites.length, 0);
     await assert.rejects(
       f.service.respondInvite(guest, closedInvite.id, true),
-      isCode("NOT_FOUND"),
+      isCode("INVITE_EXPIRED"),
     );
     await assert.rejects(
       f.service.respondInvite(other, closedInvite.id, false),
@@ -1195,7 +2134,7 @@ export function registerConformance(
     );
     assert.equal(await f.service.respondInvite(guest, closedInvite.id, false), null);
     assert.equal(await f.service.respondInvite(guest, closedInvite.id, false), null);
-    assert.equal((await f.store.get<InviteDoc>("invites", closedInvite.id))!.status, "declined");
+    assert.equal((await f.store.get<InviteDoc>("invites", closedInvite.id))!.status, "expired");
     assert.equal((await f.service.table(host, closed.id)).status, "closed");
 
     const full = await f.service.createTable(host, {
@@ -1222,7 +2161,73 @@ export function registerConformance(
     });
     const availableInvite = await f.service.invite(host, available.id, guest);
     assert.equal((await f.service.social(guest)).invites[0].id, availableInvite.id);
+    await assert.rejects(f.service.respondInvite(guest, closedInvite.id, true), isCode("INVITE_REPLACED"));
+    assert.equal(await f.service.respondInvite(guest, closedInvite.id, false), null);
     assert.equal((await f.service.respondInvite(guest, availableInvite.id, true))!.seat, "opp");
+  });
+
+  test(`${label}: a new table invitation replaces only this host's previous offer to this recipient`, async t => {
+    const f = await fixture(t), [host, guest, other] = f.ids;
+    const create = (name: string) => f.service.createTable(host, { name, target: 61, visibility: "private", spectators: true });
+    const old = await create("First table"), fresh = await create("Second table");
+    const send = rid();
+    const stale = await f.service.invite(host, old.id, guest, send);
+    const independent = await f.service.invite(host, old.id, other);
+    const replacement = await f.service.invite(host, fresh.id, guest);
+    assert.deepEqual((await f.service.social(guest)).invites.map(i => i.id), [replacement.id]);
+    assert.deepEqual((await f.service.social(other)).invites.map(i => i.id), [independent.id]);
+    await assert.rejects(f.service.respondInvite(guest, stale.id, true), isCode("INVITE_REPLACED"));
+    await assert.rejects(f.service.invite(host, old.id, guest, send), isCode("INVITE_REPLACED"));
+    assert.equal(await f.service.respondInvite(guest, stale.id, false), null);
+    await assert.rejects(f.service.join(guest, old.id, { requestId: rid() }), isCode("NOT_FOUND"));
+    assert.equal((await f.service.table(host, old.id)).status, "waiting");
+    const seated = await f.service.respondInvite(guest, replacement.id, true);
+    assert.equal(seated?.id, fresh.id);
+    assert.equal((await f.service.respondInvite(guest, replacement.id, true))?.revision, seated?.revision);
+    const next = await create("Later table");
+    await f.service.invite(host, next.id, guest);
+    await assert.rejects(f.service.respondInvite(guest, replacement.id, true), isCode("INVITE_REPLACED"));
+    assert.equal((await f.service.table(guest, fresh.id)).status, "playing");
+  });
+
+  test(`${label}: concurrent invitations leave exactly one actionable table, including legacy rows`, async t => {
+    const f = await fixture(t), [host, guest] = f.ids;
+    const create = (name: string) => f.service.createTable(host, { name, target: 61, visibility: "private", spectators: false });
+    const first = await create("Earlier"), second = await create("Later");
+    const [a,b] = await Promise.all([f.service.invite(host, first.id, guest), f.service.invite(host, second.id, guest)]);
+    const visible = (await f.service.social(guest)).invites;
+    assert.equal(visible.length, 1);
+    const stale = a.id === visible[0].id ? b : a;
+    await assert.rejects(f.service.respondInvite(guest, stale.id, true), isCode("INVITE_REPLACED"));
+    // Build 41 stored both offers as pending, with no per-recipient current pointer.
+    await f.store.transact(async tx => {
+      tx.delete("currentTableInvites", host + "_" + guest);
+      for (const [table, invite, createdAt] of [
+        [first, a, "2026-11-20T17:57:00.000Z"], [second, b, "2026-11-20T17:58:00.000Z"],
+      ] as const) {
+        const current = (await tx.get<TableDoc>("tables", table.id))!;
+        tx.set("tables", table.id, { ...current, invitedMemberIds: [guest] });
+        tx.set("invites", invite.id, { ...(await tx.get<InviteDoc>("invites", invite.id))!, status: "pending", createdAt });
+      }
+    });
+    assert.deepEqual((await f.service.social(guest)).invites.map(i => i.id), [b.id]);
+    await assert.rejects(f.service.respondInvite(guest, a.id, true), isCode("INVITE_REPLACED"));
+    await assert.rejects(f.service.table(guest, first.id), isCode("NOT_FOUND"));
+    assert.equal((await f.service.respondInvite(guest, b.id, true))?.id, second.id);
+  });
+
+  test(`${label}: returning to a previous table issues a fresh offer that an earlier tap cannot answer`, async t => {
+    const f = await fixture(t), [host, guest] = f.ids;
+    const create = () => f.service.createTable(host, { name: "Evening game", target: 121, visibility: "private", spectators: false });
+    const first = await create(), second = await create();
+    const a = await f.service.invite(host, first.id, guest);
+    await f.service.invite(host, second.id, guest);
+    const latest = await f.service.invite(host, first.id, guest);
+    assert.notEqual(a.offerId, latest.offerId);
+    assert.equal(await f.service.respondInvite(guest, a.id, false, a.offerId), null);
+    await assert.rejects(f.service.respondInvite(guest, a.id, true, a.offerId), isCode("INVITE_REPLACED"));
+    assert.deepEqual((await f.service.social(guest)).invites.map(i => i.offerId), [latest.offerId]);
+    assert.equal((await f.service.respondInvite(guest, latest.id, true, latest.offerId))?.id, first.id);
   });
 
   test(`${label}: tournament invitations are discoverable and cancelled registration stays final`, async (t) => {
@@ -1325,6 +2330,8 @@ export function registerConformance(
     );
     const tournament = await f.service.tournaments.create(a, {
       name: "Free club cup",
+      rules: { muggins: false, manualPegging: false, manualCounting: false },
+      autoGo: false,
       visibility: "private",
       size: 4,
       target: 61,
@@ -1338,6 +2345,20 @@ export function registerConformance(
     await assert.rejects(f.service.tournaments.start(b, tournament.id), isCode("FORBIDDEN"));
     const started = await f.service.tournaments.start(a, tournament.id);
     assert.equal(started.rounds[0].length, 2);
+    assert.deepEqual(await f.service.tournamentSeats(stranger), { seats: [], hasActiveRegistration: false });
+    for (const game of started.rounds[0]) {
+      for (const player of game.players) {
+        assert.deepEqual((await f.service.tournamentSeats(player.id)).seats, [
+          { tournamentId: tournament.id, tableId: game.tableId },
+        ]);
+      }
+    }
+    for (const match of started.rounds[0]) {
+      const doc = await f.store.get<TableDoc>("tables", match.tableId);
+      assert.deepEqual(doc?.rules, tournament.rules);
+      assert.deepEqual(doc?.game?.rules, { muggins: false, manualPegging: false, manualCounting: false });
+      assert.equal(doc?.game?.autoGo, true);
+    }
     assert.equal(started.entryFee, 0);
     assert.equal(started.matchType, "casual");
     assert.equal(
@@ -1370,6 +2391,13 @@ export function registerConformance(
     assert.equal(final.rounds.length, 2);
     assert.equal(final.rounds[1].length, 1);
     const match = final.rounds[1][0];
+    for (const game of started.rounds[0]) {
+      assert.deepEqual((await f.service.tournamentSeats(game.players[0].id)).seats, []);
+    }
+    assert.deepEqual((await f.service.tournamentSeats(match.players[0].id)).seats, [
+      { tournamentId: tournament.id, tableId: match.tableId },
+    ]);
+    assert.deepEqual((await f.service.table(match.players[0].id, match.tableId)).rules, tournament.rules);
     await f.service.leave(match.players[0].id, match.tableId, { requestId: rid() });
     const done = await f.service.tournaments.get(a, tournament.id);
     assert.equal(done.status, "complete");
@@ -1384,6 +2412,59 @@ export function registerConformance(
       f.service.rematch(match.players[1].id, match.tableId, { requestId: rid() }),
       isCode("REMATCH_UNAVAILABLE"),
     );
+  });
+
+  test(`${label}: double elimination settles concurrent forfeits once and resets the grand final`, async (t) => {
+    const f = await fixture(t);
+    const [host, ...guests] = f.ids;
+    const input: CreateTournamentInput = {
+      requestId: rid(), name: "Double elimination finals at the lodge", visibility: "public",
+      elimination: "double", size: 4, target: 61, spectators: true,
+      rules: DEFAULT_TOURNAMENT_RULES, autoGo: false,
+    };
+    await assert.rejects(f.service.tournaments.create(host, { ...input, elimination: "triple" } as any), isCode("INVALID_INPUT"));
+    let event = await f.service.tournaments.create(host, input);
+    assert.equal(event.elimination, "double");
+    assert.equal((await f.service.tournaments.create(host, input)).id, event.id);
+    await assert.rejects(f.service.tournaments.create(host, { ...input, elimination: "single" }), isCode("IDEMPOTENCY_CONFLICT"));
+    const change = { rules: { muggins: false, manualPegging: false, manualCounting: false }, autoGo: true, revision: event.revision };
+    await assert.rejects(f.service.tournaments.setRules(guests[0], event.id, change), isCode("FORBIDDEN"));
+    await assert.rejects(f.service.tournaments.setRules(host, event.id, { ...change, rules: null } as any), isCode("INVALID_INPUT"));
+    const edits = await Promise.all([f.service.tournaments.setRules(host, event.id, change), f.service.tournaments.setRules(host, event.id, change)]);
+    assert.equal(edits[0].revision, event.revision + 1);
+    assert.equal(edits[1].revision, edits[0].revision);
+    assert.deepEqual(edits[0].rules, change.rules);
+    assert.equal((await f.service.tournaments.setRules(host, event.id, { ...change, autoGo: false })).revision, edits[0].revision);
+    await assert.rejects(f.service.tournaments.setRules(host, event.id, { ...change, rules: DEFAULT_TOURNAMENT_RULES }), isCode("REVISION_CONFLICT"));
+    assert.deepEqual((await f.service.tournaments.create(host, input)).rules, change.rules);
+    for (const id of guests) await f.service.tournaments.setRegistration(id, event.id, true);
+    event = await f.service.tournaments.start(host, event.id);
+    await assert.rejects(f.service.tournaments.setRules(host, event.id, { ...change, autoGo: false, revision: event.revision }), isCode("RULES_LOCKED"));
+    assert.equal((await f.service.tournaments.setRules(host, event.id, change)).revision, event.revision);
+    const losses = new Map(f.ids.map(id => [id, 0]));
+    for (const [index, count] of [2, 2, 1, 1, 1].entries()) {
+      assert.equal(event.status, "running");
+      assert.equal(event.rounds.length, index + 1);
+      const round = event.rounds[index];
+      assert.equal(round.length, count);
+      await Promise.all(round.map(async match => {
+        const [loser, winner] = match.players;
+        assert.ok(losses.get(loser.id)! < 2 && losses.get(winner.id)! < 2);
+        const table = await f.service.table(loser.id, match.tableId);
+        if (index === 0) assert.equal(table.name, "Winners’ semifinal");
+        assert.equal(table.autoGo, true);
+        assert.deepEqual(table.rules, event.rules);
+        const request = { requestId: rid() };
+        await Promise.all([f.service.leave(loser.id, match.tableId, request), f.service.leave(loser.id, match.tableId, request)]);
+        losses.set(loser.id, losses.get(loser.id)! + 1);
+      }));
+      event = await f.service.tournaments.get(host, event.id);
+    }
+    assert.equal(event.status, "complete");
+    assert.equal(event.champion!.id, event.rounds[4][0].players[1].id);
+    for (const [id, count] of losses) assert.equal(count, id === event.champion!.id ? 1 : 2);
+    const tables = await f.store.list<TableDoc>("tables", { filters: [{ field: "tournamentId", op: "==", value: event.id }] });
+    assert.equal(tables.length, 7);
   });
 
   test(`${label}: maintenance expires invitations and stale waiting tables without damaging games`, async (t) => {

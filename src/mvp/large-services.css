@@ -1,0 +1,126 @@
+/* A bracket action must fit a finger even when it sits between two scores. */
+.fs-match-status button, .coach-open { min-height: 48px; min-width: 48px; }
+.fs-app :is(.tour-page, .fs-tourney-list) .fs-btn-sm { min-height: 48px; }
+.fs-tournament-form summary { min-height: 48px; padding-block: 12px; }
+.app-download-page > header > a { min-height: 48px; display: inline-flex; align-items: center; }
+.app-download-links a, .app-install-help summary, .coach-answer summary {
+  min-height: 48px;
+}
+.app-qr-address {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+[data-large-cards="true"] :is(.re-membership, .app-download, .tour-page, .coach-content, .notebook, .fs-offline-tourney, .club-account-entry) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+[data-large-cards="true"] :is(.membership-choice, .membership-detail, .tour-entry-event, .tour-receipt) {
+  min-width: 0;
+}
+[data-large-cards="true"] .re-membership .membership-choices {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+[data-large-cards="true"] .membership-choice {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  align-items: start;
+  gap: 5px 8px;
+  min-height: 0;
+}
+[data-large-cards="true"] .membership-choice-heading strong { font-size: 26px; }
+[data-large-cards="true"] .membership-choice-price { margin: 0; text-align: right; font-size: 27px; }
+[data-large-cards="true"] .membership-choice-price small { max-width: 11ch; margin-left: auto; }
+[data-large-cards="true"] :is(.membership-choice-summary, .membership-current-tag) {
+  grid-column: 1 / -1; margin-top: 2px;
+}
+[data-large-cards="true"] .membership-detail-heading { flex-wrap: wrap; }
+[data-large-cards="true"] .membership-detail-heading h2 { font-size: 36px; }
+[data-large-cards="true"] :is(.membership-detail-heading > .re-badge, .membership-choice-price small, .membership-current-tag,
+  .app-store-button span, .app-apk-hash, .tour-receipt-title, .tour-preview-band, .tour-ticket-change h3) {
+  font-size: var(--large-label); line-height: 1.4;
+}
+[data-large-cards="true"] :is(.club-app .membership-availability, .membership-choice-summary, .membership-coach-note > p,
+  .club-dialog .membership-review-heading p, .app-download .app-build-meta, .app-download-page > header > span,
+  .app-download .app-qr-panel > p, .app-download-teaser small, .app-install-help li,
+  .club-dialog .coach-footnote, .coach-allowance small, .coach-retry-note, .coach-answer li,
+  .notebook .notebook-context, .notebook-row-meta, .notebook-row-bottom, .notebook-pagination > span,
+  .notebook .notebook-footnote, .notebook .notebook-position > p, .notebook .notebook-choice-note,
+  .notebook-note-footer > span, .notebook-advice li, .notebook-advice li strong,
+  .tour-upcoming > div > p, .tour-scheduled-line, .tour-match-status, .tour-bracket-waiting p,
+  .tour-entry-dialog .tour-fine-print, .fs-tournament-form details > p, .fs-tournament-form .fs-panel p,
+  .connection-form .connection-help, .club-account-entry .club-form > p) {
+  font-size: var(--large-secondary); line-height: 1.45;
+}
+[data-large-cards="true"] :is(.club-account-entry .club-form label, .club-account-entry .club-form input,
+  .connection-form input, .membership-detail-heading p, .membership-benefits li > div > span, .membership-principles p,
+  .membership-review > p, .membership-review > ul, .app-download .app-download-condition,
+  .coach-allowance span, .club-dialog .coach-answer p, .club-dialog .coach-unavailable p, .club-dialog p.coach-unavailable,
+  .notebook p, .notebook textarea, .tour-detail-summary > p, .tour-players div > span:last-child,
+  .tour-invite-form select, .fs-offline-tourney p:not(.fs-caps), .fs-tourney-list dd,
+  .fs-tournament-card > p, .fs-tournament-form .table-rule-fields > p) {
+  font-size: var(--large-body); line-height: 1.4;
+}
+[data-large-cards="true"] .membership-benefits strong { font-size: 24px; }
+[data-large-cards="true"] .fs-tournament-heading h1 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 36px;
+}
+[data-large-cards="true"] .tour-match-players > span,
+[data-large-cards="true"] .tour-match-players strong { font-size: 24px; }
+[data-large-cards="true"] :is(.local-server-setting > span, .tour-field-note, .fs-invite-presence) {
+  font-size: var(--large-secondary);
+}
+[data-large-cards="true"] :is(.fs-tournament-heading .fs-caps, .fs-offline-tourney .fs-chip, .fs-tournament-card .fs-chip,
+  .tour-page .fs-chip, .tour-entry-dialog .re-badge, .tour-preview-detail strong) {
+  font-size: var(--large-label);
+  letter-spacing: .06em;
+}
+[data-large-cards="true"] :is(.tour-host-type, .tour-badges) .re-badge { font-size: var(--large-label) !important; }
+[data-large-cards="true"] :is(.membership-review-dialog footer, .tour-detail-actions, .tour-invite-form) button {
+  font-size: var(--large-action);
+}
+[data-large-cards="true"] .membership-principles h2 { font-size: var(--large-label); }
+[data-large-cards="true"] :is(.membership-back, .membership-footer .re-button, .app-download .app-download-primary,
+  .app-download-links a, .app-qr-address, .app-install-help summary,
+  .coach-answer summary, .coach-open, .notebook-filters button, .notebook-advice summary,
+  .notebook :is(.club-text-button, .re-button, .re-button-secondary), .tour-manage, .tour-upcoming-toggle,
+  .tour-host-fields label, .tour-invite-form label, .tour-schedule-form label, .tour-schedule-toggle,
+  .fs-tournament-form summary, .fs-match-status button) {
+  font-size: var(--large-action); line-height: 1.35;
+}
+[data-large-cards="true"] :is(.tour-preview-links, .tour-review-footer, .tour-host-footer) button { font-size: var(--large-action) !important; }
+[data-large-cards="true"] .tour-invite-form select { font-size: var(--large-body); }
+[data-large-cards="true"] :is(.membership-footer, .tour-review-footer) button {
+  height: auto; white-space: normal;
+}
+[data-large-cards="true"] .app-download-page header { flex-wrap: wrap; }
+[data-large-cards="true"] .app-download .app-download-primary { height: auto; white-space: normal; }
+[data-large-cards="true"] .app-qr-panel { padding-inline: 14px; }
+[data-large-cards="true"] .app-qr-panel h3 { font-size: 30px; }
+[data-large-cards="true"] .notebook { --notebook-card-width: clamp(84px, 24vw, 110px); }
+[data-large-cards="true"] :is(.notebook-filters, .notebook-pagination, .tour-prize-split) { flex-wrap: wrap; }
+[data-large-cards="true"] .fs-offline-tourney { --tourney-slot-height: 156px; }
+[data-large-cards="true"] .fs-tourney-bracket .fs-caps,
+[data-large-cards="true"] .fs-tournament-card .fs-caps { font-size: var(--large-label); letter-spacing: .08em; }
+[data-large-cards="true"] :is(.fs-match-card, .fs-match-placeholder) > div:not(:last-child) {
+  min-height: 42px;
+  height: auto;
+}
+[data-large-cards="true"] :is(.fs-match-card, .fs-match-placeholder) > div:not(:last-child) > span:not(.fs-avatar),
+[data-large-cards="true"] .fs-tourney-list dt { font-size: var(--large-body); }
+
+@media (max-width: 720px), (max-height: 400px) {
+  [data-large-cards="true"] .re-membership .membership-scroll { display: block; }
+  [data-large-cards="true"] .membership-principles { margin-block: 22px 0; }
+}
+@media (max-width: 440px) {
+  [data-large-cards="true"] .membership-principles { grid-template-columns: 1fr; }
+  [data-large-cards="true"] .tour-review-footer { display: flex; flex-wrap: wrap; }
+  [data-large-cards="true"] .tour-review-footer button { flex: 1 1 130px; }
+}

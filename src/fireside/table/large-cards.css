@@ -1,0 +1,246 @@
+.fs-table .fs-game-header.fs-large-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "far near" "caption caption";
+  height: auto;
+  padding: 0;
+  align-items: stretch;
+}
+.fs-large-seat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px auto minmax(0, 1fr);
+  grid-template-rows: auto 48px auto;
+  grid-template-areas: "name name name name" ". avatar score ." "details details details details";
+  align-content: center;
+  align-items: center;
+  justify-items: center;
+  row-gap: 2px;
+  min-width: 0;
+  padding: 5px 6px;
+}
+.fs-large-seat[data-lane="opp"] { grid-area: far; }
+.fs-large-seat[data-lane="you"] { grid-area: near; border-left: 1px solid rgb(193 159 96 / 32%); }
+.fs-table .fs-game-header.fs-large-header .fs-turn-name {
+  grid-area: name;
+  max-width: 100%;
+  font-size: 23px;
+}
+.fs-large-header .fs-turn-clock { font-size: 14px; }
+.fs-large-seat > .fs-avatar { grid-area: avatar; justify-self: end; }
+.fs-table .fs-game-header.fs-large-header .fs-peg-score {
+  grid-area: score;
+  justify-self: start;
+  margin: 0 0 0 7px;
+  font-size: 44px;
+  line-height: 1;
+}
+.fs-large-seat .fs-peg-score > svg { width: 12px; height: 24px; }
+.fs-seat-details {
+  grid-area: details;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-height: 17px;
+  font-size: 13px;
+  line-height: 1.1;
+}
+.fs-seat-details .fs-caps { font-size: 10px; letter-spacing: .09em; }
+.fs-table-caption {
+  grid-area: caption;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 8px;
+  padding: 2px 10px;
+  min-height: 28px;
+  font-size: 18px;
+  line-height: 1.2;
+  border-block: 1px solid rgb(193 159 96 / 24%);
+}
+.fs-table .fs-table-caption .fs-label { font-size: 11px; letter-spacing: .12em; }
+.fs-table .fs-game-header.fs-large-header .fs-bubble { top: 100%; }
+.fs-table.is-landscape .fs-game-header.fs-large-header {
+  grid-template-columns: minmax(0, 1fr) minmax(112px, 22%) minmax(0, 1fr);
+  grid-template-areas: "far caption near";
+  min-height: 86px;
+}
+.fs-table.is-short .fs-game-header.fs-large-header { min-height: 82px; }
+.fs-table.is-landscape .fs-large-seat {
+  grid-template-columns: 48px auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  grid-template-areas: "avatar name name" "avatar score details";
+  column-gap: 7px;
+  justify-items: start;
+  padding: 2px 8px;
+}
+.fs-table.is-landscape .fs-large-seat[data-lane="you"] { border-left: 0; }
+.fs-table.is-landscape .fs-large-seat .fs-peg-score { margin-left: 0; }
+.fs-table.is-landscape .fs-seat-details { justify-content: flex-start; }
+.fs-table.is-landscape .fs-table-caption {
+  flex-direction: column;
+  align-self: center;
+  gap: 2px;
+  max-width: 100%;
+  padding-inline: 8px;
+  border-block: 0;
+  border-inline: 1px solid rgb(193 159 96 / 32%);
+}
+.fs-table.is-landscape .fs-table-caption > .truncate { max-width: 100%; }
+.fs-table.is-short .fs-game-header.fs-large-header .fs-peg-score { font-size: 40px; }
+[data-large-cards="true"] .fs-table {
+  --count-card-limit: 100px;
+  --played-card-limit: 84px;
+  --show-card-width: clamp(52px, 17vw, 84px);
+  --deal-card-large: clamp(54px, 20vmin, 86px);
+  --count-size: 60px;
+}
+[data-large-cards="true"] .fs-table .fs-play-zone { gap: 10px; padding: 8px 12px 0; }
+[data-large-cards="true"] .fs-play-zone .fs-medallion {
+  width: var(--count-size);
+  height: var(--count-size);
+  font-size: 34px;
+  line-height: 1;
+}
+[data-large-cards="true"] .fs-play-pile { left: calc(var(--count-size) + 12px); }
+[data-large-cards="true"] .fs-public-slots { gap: 14px; }
+[data-large-cards="true"] .fs-play-zone .fs-label {
+  font-size: 12px;
+  line-height: 1.25;
+  letter-spacing: .1em;
+  color: rgb(243 233 210 / 85%);
+}
+[data-large-cards="true"] .fs-crib-owner { font-size: 14px; color: rgb(243 233 210 / 80%); }
+[data-large-cards="true"] .fs-table .fs-table-status { min-height: 34px; padding-block: 3px; }
+[data-large-cards="true"] .fs-table-status .fs-rise { animation-name: fs-fade; }
+[data-large-cards="true"] .fs-table:not(.is-landscape) [data-seated-play="true"] > .fs-play-zone { margin-block: auto; }
+[data-large-cards="true"] .fs-table [data-seated-play="true"] > .fs-hand-spacer { display: none; }
+[data-large-cards="true"] .fs-deal-stage { --deal-card: var(--deal-card-large); }
+[data-large-cards="true"] .fs-table.is-landscape .fs-table-body { display: flex; flex-direction: column; }
+[data-large-cards="true"] .fs-table .fs-rail { display: none; }
+[data-large-cards="true"] .fs-table .fs-hand-card { bottom: var(--fan-bottom); transform-origin: center; }
+[data-large-cards="true"] .fs-table.is-landscape {
+  --show-card-width: clamp(52px, 8vw, 84px);
+  --deal-card-large: clamp(48px, 17vmin, 76px);
+}
+[data-large-cards="true"] .fs-table.is-landscape .fs-play-surface[data-seated-play="true"] {
+  display: grid;
+  grid-template-columns: var(--public-play-width) minmax(0, 1fr);
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  align-items: center;
+}
+[data-large-cards="true"] .fs-table.is-landscape [data-seated-play="true"] > .fs-play-zone { grid-area: 1 / 1; }
+[data-large-cards="true"] .fs-table.is-landscape [data-seated-play="true"] > .fs-hand-fan { grid-area: 1 / 2 / 3; }
+[data-large-cards="true"] .fs-table.is-landscape [data-seated-play="true"] > .fs-table-status {
+  grid-area: 2 / 1;
+  padding-bottom: 4px;
+}
+[data-large-cards="true"] .fs-table.is-landscape .fs-show-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+}
+[data-large-cards="true"] .fs-table.is-short { --play-entry-distance: 24px; }
+
+/* The public run needs its own line. The count, starter and crib previously consumed all
+   but one card's width, leaving earlier corner indices beneath the last card. */
+.fs-table .fs-play-zone.has-pegging-run {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 2.2fr);
+  align-items: center;
+  gap: 6px 0;
+}
+.has-pegging-run .fs-running-count { position: static; }
+.has-pegging-run .fs-public-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0;
+}
+.has-pegging-run .fs-public-slots > div { min-width: 0; }
+.fs-pegging-run { grid-column: 1 / -1; min-width: 0; }
+.fs-pegging-run > .fs-label { margin-bottom: 3px; }
+.fs-pegging-run-cards {
+  --played-card-limit: clamp(50px, min(calc((100vh - 455px) * .29), 24vw), 116px);
+  --r: 0deg;
+  --play-entry-distance: 12px;
+  min-height: calc(var(--count-card-width) * 1.4);
+  align-items: flex-start;
+}
+.fs-pegging-run-cards > .fs-card-face { flex: none; }
+.fs-pegging-run-cards > .is-near-play { margin-top: 4px; }
+.fs-pegging-run-cards .fs-card-index { font-size: max(1em, 9.5px); }
+@media (orientation: portrait) and (max-height: 800px) {
+  /* The fan reserves lifting space for discards. Pegging can reuse part of it. */
+  .fs-play-zone.has-pegging-run ~ .fs-hand-fan { margin-top: -14px; }
+}
+
+.fs-table.is-landscape .fs-play-zone.has-pegging-run {
+  grid-template-columns: minmax(58px, .75fr) minmax(0, 2fr);
+  padding-inline: 8px;
+  row-gap: 3px;
+}
+@media (orientation: landscape), (max-height: 980px) {
+  .fs-table .has-pegging-run .fs-public-slots { column-gap: 8px; }
+  .fs-table .has-pegging-run .fs-public-slots > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, max-content);
+    grid-auto-rows: min-content;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    column-gap: 6px;
+    row-gap: 0;
+  }
+  .fs-table .has-pegging-run .fs-public-slots > div > div { grid-row: span 2; }
+  .fs-table .has-pegging-run .fs-public-slots .fs-label {
+    font-size: 12px; letter-spacing: 0; text-transform: none; align-self: end;
+  }
+  .fs-table .has-pegging-run .fs-public-slots > :first-child .fs-label { grid-row: span 2; align-self: center; }
+  .fs-table .has-pegging-run .fs-public-slots .fs-crib-owner { grid-column: 2; align-self: start; max-width: 45px; }
+}
+.fs-table.is-landscape .fs-pegging-run-cards {
+  --played-card-limit: clamp(42px, calc((100vh - 180px) * .33), 116px);
+}
+@media (orientation: landscape) and (min-height: 320px) and (max-height: 350px) {
+  .fs-table.is-landscape .fs-pegging-run-cards {
+    --played-card-limit: clamp(42px, calc((100vh - 180px) * .35), 116px);
+  }
+}
+.fs-table.is-short .has-pegging-run { --count-size: 48px; }
+.fs-table.is-short .has-pegging-run .fs-running-count { gap: 1px; }
+@media (orientation: landscape), (max-height: 620px) {
+  .fs-table .fs-pegging-run { display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; column-gap: 8px; }
+  [data-large-cards="true"] .fs-table .fs-pegging-run > .fs-label { margin: 0; text-align: center; font-size: 12px; line-height: 1.2; letter-spacing: .025em; white-space: normal; }
+}
+@media (max-height: 315px) {
+  .fs-table.is-short .fs-play-zone.has-pegging-run { grid-template-columns: 85px minmax(0, 1fr); }
+  .fs-table.is-short .has-pegging-run .fs-running-count { flex-direction: row; justify-content: center; gap: 3px; }
+  .fs-table.is-short .has-pegging-run .fs-running-count .fs-label { font-size: 11px; letter-spacing: 0; text-transform: none; }
+}
+@media (orientation: portrait) and (max-height: 620px) {
+  .fs-table .fs-play-zone.has-pegging-run { padding-top: 4px; row-gap: 4px; }
+}
+@media (orientation: landscape) and (max-width: 620px) {
+  .fs-table.is-short .fs-game-header.fs-large-header { min-height: 74px; }
+  .fs-table.is-landscape .fs-play-zone.has-pegging-run { grid-template-columns: 54px minmax(0, 1fr); }
+  .fs-table.is-landscape .has-pegging-run .fs-running-count { flex-direction: column; }
+  .fs-table.is-landscape .has-pegging-run .fs-public-slots > div {
+    grid-template-columns: auto auto;
+    gap: 1px 3px;
+    align-items: baseline;
+  }
+  .fs-table.is-landscape .has-pegging-run .fs-public-slots > div > div {
+    grid-column: 1 / -1; grid-row: 1; justify-self: center;
+  }
+  .fs-table.is-landscape .has-pegging-run .fs-public-slots > div > .fs-label { grid-row: 2; }
+  .fs-table.is-landscape .has-pegging-run .fs-public-slots > :first-child > .fs-label { grid-column: 1 / -1; }
+  .fs-table.is-landscape .has-pegging-run .fs-public-slots .fs-crib-owner { max-width: 36px; grid-row: 2; }
+}
+@media (orientation: landscape) and (max-height: 315px) {
+  .fs-table.is-short .fs-game-header.fs-large-header { min-height: 63px; height: 63px; }
+  .fs-table.is-short .fs-large-seat { row-gap: 0; padding-block: 1px; }
+  .fs-table.is-short .fs-game-header.fs-large-header .fs-turn-name { font-size: 19px; line-height: 1.05; }
+  .fs-table.is-short .fs-game-header.fs-large-header .fs-peg-score { font-size: 32px; }
+}

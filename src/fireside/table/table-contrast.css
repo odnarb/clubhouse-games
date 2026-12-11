@@ -1,0 +1,114 @@
+/* Contrast on wooden boards and at the playing table. */
+.fs-table {
+  --table-secondary: #e6dcc3;
+  --table-ink: #f8efdc;
+  --table-red-chip: #ffad96;
+  --table-keyline: #c3a779;
+}
+.fs-app[data-room="celadon"] .fs-table {
+  --table-ink: #142418;
+  --table-secondary: #16281b;
+  --table-red-chip: #79241a;
+  --table-keyline: #3c5140;
+}
+
+/* The score and turn clock can sit over a window, a lit lamp or a dark rail. */
+.fs-app[data-room] .fs-game-header { background-color: rgb(13 17 15 / .54); }
+.fs-table .fs-game-header { color: #fff3d9; }
+.fs-table .fs-game-header .fs-label,
+.fs-table .fs-game-header [class*="text-ivory/"] { color: #e8deca; }
+.fs-table .fs-gilt {
+  color: #f2d18e;
+  background: none;
+  filter: none;
+}
+.fs-guide-chapter { color: var(--theme-ink); }
+.fs-guide-row + .fs-guide-row { position: relative; }
+.fs-guide-row + .fs-guide-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--theme-line);
+  opacity: .32;
+}
+.fs-guide-description, .fs-guide-or { color: var(--theme-muted); }
+.fs-guide-points { color: var(--theme-accent); font-variant-numeric: lining-nums tabular-nums; }
+.fs-guide-chapter .fs-section-title :is(h2, svg) { color: var(--theme-accent); }
+.fs-guide-chapter .fs-rule { background: var(--theme-line); opacity: .5; }
+.fs-guide-row .fs-icon-ring {
+  background: var(--theme-raised);
+  color: var(--theme-accent);
+  box-shadow: inset 0 0 0 1px var(--theme-line);
+}
+.fs-table .fs-table-name {
+  color: #fff3db; background-color: var(--theme-surface);
+}
+.fs-table .fs-table-name [class*="text-ivory/"] { color: #e8deca; }
+.fs-table .fs-medallion,
+.fs-table .fs-coin {
+  color: #281907;
+  background: radial-gradient(circle at 37% 30%, #fff2c8, #e7be72 49%, #c39a50 76%, #946b2e 100%);
+  text-shadow: none;
+}
+.fs-app .fs-table .fs-play-zone .fs-label,
+.fs-app .fs-table .fs-crib-owner,
+.fs-app .fs-table .fs-watch-plays .fs-label,
+.fs-app .fs-table .fs-watch-card small,
+.fs-app .fs-table .t121-count .fs-label,
+.fs-app .fs-table .fs-table-status [class*="text-ivory/"] { color: var(--table-secondary); }
+.fs-app .fs-table .fs-table-status > p,
+.fs-app .fs-table .fs-watch-card,
+.fs-app .fs-table .t121-count,
+.fs-app .fs-table .fs-watch-card .fs-card-chip { color: var(--table-ink); }
+.fs-app .fs-table .fs-watch-card .fs-card-chip.is-red { color: var(--table-red-chip); }
+.fs-app[data-room="celadon"] .fs-table :is(.fs-play-surface, .fs-table-actions) {
+  background-image: linear-gradient(#e4ecde66, #e4ecde66), url('../../assets/rooms/baize.webp'),
+    linear-gradient(115deg, var(--felt-hi), var(--felt) 45%, var(--felt-deep));
+  background-size: auto, 270px, cover;
+  background-blend-mode: normal, soft-light, normal;
+}
+.fs-app[data-room="celadon"] .fs-table .t121-count-form p { color: #702819; }
+.fs-app[data-room="celadon"] .fs-table :is(.fs-play-zone .fs-label, .fs-crib-owner, .fs-watch-card small,
+  .fs-watch-plays .fs-label, .t121-count .fs-label) { color: var(--table-secondary); }
+.fs-app[data-room="celadon"] .fs-table .fs-watch-card { color: var(--table-ink); }
+.fs-app[data-room="celadon"] .fs-table .fs-clock-invitation { color: #473615; }
+.fs-app .fs-table .fs-waiting-room [class*="text-ivory/"] { color: var(--table-secondary); }
+.fs-app[data-room="celadon"] .fs-table .fs-waiting-room .fs-chip.is-muted {
+  color: var(--table-ink); background: #d5dfcc;
+}
+.fs-app[data-room="celadon"] .fs-table .fs-open-seat-icon { color: #334837; background: #becbb7; }
+.fs-app[data-room="celadon"] .fs-table :is(.t121-count, .fs-waiting-room) .fs-btn-ghost {
+  color: var(--table-ink); background: #e8eddf; border-color: var(--table-keyline);
+}
+.fs-app .fs-table .fs-table-actions .fs-icon-btn { box-shadow: inset 0 0 0 1px var(--table-keyline); }
+.fs-app .fs-table .fs-table-actions .fs-table-primary { border-color: var(--table-keyline); }
+
+.fs-table .fs-show-panel { color: #f8eed9; }
+.fs-table .fs-card-face.is-red { --suit-red: #7f1c17; }
+.fs-table .t121-count-form .fs-btn:not(.fs-btn-ghost) {
+  color: var(--room-button-ink, #fff1d4); background: var(--room-button, var(--theme-selected));
+  border: 1px solid var(--table-keyline);
+}
+.fs-table .t121-count-form .fs-btn:disabled {
+  color: #ebe0c8; background: var(--theme-surface); border: 1px dashed #c2af8d;
+  opacity: 1; filter: none; box-shadow: none;
+}
+.fs-table .fs-show-panel .fs-card-chip.is-red { color: #ffad96; }
+.fs-table .fs-show-panel [class*="text-ivory/"] { color: #e7dac1; }
+.fs-table .fs-play-pile .fs-card-face.is-previous-play {
+  color: #27251e; background: linear-gradient(140deg, #e0d6be, #c7bba3);
+}
+.fs-table .fs-play-pile .fs-card-face.is-previous-play.is-red { color: #69251f; }
+.fs-table .fs-card.is-selected {
+  box-shadow: 0 0 0 2px #3c2b12, 0 0 0 4px #f3ce7e,
+    0 0 12px 5px rgb(235 189 92 / .38), 0 .55em 1.1em -.4em rgb(0 0 0 / .7);
+}
+.fs-table button[data-guided-hint-active="play"]::after {
+  box-shadow: 0 0 0 1.5px #38270f, inset 0 0 0 1px #38270f, 0 0 8px 3px rgb(207 164 79 / .5);
+}
+.fs-hint-keyline { stroke: #38270f; stroke-width: 4.3; }
+.fs-board-crafted[data-circuit-board] { --board-legend: #ead5ae; --board-ink: #291d11; }
+.fs-board-crafted[data-circuit-board="midnight"] { --board-legend: #39271b; --board-ink: #fff0ce; }
+.fs-board-crafted .fs-peg-body::before { box-shadow: 0 0 0 1px #392719, 0 0 0 2px #f2d9a5; }
+.fs-app[data-room="celadon"] .fs-count-ring .fill { stroke: #5d431d; }

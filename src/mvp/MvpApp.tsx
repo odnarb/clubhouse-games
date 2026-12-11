@@ -1,36 +1,41 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import type { Me, SocialSnapshot, TableSummary } from "../../shared/protocol";
-import {
-  IconLodge,
-  IconTables,
-  IconTrophy,
-  IconFriends,
-  IconUser,
-  IconChevronRight,
-} from "../fireside/icons";
-import { configureFeedback, sounds } from "../fireside/audio";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Me, Member, SocialSnapshot, TournamentAssignments, TournamentSeat } from "../../shared/protocol";
+import { useTournamentSeat } from "../useTournamentSeat";
+import { useClubActivity } from "./club-alerts";
+import { configureFeedback } from "../fireside/audio";
+import { FiresideShell } from "../fireside/FiresideShell";
+import { IconFriends, IconLodge, IconTables, IconTrophy, IconUser } from "../fireside/icons";
+import type { TableReturnAction } from "../fireside/table/panels";
+import { useClubhouseFelt, useDeviceTheme } from "../display-settings";
+import { memberTheme } from "../fireside/device-theme";
 import { useNotificationSound } from "../fireside/useNotificationSound";
-import cabin from "../assets/fireside/cabin.webp";
+import type { Tab } from "../online/world";
 import { ClubApi, failureMessage } from "./api";
+import { availableFinish } from "../../shared/career";
+import { BoardFinishContext } from "../fireside/board-finishes";
+import { HiddenMemberContext } from "../fireside/ui";
 import { onlineConfig, useSession } from "./session";
-import { Empty, ErrorNotice, Initials, useRemote } from "./ui";
-import { TableList, TableRow } from "./screens";
+import { ErrorNotice, useRemote } from "./ui";
+import { TableList, type TableLaunch, type TableView } from "./screens";
 import { OnlineTable } from "./OnlineTable";
 import { Friends, Profile } from "./PlayerScreens";
 import { Tournaments } from "./TournamentScreens";
-import { ScheduledTime } from "./TournamentSchedule";
 import { MembershipScreen } from "./MembershipScreen";
-import { AppDownloadPage, AppDownloadTeaser } from "./AppDownloads";
-import { LocalServerSettings } from "./LocalServerSettings";
+import { AppDownloadPage } from "./AppDownloads";
+import { ConnectedLodge } from "./ConnectedLodge";
+import { LodgeEntry } from "./LodgeEntry";
+import { PlayerIdentityForm } from "./PlayerIdentityForm";
+import { GameSwitch } from "../GameSwitch";
+import { TableLinkPreview } from "./TableLinkEntry";
+import type { TableLink } from "./table-link";
 
-type Tab = "lodge" | "tables" | "tournaments" | "friends" | "profile";
-const tabs = [
-  ["lodge", "Lodge", IconLodge],
-  ["tables", "Tables", IconTables],
-  ["tournaments", "Tourneys", IconTrophy],
-  ["friends", "Friends", IconFriends],
-  ["profile", "You", IconUser],
-] as const;
+const tableReturnActions: Record<Tab, TableReturnAction> = {
+  lodge: { label: "Back to the lodge", icon: <IconLodge /> },
+  tables: { label: "Back to tables", icon: <IconTables /> },
+  tourneys: { label: "Back to tournaments", icon: <IconTrophy /> },
+  friends: { label: "Back to friends", icon: <IconFriends /> },
+  you: { label: "Back to your profile", icon: <IconUser /> },
+};
 function savedTable() {
   try {
     return sessionStorage.getItem("table121.online.table");
@@ -38,8 +43,34 @@ function savedTable() {
     return null;
   }
 }
+function savedBracket() {
+  try {
+    return savedTable() ? sessionStorage.getItem("table121.online.bracket") : null;
+  } catch {
+    return null;
+  }
+}
 
-export function MvpApp({ onPractice }: { onPractice: () => void }) {
+// The browser sign-in flow reloads the app before the member reaches their table.
+const launchKey = "table121.afterSignIn";
+function savedLaunch(): TableLaunch | null {
+  try {
+    const value = sessionStorage.getItem(launchKey);
+    return value === "quick" || value === "create" ? value : null;
+  } catch {
+    return null;
+  }
+}
+function rememberLaunch(action: TableLaunch | null) {
+  try {
+    if (action) sessionStorage.setItem(launchKey, action);
+    else sessionStorage.removeItem(launchKey);
+  } catch {
+    // In-session navigation still works when this storage is unavailable.
+  }
+}
+type InvitationProps = { invitation: TableLink | null; onInvitationClose: () => void };
+export function MvpApp(props: InvitationProps) {
   if (window.location.pathname === "/download") return <AppDownloadPage />;
   if (window.location.pathname === "/membership")
     return (
@@ -47,19 +78,19 @@ export function MvpApp({ onPractice }: { onPractice: () => void }) {
         <MembershipScreen onClose={() => window.location.assign("/download")} />
       </main>
     );
-  return <Clubhouse onPractice={onPractice} />;
+  return <Clubhouse {...props} />;
 }
-function InvitationSounds({ api, memberId }: { api: ClubApi; memberId: string }) {
+function useClubSocial(api: ClubApi, memberId?: string) {
   const load = useCallback(
     (signal: AbortSignal) => api.request<SocialSnapshot>("/api/social", { signal }),
     [api],
   );
-  const remote = useRemote(load, 15000);
+  const remote = useRemote(memberId ? load : null, 15000);
   const ids = useMemo(
     () =>
       remote.data
         ? [
-            ...remote.data.invites.map((invite) => `invite:${invite.id}`),
+            ...remote.data.invites.map((invite) => `invite:${invite.id}:${invite.offerId ?? invite.createdAt}`),
             ...remote.data.incoming.map((request) => `friend:${request.id}`),
             ...(remote.data.tournamentInvites ?? []).map((invite) => `tournament:${invite.id}`),
           ]
@@ -67,54 +98,122 @@ function InvitationSounds({ api, memberId }: { api: ClubApi; memberId: string })
     [remote.data],
   );
   useNotificationSound(`online-invites:${memberId}`, ids, !remote.error);
-  return null;
+  return remote;
 }
-function Clubhouse({ onPractice }: { onPractice: () => void }) {
+function Clubhouse({ invitation, onInvitationClose }: InvitationProps) {
   const session = useSession();
+  const getTheme = useDeviceTheme()?.getTheme;
   const [expired, setExpired] = useState(false);
   const api = useMemo(
     () => new ClubApi(onlineConfig.apiUrl, session.token, fetch, () => setExpired(true)),
     [session.token],
   );
   const loadMe = useCallback(
-    (signal: AbortSignal) =>
-      session.authenticated ? api.request<Me>("/api/me", { signal }) : Promise.resolve(null),
-    [api, session.authenticated],
+    async (signal: AbortSignal) => {
+      if (!session.authenticated) return null;
+      const account = await api.request<Me>("/api/me", { signal });
+      const cached = getTheme?.();
+      if (!cached?.chosen) return account;
+      const pending = memberTheme(cached, account.settings.felt, account.membership.tier, account.member.id);
+      if (!pending.chosen) return account;
+      try {
+        return await api.request<Me>("/api/me", { method: "PATCH", body: { settings: { felt: pending.felt } }, signal });
+      } catch (error) {
+        if (signal.aborted) throw error;
+        return account; // Keep the offline selection and retry on the next account refresh.
+      }
+    },
+    [api, session.authenticated, getTheme],
   );
   const remote = useRemote(loadMe, 20000);
-  const [tab, setTab] = useState<Tab>("lodge");
+  const [launch, setLaunch] = useState<TableLaunch | null>(savedLaunch);
+  const [tab, setTab] = useState<Tab>(() => savedBracket() ? "tourneys" : launch ? "tables" : "lodge");
+  const [tableView, setTableView] = useState<TableView>("public");
   const [membership, setMembership] = useState(false);
-  const [tournamentId, setTournamentId] = useState<string | null>(null);
+  const [tournamentId, setTournamentId] = useState<string | null>(savedBracket);
   const [table, setTable] = useState<string | null>(savedTable);
+  const [watchOnly, setWatchOnly] = useState(() => {
+    try { return !!savedTable() && sessionStorage.getItem("table121.online.watch") === savedTable(); }
+    catch { return false; }
+  });
+  const [watchedTable, setWatchedTable] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [devName, setDevName] = useState("");
-  const navigate = (next: Tab) => {
+  const [friend, setFriend] = useState<Member | null>(null);
+  const social = useClubSocial(api, remote.data?.needsHandle ? undefined : remote.data?.member.id);
+  const clearLaunch = useCallback(() => {
+    setLaunch(null);
+    rememberLaunch(null);
+  }, []);
+  const navigate = (next: Tab, view?: TableView) => {
+    clearLaunch();
+    if (view) setTableView(view);
     setMembership(false);
     setTournamentId(null);
+    setFriend(null);
     setTab(next);
   };
   const openTournament = (id: string) => {
     setTournamentId(id);
-    setTab("tournaments");
+    setTab("tourneys");
   };
   useEffect(() => {
     setExpired(false);
   }, [session.token]);
-  const openTable = (id: string | null) => {
+  const openTable = useCallback((id: string | null, bracketId?: string, watch = false) => {
+    setWatchedTable(null);
+    setWatchOnly(watch);
     setTable(id);
     try {
+      if (id && watch) sessionStorage.setItem("table121.online.watch", id);
+      else sessionStorage.removeItem("table121.online.watch");
       if (id) sessionStorage.setItem("table121.online.table", id);
       else sessionStorage.removeItem("table121.online.table");
+      if (bracketId) sessionStorage.setItem("table121.online.bracket", bracketId);
+      else sessionStorage.removeItem("table121.online.bracket");
     } catch {
       /* Navigation still works without storage. */
     }
-  };
+  }, []);
+  const memberId = remote.data?.needsHandle || expired || !session.authenticated ? null : remote.data?.member.id;
+  const [inboxArrival, setInboxArrival] = useState(0);
+  useClubActivity(api, memberId ?? null, session.token, notice => {
+    if (notice.kind === "turn" || notice.kind === "ping") {
+      navigate("tables"); openTable(notice.target); return;
+    }
+    openTable(null);
+    if (["tournament-invite", "upcoming", "friend-host"].includes(notice.kind)) {
+      navigate("tourneys"); openTournament(notice.target);
+    } else {
+      social.refresh();
+      navigate("lodge"); setInboxArrival(n => n + 1);
+    }
+  });
+  const [awaitingMatch, setAwaitingMatch] = useState(false);
+  const loadSeats = useCallback((signal: AbortSignal) =>
+    api.request<TournamentAssignments>("/api/me/tournament-seats", { signal }), [api]);
+  const occupiedTable = table === watchedTable ? null : table;
+  const seats = useRemote(memberId && !occupiedTable ? loadSeats : null, awaitingMatch ? 4000 : 20000);
+  useEffect(() => {
+    if (seats.data) setAwaitingMatch(seats.data.hasActiveRegistration);
+  }, [seats.data]);
+  const enterTournamentSeat = useCallback((seat: TournamentSeat) => {
+    clearLaunch();
+    setMembership(false);
+    setTab("tourneys");
+    setTournamentId(seat.tournamentId);
+    openTable(seat.tableId, seat.tournamentId);
+  }, [clearLaunch, openTable]);
+  useTournamentSeat(memberId && !invitation && !watchOnly ? `online:${onlineConfig.apiUrl}:${memberId}` : null,
+    seats.error ? null : seats.data?.seats ?? null, occupiedTable, enterTournamentSeat);
   const signIn = async (signup = false) => {
     setBusy(true);
     setError(null);
     try {
-      await session.signIn(signup);
+      if (session.development && session.authenticated) {
+        setExpired(false);
+        remote.refresh();
+      } else await session.signIn(signup);
     } catch (failure) {
       setError(failureMessage(failure));
     } finally {
@@ -138,6 +237,7 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
   useEffect(() => {
     const back = (event: Event) => {
       if (event.defaultPrevented) return;
+      if (remote.data?.needsHandle) return;
       if (membership) {
         event.preventDefault();
         setMembership(false);
@@ -146,372 +246,187 @@ function Clubhouse({ onPractice }: { onPractice: () => void }) {
         openTable(null);
       } else if (tab !== "lodge") {
         event.preventDefault();
+        clearLaunch();
         setTab("lodge");
       }
     };
     window.addEventListener("table121:back", back);
     return () => window.removeEventListener("table121:back", back);
-  }, [table, tab, membership]);
-  if (!session.authenticated)
-    return (
-      <main
-        className="club-app club-welcome"
-        onPointerDown={sounds.unlock}
-        onKeyDown={sounds.unlock}
-      >
-        <div className="club-welcome-picture" style={{ backgroundImage: `url(${cabin})` }}>
-          <div>
-            <span className="club-eyebrow">The fireside lodge</span>
-            <h1>
-              Table<span>121</span>
-            </h1>
-            <p>Good cards. Better company.</p>
-          </div>
-        </div>
-        <div className="club-welcome-copy">
-          <span className="club-eyebrow">Pull up a chair</span>
-          <h2>
-            A place to play.
-            <br />
-            People to play with.
-          </h2>
-          <p>
-            Traditional cribbage, a wooden board, and a familiar seat at the clubhouse. Play a
-            friend or gather for a free tournament.
-          </p>
-          <AppDownloadTeaser />
-          <ErrorNotice message={error ?? session.error} />
-          {session.development ? (
-            <form
-              className="club-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                session.setDevelopmentUser?.(devName);
-              }}
-            >
-              <label>
-                Local test player
-                <input
-                  value={devName}
-                  onChange={(event) => setDevName(event.target.value)}
-                  placeholder="alice"
-                  pattern="(?:[a-zA-Z0-9_]|-){1,40}"
-                  maxLength={40}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  required
-                />
-              </label>
-              <button className="fs-btn">Enter local clubhouse</button>
-              <p className="club-muted">
-                For this local test only. Choose a different name on each phone. Reuse your name to
-                return to your saved games.
-              </p>
-            </form>
-          ) : onlineConfig.ready ? (
-            <div className="club-welcome-actions">
-              <button
-                className="fs-btn"
-                disabled={busy || session.loading}
-                onClick={() => {
-                  void signIn(true);
-                }}
-              >
-                Become a member · Free
-              </button>
-              <button
-                className="club-text-button"
-                disabled={busy || session.loading}
-                onClick={() => {
-                  void signIn();
-                }}
-              >
-                Already a member? Sign in
-              </button>
-              <small>
-                Email and password sign-in, account recovery, and verification open securely in your
-                browser.
-              </small>
-            </div>
-          ) : (
-            <div className="club-setup">
-              <h3>
-                {onlineConfig.localNative
-                  ? "Connect to your local clubhouse"
-                  : "The online clubhouse is being prepared"}
-              </h3>
-              <p>
-                {onlineConfig.localNative
-                  ? "Choose Local server below and enter the address shown on your computer. You can also play a full game against the lodge bot offline."
-                  : "Accounts and live tables will open when this build is connected to the clubhouse service. You can play a full game against the lodge bot now."}
-              </p>
-            </div>
-          )}
-          <button className="club-practice-link" onClick={onPractice}>
-            Play offline practice <IconChevronRight />
-          </button>
-          <LocalServerSettings />
-        </div>
-      </main>
-    );
-  if (!remote.data)
-    return (
-      <main className="club-app">
-        <section className="club-page club-loading">
-          <span className="club-eyebrow">Table 121</span>
-          <h1>{remote.error ? "Unable to open the clubhouse" : "Opening the clubhouse…"}</h1>
-          <ErrorNotice message={remote.error} onRetry={remote.refresh} />
-          {remote.error && (
-            <button
-              className="fs-btn"
-              onClick={() => {
-                void signIn();
-              }}
-            >
-              Sign in again
-            </button>
-          )}
-          <button className="club-text-button" onClick={onPractice}>
-            Play offline practice
-          </button>
-          <LocalServerSettings />
-        </section>
-      </main>
-    );
+  }, [table, tab, membership, clearLaunch, remote.data?.needsHandle]);
   const me = remote.data;
-  const showNavigation = !table && !membership;
-  const reimaginedPage = membership || (!table && ["friends", "profile", "tournaments"].includes(tab));
-  return (
-    <main
-      className="club-app"
-      data-navigation={showNavigation}
-      onPointerDown={sounds.unlock}
-      onKeyDown={sounds.unlock}
-      data-felt={me.settings.felt}
-    >
-      <InvitationSounds key={me.member.id} api={api} memberId={me.member.id} />
-      <div
-        data-reimagined={reimaginedPage}
-        className={`club-content ${table ? "has-table" : ""} ${membership ? "has-membership" : ""}`}
-      >
-        {expired && (
-          <div className="club-session-expired" role="alert">
-            <span>Sign in again to return to your saved game.</span>
-            <button
-              className="fs-btn"
-              disabled={busy}
-              onClick={() => {
-                void signIn();
-              }}
-            >
-              Sign in
-            </button>
-          </div>
-        )}
-        <ErrorNotice message={error} />
-        {membership ? (
-          <MembershipScreen currentTier={me.membership.tier} onClose={() => setMembership(false)} />
-        ) : table ? (
-          <OnlineTable
-            key={table}
-            id={table}
-            api={api}
-            me={me}
-            onBack={() => openTable(null)}
-            onProfileChange={remote.refresh}
-          />
-        ) : tab === "tables" ? (
-          <TableList api={api} defaultSpectators={me.settings.allowWatch} onOpen={openTable} />
-        ) : tab === "friends" ? (
-          <Friends
-            api={api}
-            me={me}
-            onOpen={openTable}
-            onProfileChange={remote.refresh}
-            onOpenTournament={openTournament}
-            onMembership={() => setMembership(true)}
-          />
-        ) : tab === "profile" ? (
-          <Profile
-            key={me.member.id}
-            api={api}
-            me={me}
-            onChange={remote.setData}
-            onMembership={() => setMembership(true)}
-            onSignOut={() => {
-              void signOut();
-            }}
-          />
-        ) : tab === "tournaments" ? (
-          <Tournaments
-            key={tournamentId ?? "list"}
-            api={api}
-            me={me}
-            onOpenTable={openTable}
-            initialTournamentId={tournamentId}
-            onMembership={() => setMembership(true)}
-          />
-        ) : (
-          <Lodge
-            api={api}
-            me={me}
-            onOpen={openTable}
-            onTab={navigate}
-            onPractice={onPractice}
-            onOpenTournament={openTournament}
-          />
-        )}
-      </div>
-      {showNavigation && (
-        <nav className="club-navigation" aria-label="Clubhouse">
-          {tabs.map(([id, label, Icon]) => (
-            <button
-              key={id}
-              aria-current={tab === id ? "page" : undefined}
-              onClick={() => navigate(id)}
-            >
-              <Icon />
-              <span>{label}</span>
-            </button>
-          ))}
-        </nav>
-      )}
-      {session.development && !table && <span className="club-dev-marker">Local development</span>}
-    </main>
+  const felt = useClubhouseFelt(me, !session.loading && !session.authenticated);
+  const loadingPlayer = session.loading || (session.authenticated && remote.loading && !remote.error);
+  const opened = useRef(false);
+  const opening = !me && loadingPlayer && !error && !session.error;
+  useLayoutEffect(() => { if (!opening) opened.current = true; }, [opening]);
+  // Keep the first-paint pegs visible until the initial club screen or its recovery action is ready.
+  // A later profile retry leaves the controls on screen.
+  if (!opened.current && opening) return null;
+  const atTable = Boolean(me && !me.needsHandle && table);
+  const atMembership = Boolean(me && !me.needsHandle && membership);
+  const auxiliary = Boolean(
+    me && (atMembership || (!atTable && ["friends", "you", "tourneys"].includes(tab))),
   );
-}
-
-function Lodge({
-  api,
-  me,
-  onOpen,
-  onTab,
-  onPractice,
-  onOpenTournament,
-}: {
-  api: ClubApi;
-  me: Me;
-  onOpen: (id: string) => void;
-  onTab: (tab: Tab) => void;
-  onPractice: () => void;
-  onOpenTournament: (id: string) => void;
-}) {
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      const [tables, social] = await Promise.all([
-        api.request<{ tables: TableSummary[] }>("/api/tables?view=mine", { signal }),
-        api.request<SocialSnapshot>("/api/social", { signal }),
-      ]);
-      return { tables: tables.tables, social };
-    },
-    [api],
-  );
-  const remote = useRemote(load);
-  const active =
-    remote.data?.tables.filter(
-      (table) => table.status === "playing" || table.status === "waiting",
-    ) ?? [];
-  const invitationCount = remote.data
-    ? remote.data.social.incoming.length +
-      remote.data.social.invites.length +
-      (remote.data.social.tournamentInvites?.length ?? 0)
+  const navigationVisible = !me?.needsHandle && !atTable && !atMembership;
+  const inbox = social.data
+    ? social.data.invites.length +
+      social.data.incoming.length +
+      (social.data.tournamentInvites?.length ?? 0)
     : 0;
   return (
-    <section className="club-lodge">
-      <header className="club-lodge-header">
-        <div>
-          <span className="club-eyebrow">The fireside lodge</span>
-          <h1>
-            Table<span>121</span>
-          </h1>
-        </div>
-        <button
-          className="club-member-identity"
-          aria-label="Your profile"
-          onClick={() => onTab("profile")}
+    <div className="connected-fireside">
+      <HiddenMemberContext.Provider value={me?.settings.showOnline === false ? me.member.id : null}>
+      <BoardFinishContext.Provider value={availableFinish(me?.settings.boardFinish, me?.careerXp)}>
+      <FiresideShell
+        felt={felt}
+        tab={tab}
+        onNavigate={navigationVisible ? navigate : undefined}
+        badges={{ lodge: inbox, friends: social.data?.incoming.length ?? 0 }}
+      >
+        <main
+          key={atTable ? table : atMembership ? "membership" : tab}
+          data-screen={atTable ? "table" : atMembership ? "membership" : tab}
+          data-reimagined={auxiliary}
+          className={`club-content fs-scroll relative min-h-0 flex-1 ${atTable ? "has-table" : "fs-lodge fs-screen-in"} ${auxiliary ? "club-app" : ""} ${atMembership ? "has-membership" : ""}`}
         >
-          <Initials name={me.member.displayName} />
-        </button>
-      </header>
-      <div className="club-lodge-hero" style={{ backgroundImage: `url(${cabin})` }}>
-        <div>
-          <span className="club-eyebrow">Welcome back, {me.member.displayName}</span>
-          <h2>
-            The fire’s on.
-            <br />
-            Your seat is waiting.
-          </h2>
-          <button className="fs-btn" onClick={() => onTab("tables")}>
-            Find a table <IconChevronRight />
-          </button>
-        </div>
-      </div>
-      <div className="club-lodge-body">
-        <AppDownloadTeaser />
-        <ErrorNotice message={remote.error} onRetry={remote.refresh} />
-        {invitationCount > 0 && (
-          <button className="club-invitation" onClick={() => onTab("friends")}>
-            You have {invitationCount} invitation
-            {invitationCount === 1 ? "" : "s"} waiting <IconChevronRight />
-          </button>
-        )}
-        {!!remote.data?.social.tournamentInvites?.length && (
-          <>
-            <h2>Tournament invitations</h2>
-            <div className="club-list">
-              {remote.data.social.tournamentInvites.map((event) => (
-                <button
-                  className="club-table-row"
-                  key={event.id}
-                  onClick={() => onOpenTournament(event.id)}
-                >
-                  <div>
-                    <h3>{event.name}</h3>
-                    <p>
-                      {event.entrants.length} of {event.size} players · Free entry
-                    </p>
-                    {event.scheduledStartAt && <p><ScheduledTime at={event.scheduledStartAt} /></p>}
-                  </div>
-                  <IconChevronRight />
-                </button>
-              ))}
+          {me && expired && (
+            <div className="club-session-expired" role="alert">
+              <span>Sign in again to return to your game.</span>
+              <button className="fs-btn" disabled={busy} onClick={() => void signIn()}>
+                Sign in
+              </button>
             </div>
-          </>
-        )}
-        <div className="club-section-title">
-          <h2>Your tables</h2>
-          <button className="club-text-button" onClick={() => onTab("tables")}>
-            View all
-          </button>
-        </div>
-        <div className="club-list">
-          {active.slice(0, 3).map((table) => (
-            <TableRow key={table.id} table={table} onOpen={() => onOpen(table.id)} />
-          ))}
-        </div>
-        {remote.data && !active.length && (
-          <Empty title="A fresh deck awaits">Open a table, invite a friend, and settle in.</Empty>
-        )}
-        <div className="club-lodge-links">
-          <button onClick={() => onTab("tournaments")}>
-            <IconTrophy />
-            <div>
-              <h3>A friendly tournament</h3>
-              <p>Free entry · Four or eight players</p>
-            </div>
-            <IconChevronRight />
-          </button>
-          <button onClick={onPractice}>
-            <IconTables />
-            <div>
-              <h3>A quiet practice game</h3>
-              <p>Play the lodge bot · Works offline</p>
-            </div>
-            <IconChevronRight />
-          </button>
-        </div>
-      </div>
-    </section>
+          )}
+          {me && <ErrorNotice message={error} />}
+          {!me ? (
+            <LodgeEntry
+              tab={tab}
+              navigate={navigate}
+              onRequestTable={(action) => {
+                navigate("tables");
+                openTable(null);
+                setLaunch(action);
+                rememberLaunch(action);
+              }}
+              loading={loadingPlayer}
+              error={error ?? session.error ?? remote.error}
+              onRetry={remote.refresh}
+              onSignIn={(signup) => void signIn(signup)}
+              onSignOut={() => void signOut()}
+              busy={busy}
+            />
+          ) : me.needsHandle ? (
+            <section className="club-account-entry mx-auto w-full max-w-xl px-5 py-5">
+              <GameSwitch to="poker" />
+              <PlayerIdentityForm key={me.member.id} setup api={api} me={me} onSave={updated => {
+                remote.setData(current => current?.member.id === updated.member.id ? updated : current);
+                remote.refresh();
+              }} />
+              <button type="button" className="club-text-button" onClick={() => void signOut()}>Sign out</button>
+            </section>
+          ) : membership ? (
+            <MembershipScreen
+              currentTier={me.membership.tier}
+              onClose={() => setMembership(false)}
+            />
+          ) : table ? (
+            <OnlineTable
+              key={table + (watchOnly ? "-watch" : "-seat")}
+              id={table}
+              watchOnly={watchOnly}
+              api={api}
+              me={me}
+              onBack={() => openTable(null)}
+              onWatching={setWatchedTable}
+              returnAction={tableReturnActions[tab]}
+              onOpenBracket={(id) => { openTable(null); openTournament(id); }}
+              onSettingsChange={(updated) => {
+                remote.setData((current) =>
+                  current?.member.id === updated.member.id
+                    ? { ...current, settings: updated.settings }
+                    : current,
+                );
+                remote.refresh();
+              }}
+              onProfileChange={remote.refresh}
+            />
+          ) : tab === "tables" ? (
+            <TableList
+              api={api}
+              defaultSpectators={me.settings.allowWatch}
+              onOpen={openTable}
+              initialAction={launch}
+              onActionHandled={clearLaunch}
+              member={me.member}
+              view={tableView}
+              onViewChange={setTableView}
+            />
+          ) : tab === "friends" ? (
+            <Friends
+              initialMember={friend}
+              api={api}
+              me={me}
+              onOpen={openTable}
+              onProfileChange={remote.refresh}
+              onOpenTournament={openTournament}
+              onMembership={() => setMembership(true)}
+            />
+          ) : tab === "you" ? (
+            <Profile
+              key={me.member.id}
+              api={api}
+              me={me}
+              onChange={(updated) =>
+                remote.setData((current) =>
+                  current?.member.id === updated.member.id ? updated : current,
+                )
+              }
+              onMembership={() => setMembership(true)}
+              onSignOut={() => {
+                void signOut();
+              }}
+            />
+          ) : tab === "tourneys" ? (
+            <Tournaments
+              key={tournamentId ?? "list"}
+              api={api}
+              me={me}
+              onOpenTable={(tableId, tournamentId) => enterTournamentSeat({ tableId, tournamentId })}
+              onRegistrationChange={seats.refresh}
+              onStarted={event => {
+                const match = event.rounds.flat().find(match => !match.winnerId &&
+                  match.players.some(player => player.id === me.member.id));
+                if (match) enterTournamentSeat({ tournamentId: event.id, tableId: match.tableId });
+              }}
+              initialTournamentId={tournamentId}
+              onMembership={() => setMembership(true)}
+            />
+          ) : (
+            <ConnectedLodge
+              inboxArrival={inboxArrival}
+              onInboxConsumed={() => setInboxArrival(0)}
+              api={api}
+              me={me}
+              onOpen={openTable}
+              onTab={navigate}
+              social={social.data}
+              socialError={social.error}
+              onRetrySocial={social.refresh}
+              onOpenTournament={openTournament}
+              onOpenFriend={(member) => {
+                navigate("friends");
+                setFriend(member);
+              }}
+            />
+          )}
+        </main>
+        {invitation && memberId && <TableLinkPreview key={invitation.tableId + invitation.purpose}
+          api={api} link={invitation} onClose={onInvitationClose} onOpen={watch => {
+            navigate("tables"); openTable(invitation.tableId, undefined, watch); onInvitationClose();
+          }} />}
+      </FiresideShell>
+      </BoardFinishContext.Provider>
+      </HiddenMemberContext.Provider>
+    </div>
   );
 }

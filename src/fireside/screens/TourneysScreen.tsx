@@ -1,14 +1,19 @@
 import { useState } from 'react'
-import { hostTourney, openScreen, presenceOf, useWorld, type GameLength, type Tournament } from '../../online/world'
-import { IconBolt, IconBracket, IconCheck, IconEye, IconFlag, IconLock, IconPlus, IconSend, IconTrophy } from '../icons'
-import { AppBar, Avatar, Field, PRESENCE, RowList, Segmented, Sheet, ToggleRow, TourneyCard } from '../ui'
+import { DEFAULT_TOURNAMENT_RULES } from '../../../shared/table-rules'
+import { defaultTournamentName, type TournamentElimination } from '../../../shared/tournament-bracket'
+import { HostTournamentSheet } from './HostTournamentSheet'
+import { hostTourney, ME_ID, openScreen, presenceOf, useWorld, type GameLength, type Tournament } from '../../online/world'
+import { IconBolt, IconBracket, IconCheck, IconLock, IconPlus, IconSend } from '../icons'
+import { AppBar, Avatar, Field, practiceAvailability, RowList, Segmented, TourneyCard } from '../ui'
 
 function HostTourneySheet({ onClose }: { onClose: () => void }) {
   const world = useWorld()
-  const [name, setName] = useState('Lodge Cup')
+  const [name, setName] = useState(() => defaultTournamentName(world.people[ME_ID].handle))
   const [format, setFormat] = useState<Tournament['format']>('sit-and-go')
+  const [elimination, setElimination] = useState<TournamentElimination>('single')
   const [target, setTarget] = useState<GameLength>(61)
   const [spectators, setSpectators] = useState(true)
+  const [rules, setRules] = useState(DEFAULT_TOURNAMENT_RULES)
   const [invite, setInvite] = useState<string[]>([])
   const seats = format === 'knockout' ? 7 : 3
 
@@ -17,33 +22,23 @@ function HostTourneySheet({ onClose }: { onClose: () => void }) {
       current.includes(id) ? current.filter((x) => x !== id) : current.length < seats ? [...current, id] : current,
     )
   const host = () => {
-    const id = hostTourney({ name, format, target, spectators, invite })
+    const id = hostTourney({ name, format, elimination, target, spectators, invite, rules })
     onClose()
     openScreen({ kind: 'tourney', id })
   }
 
   return (
-    <Sheet
-      title="Host a tournament"
-      icon={IconTrophy}
-      onClose={onClose}
-      footer={
-        <button type="button" className="fs-btn w-full" onClick={host}>
-          <IconTrophy className="size-4" />
-          Open registration
-        </button>
-      }
-    >
-      <Field label="Name" icon={IconTrophy}>
-        <input className="fs-input" value={name} maxLength={28} onChange={(e) => setName(e.target.value)} aria-label="Tournament name" />
-      </Field>
-      <Field label="Format" icon={IconBracket}>
+    <HostTournamentSheet name={name} onName={setName} target={target} onTarget={setTarget}
+      elimination={elimination} onElimination={setElimination}
+      spectators={spectators} onSpectators={setSpectators} rules={rules} onRules={setRules}
+      onClose={onClose} onSubmit={host} players={
+      <Field label="Players" icon={IconBracket}>
         <Segmented
-          label="Format"
+          label="Players"
           value={format}
           options={[
-            { value: 'sit-and-go', label: 'Sit & Go · 4', icon: IconBolt },
-            { value: 'knockout', label: 'Knockout · 8', icon: IconBracket },
+            { value: 'sit-and-go', label: '4 players' },
+            { value: 'knockout', label: '8 players' },
           ]}
           onChange={(value) => {
             setFormat(value)
@@ -52,20 +47,7 @@ function HostTourneySheet({ onClose }: { onClose: () => void }) {
           }}
         />
       </Field>
-      <Field label="Games to" icon={IconFlag}>
-        <Segmented
-          label="Games to"
-          value={target}
-          options={[
-            { value: 61, label: 'Short · 61' },
-            { value: 121, label: 'Full · 121' },
-          ]}
-          onChange={setTarget}
-        />
-      </Field>
-      <div className="mt-3 border-y border-[rgb(241_211_139/0.12)]">
-        <ToggleRow icon={IconEye} label="Allow spectators" hint="Anyone can watch bracket matches from the rail." checked={spectators} onChange={setSpectators} />
-      </div>
+      }>
       <Field label={`Invite friends · ${invite.length} of ${seats}`} icon={IconSend}>
         <RowList>
           {world.friends.map((id) => {
@@ -84,7 +66,7 @@ function HostTourneySheet({ onClose }: { onClose: () => void }) {
                 <Avatar person={person} size={38} presence={presence} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[17px] font-semibold leading-tight">{person.name}</span>
-                  <span className="block text-[13.5px] italic text-ivory/55">{PRESENCE[presence].label}</span>
+                  <span className="fs-invite-presence block text-[13.5px] italic text-ivory/80">{practiceAvailability[presence]}</span>
                 </span>
                 <span
                   className={`grid size-6 place-items-center rounded-full border ${
@@ -98,7 +80,7 @@ function HostTourneySheet({ onClose }: { onClose: () => void }) {
           })}
         </RowList>
       </Field>
-    </Sheet>
+    </HostTournamentSheet>
   )
 }
 
@@ -110,9 +92,8 @@ export function TourneysScreen() {
   const tournaments = Object.values(world.tournaments).sort((a, b) => ORDER[a.status] - ORDER[b.status])
 
   return (
-    <div className="pb-8">
+    <div className="fs-tourney-list pb-8">
       <AppBar
-        kicker="Competition"
         title="Tournaments"
         right={
           <button type="button" className="fs-btn fs-btn-sm" onClick={() => setHosting(true)}>
@@ -130,8 +111,8 @@ export function TourneysScreen() {
           <dl className="mt-3 space-y-3.5">
             {[
               { icon: IconBolt, title: 'Sit & Go', body: 'Four players, short games to 61. Starts the moment the last seat fills.' },
-              { icon: IconBracket, title: 'Knockout', body: 'Eight players, full games to 121. Lose once and you watch from the rail.' },
-              { icon: IconLock, title: 'Private bracket', body: 'Host your own for friends, in either format, with or without spectators.' },
+              { icon: IconBracket, title: 'Single or double elimination', body: 'Choose whether one loss or two ends a player’s run.' },
+              { icon: IconLock, title: 'Private bracket', body: 'Host four or eight players, with or without spectators.' },
             ].map(({ icon: Glyph, title, body }) => (
               <div key={title} className="flex gap-3">
                 <span className="fs-icon-ring">
@@ -139,7 +120,7 @@ export function TourneysScreen() {
                 </span>
                 <div>
                   <dt className="text-[17px] font-semibold leading-tight">{title}</dt>
-                  <dd className="text-[15px] italic leading-snug text-ivory/60">{body}</dd>
+                  <dd className="text-[15px] italic leading-snug text-ivory/85">{body}</dd>
                 </div>
               </div>
             ))}

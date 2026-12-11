@@ -1,11 +1,22 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
-import { nextAutoStep, simulateGame, type Seats } from '../game/autoplay'
+import { lastItem } from '../last-item'
+import { botGameSteps, nextAutoStep, type Seats } from '../game/autoplay'
+import type { BotDifficulty } from '../game/bot-difficulty'
+import { getBotDifficulty } from './bot-preference'
 import { shuffle } from '../game/cards'
 import { personalScorecard, type HandLedger } from '../game/scorecard'
 import { recordPracticeTurn, type PracticeHand } from './practice-review'
-import { createGame, gameReducer, other, scoreOf, type GameAction, type GameState, type Player } from '../game/engine'
-import { ME_ID, PEOPLE, type Person, type Presence } from './people'
+import { createGame, forcedGoAction, gameReducer, other, scoreOf, type GameAction, type GameState, type Player } from '../game/engine'
+import { settleShowForReview } from '../game/score-review'
+import { ME_ID, PEOPLE, PRACTICE_GUEST, type Person, type Presence } from './people'
+import { defaultTableName } from '../../shared/table-name'
 import { createWorldPersistence, loadWorld } from './persistence'
+import { defaultTournamentName, nextTournamentRound, openingTournamentPairs, tournamentMatchName, tournamentRoundName, tournamentTableName, type TournamentElimination } from '../../shared/tournament-bracket'
+import { DEFAULT_TOURNAMENT_RULES, isTournamentRules, sameTournamentRules, type TournamentRules } from '../../shared/table-rules'
+import { DEFAULT_TURN_CLOCK, isTurnClockSettings, type TurnClockSettings } from '../../shared/turn-clock'
+import { nextTurnDeadlines } from '../../shared/turn-deadlines'
+import { isActiveTable } from '../../shared/active-table'
+import { availableFinish, creditHand, GAME_XP, newlyCountedHands, recordMatchHand, type BestHand, type BoardFinish } from '../../shared/career'
 
 /*
  * A simulated online service for the prototype. It owns players, friendships, tables,
@@ -25,17 +36,25 @@ export type GameLength = 61 | 121
 export type ChatLine = { id: number; from: string; text: string; at: number }
 
 export type Table = {
+  autoGo?: boolean
+  rules?: TournamentRules
+  turnClock?: TurnClockSettings
+  quickMatch?: boolean
+  turnDeadlines?: Partial<Record<Player, number>>
+  clockProposal?: { id: string; by: Player; settings: TurnClockSettings } | null
   practiceHands?: PracticeHand[]
   id: string
   name: string
   host: string
+  directInviteeId?: string
   /** Person ids by engine seat. When you sit down you always take the bottom seat, 'you'. */
   seats: Record<Player, string | null>
   target: GameLength
   visibility: Visibility
   spectators: boolean
   watchers: number
-  status: 'waiting' | 'playing' | 'finished'
+  status: 'waiting' | 'playing' | 'finished' | 'superseded'
+  endReason?: 'completed' | 'forfeit' | null
   game: GameState | null
   gameNo: number
   tournamentId: string | null
@@ -56,6 +75,9 @@ export type Match = {
 }
 
 export type Tournament = {
+  elimination?: TournamentElimination
+  autoGo?: boolean
+  rules?: TournamentRules
   id: string
   name: string
   format: 'sit-and-go' | 'knockout'
@@ -79,6 +101,7 @@ export type NoticeAction = { label: string; kind: 'open-table' | 'accept-invite'
 export type Notice = { id: number; title: string; body?: string; person?: string; action?: NoticeAction }
 
 export type Settings = {
+  boardFinish?: BoardFinish
   felt: FeltTheme
   hints: boolean
   sound: boolean
@@ -104,6 +127,8 @@ export type GameRecord = {
 }
 
 export type World = {
+  practiceXp?: number
+  practiceBestHand?: BestHand | null
   /** Personal practice counters no longer include the original illustrative record. */
   practiceProgressVersion: 1
   people: Record<string, Person>
@@ -117,7 +142,7 @@ export type World = {
   settings: Settings
   stats: { played: number; won: number; skunks: number }
   history: GameRecord[]
-  nav: { tab: Tab; stack: Screen[] }
+  nav: { tab: Tab; stack: Screen[]; tablesView?: 'live' }
 }
 
 // ---------------------------------------------------------------- store plumbing
@@ -127,6 +152,15 @@ const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${serial
 const BOTS: Seats = { you: 'bot', opp: 'bot' }
 
 let world: World = loadWorld(seedWorld)
+// Older installations used the same fictional profile for every practice player.
+const restoredSelf = world.people[ME_ID]
+if (restoredSelf.name === 'Alex Rivers' && restoredSelf.handle === '@alexr' && restoredSelf.place === 'Bayfield, WI')
+  world.people[ME_ID] = PRACTICE_GUEST
+world.nav.stack = world.nav.stack.filter(screen => {
+  if (screen.kind !== 'table') return true
+  const table = world.tables[screen.id]
+  return table && table.status !== 'superseded' && (mySeat(table) !== null || canWatchTable(world, table))
+})
 // Asset URLs can change between APK builds; use the current bundled portraits.
 for (const person of PEOPLE) {
   if (world.people[person.id]) world.people[person.id] = { ...world.people[person.id], avatar: person.avatar }
@@ -200,6 +234,15 @@ export function mySeat(table: Table): Player | null {
   return null
 }
 
+export function activePersonalTables(w: World) {
+  return Object.values(w.tables).filter(table => isActiveTable(table) && mySeat(table) !== null)
+}
+
+export function canWatchTable(w: World, table: Table) {
+  return !mySeat(table) && (table.status === 'playing' || table.status === 'finished') && !!table.seats.you && !!table.seats.opp
+    && table.spectators && (table.visibility === 'public' || (table.visibility === 'friends' && w.friends.includes(table.host)))
+}
+
 export function presenceOf(w: World, id: string): Presence {
   const seated = Object.values(w.tables).some(
     (t) => t.status === 'playing' && (t.seats.you === id || t.seats.opp === id),
@@ -215,31 +258,39 @@ export function needsMe(table: Table) {
   const seat = mySeat(table)
   const game = table.game
   if (!seat || !game || table.status !== 'playing') return false
+  if (game.pendingCount) return seat === (game.pendingCount.stage === 'declare' ? game.pendingCount.owner : other(game.pendingCount.owner))
   if (game.phase === 'discard') return !game.discarded[seat]
   if (game.phase === 'pegging') return !game.peg.done && game.peg.turn === seat
   return game.phase === 'show'
 }
 
 export function roundName(t: Tournament, round: number) {
-  const names = t.size === 8 ? ['Quarterfinal', 'Semifinal', 'Final'] : ['Semifinal', 'Final']
-  return names[round] ?? `Round ${round + 1}`
+  return tournamentRoundName(t.size, t.elimination, round)
 }
 
 function withGame(table: Table, people: Record<string, Person> = world.people): Table {
   const name = (id: string | null) => (id === ME_ID ? 'You' : (id && people[id]?.first) || 'Guest')
+  const game = createGame({ names: { you: name(table.seats.you), opp: name(table.seats.opp) }, target: table.target,
+    rules: table.rules, competitive: !!(table.rules || table.tournamentId) })
   return {
     ...table,
+    autoGo: true,
     status: 'playing',
+    endReason: null,
     searching: false,
+    invited: [],
     gameNo: table.gameNo + 1,
     practiceHands: [],
-    game: createGame({ names: { you: name(table.seats.you), opp: name(table.seats.opp) }, target: table.target }),
+    clockProposal: null,
+    turnDeadlines: nextTurnDeadlines(null, game, undefined, table.turnClock?.seconds ?? 0, Date.now()),
+    game,
   }
 }
 
 // ---------------------------------------------------------------- the clock
 
-const pending = new Map<string, { due: number; game: GameState }>()
+const pending = new Map<string, { due: number; game: GameState; action: GameAction; difficulty: BotDifficulty }>()
+const advancingBrackets = new Set<string>()
 let lastDrift = 0
 
 const seatsFor = (t: Table): Seats => ({
@@ -257,17 +308,18 @@ function tick() {
       continue
     }
     const autoShow = !mySeat(table)
+    if (autoShow && table.tournamentId && advancingBrackets.has(table.tournamentId)) continue
+    const difficulty = getBotDifficulty()
     const entry = pending.get(table.id)
-    if (!entry || entry.game !== game) {
-      const step = nextAutoStep(game, seatsFor(table), autoShow)
-      if (step) pending.set(table.id, { due: now + step.delay * table.pace, game })
+    if (!entry || entry.game !== game || entry.difficulty !== difficulty) {
+      const step = nextAutoStep(game, seatsFor(table), autoShow, difficulty, !!(table.rules || table.tournamentId))
+      if (step) pending.set(table.id, { due: now + step.delay * table.pace, game, action: step.action, difficulty })
       else pending.delete(table.id)
       continue
     }
     if (now < entry.due) continue
     pending.delete(table.id)
-    const step = nextAutoStep(game, seatsFor(table), autoShow)
-    if (step) act(table.id, step.action)
+    applyTableMove(table, entry.action)
   }
 
   if (now - lastDrift > 9000) {
@@ -277,7 +329,11 @@ function tick() {
     )
     if (drifted.length) {
       const tables = { ...world.tables }
-      for (const t of drifted) tables[t.id] = { ...t, watchers: Math.max(0, t.watchers + (Math.random() < 0.55 ? 1 : -1)) }
+      const viewing = world.nav.stack[world.nav.stack.length - 1]
+      for (const t of drifted) {
+        const minimum = viewing?.kind === 'table' && viewing.id === t.id ? 1 : 0
+        tables[t.id] = { ...t, watchers: Math.max(minimum, t.watchers + (Math.random() < 0.55 ? 1 : -1)) }
+      }
       commit({ tables })
     }
   }
@@ -322,6 +378,15 @@ function stopWorld() {
 /** Timers are session-only: recreate their intent from the restored data. */
 function resumePendingWork() {
   for (const table of Object.values(world.tables)) {
+    if (table.clockProposal) scheduleClockAgreement(table)
+    if (table.status === 'playing' && table.game) {
+      const forced = forcedGoAction(table.game)
+      if (forced) applyTableMove(table, forced)
+      else if (table.game.phase === 'show' && !table.game.pendingCount && table.game.show && table.game.show.index < 2)
+        applyTableMove(table, { type: 'show-next' })
+      if (table.host === ME_ID)
+        for (const personId of table.invited) later(1800, () => respondToWatchInvite(table.id, personId))
+    }
     if (table.status === 'waiting') {
       if (table.searching) {
         putTable({ ...table, searching: false })
@@ -353,23 +418,43 @@ if (import.meta.hot) import.meta.hot.dispose(stopWorld)
 
 // ---------------------------------------------------------------- gameplay
 
-/** Applies a move at a table (yours or a bot's) and settles the result when a game ends. */
+/** The player-facing dispatcher never controls a table observed from the rail. */
 export function act(tableId: string, action: GameAction) {
   const table = world.tables[tableId]
-  if (!table?.game || table.status !== 'playing') return
-  const game = gameReducer(table.game, action)
-  if (game === table.game) return
-  const seat = mySeat(table)
-  const updated = { ...table, game }
-  if (seat && !table.tournamentId)
-    updated.practiceHands = recordPracticeTurn(table.practiceHands ?? [], table.game, game, action, seat)
-  if (game.phase === 'game-over') finishTable(updated)
-  else putTable(updated)
+  return table && mySeat(table) ? applyTableMove(table, action) : false
 }
 
-function finishTable(table: Table, reason: 'completed' | 'forfeit' = 'completed') {
+function applyTableMove(table: Table, action: GameAction) {
+  if (!table.game || table.status !== 'playing') return false
+  const moved = gameReducer(table.game, action)
+  if (moved === table.game) return false
+  const game = settleShowForReview(moved)
+  const seat = mySeat(table)
+  // Only a human seat needs time to review before the next deal.
+  const autoConfirms: Player[] = seat ? [other(seat)] : ['you', 'opp']
+  const turnDeadlines = nextTurnDeadlines(table.game, game, table.turnDeadlines,
+    table.turnClock?.seconds ?? 0, Date.now(), autoConfirms, autoConfirms)
+  const updated = { ...table, game, turnDeadlines }
+  if (seat && !table.tournamentId && !table.rules)
+    updated.practiceHands = recordPracticeTurn(table.practiceHands ?? [], table.game, game, action, seat)
+  const shown = seat && newlyCountedHands(table.game, game).find(step => step.owner === seat)
+  if (seat && shown) recordMatchHand(game, seat, shown.hand)
+  const progress = practiceProgress(shown ? shown.hand : null)
+  if (game.phase === 'game-over') finishTable(updated, 'completed', progress)
+  else commit({ tables: { ...world.tables, [table.id]: updated }, ...progress })
+  return true
+}
+
+function practiceProgress(hand: BestHand | null = null) {
+  const prior = { careerXp: world.practiceXp ?? 0, bestHand: world.practiceBestHand ?? null }
+  const progress = hand ? creditHand(prior, hand) : prior
+  return { practiceXp: progress.careerXp, practiceBestHand: progress.bestHand }
+}
+
+function finishTable(table: Table, reason: 'completed' | 'forfeit' = 'completed', progress = practiceProgress()) {
   const game = table.game
-  if (!game) return
+  const current = world.tables[table.id]
+  if (!game || !current || current.gameNo !== table.gameNo || current.status !== 'playing') return
   const seat = mySeat(table)
   let stats = world.stats
   let history = world.history
@@ -400,7 +485,8 @@ function finishTable(table: Table, reason: 'completed' | 'forfeit' = 'completed'
       history = [record, ...history].slice(0, 8)
     }
   }
-  commit({ tables: { ...world.tables, [table.id]: { ...table, status: 'finished' } }, stats, history })
+  const practiceXp = progress.practiceXp + (seat && game.winner && reason === 'completed' ? GAME_XP : 0)
+  commit({ tables: { ...world.tables, [table.id]: { ...table, status: 'finished', endReason: reason, clockProposal: null, turnDeadlines: {} } }, stats, history, ...progress, practiceXp })
 
   if (table.tournamentId) reportMatch(table.tournamentId, table.id)
   else if (!seat) scheduleRematch(table.id)
@@ -416,17 +502,27 @@ function scheduleRematch(tableId: string) {
 
 export function rematch(tableId: string) {
   const table = world.tables[tableId]
-  if (table?.status === 'finished' && mySeat(table) && !table.tournamentId) putTable(withGame(table))
+  if (table?.status !== 'finished' || !mySeat(table) || table.tournamentId) return
+  if (table.quickMatch && activePersonalTables(world).some(t => t.quickMatch)) {
+    quickMatch()
+    return
+  }
+  putTable(withGame(table))
 }
 
 // ---------------------------------------------------------------- tables
 
-type TableOptions = { name: string; target: GameLength; visibility: Visibility; spectators: boolean; invite: string[] }
+type TableOptions = { name: string; target: GameLength; visibility: Visibility; spectators: boolean; invite: string[]; directInviteeId?: string; rules?: TournamentRules; autoGo?: boolean; turnClock?: TurnClockSettings }
 
-export function createTable(options: TableOptions) {
+export function createTable(options: TableOptions, quick = false) {
   const table: Table = {
     id: newId('table'),
-    name: options.name.trim() || 'Open table',
+    name: options.name.trim() || defaultTableName(world.people[ME_ID].handle, world.people[ME_ID].name),
+    rules: options.rules,
+    autoGo: true,
+    quickMatch: quick,
+    ...(options.directInviteeId && { directInviteeId: options.directInviteeId }),
+    turnClock: isTurnClockSettings(options.turnClock) ? options.turnClock : DEFAULT_TURN_CLOCK,
     host: ME_ID,
     seats: { you: ME_ID, opp: null },
     target: options.target,
@@ -448,17 +544,19 @@ export function createTable(options: TableOptions) {
 }
 
 export function quickMatch() {
-  const id = createTable({ name: 'Quick match', target: 121, visibility: 'public', spectators: true, invite: [] })
+  const current = activePersonalTables(world).find(t => t.quickMatch)
+  const id = current?.id ?? createTable({ name: 'Quick match', target: 121, visibility: 'public', spectators: true, invite: [] }, true)
   findOpponent(id)
   openScreen({ kind: 'table', id })
 }
 
 /** Opens a fresh table for you and a friend and sends them the invitation. */
 export function playWith(personId: string) {
-  const friend = world.people[personId]
-  if (!friend) return
-  const name = `${world.people[ME_ID].first} & ${friend.first}`
-  const id = createTable({ name, target: 121, visibility: 'friends', spectators: true, invite: [personId] })
+  if (!world.people[personId] || personId === ME_ID) return
+  const top = world.nav.stack[world.nav.stack.length - 1]
+  if (top?.kind === 'table' && world.tables[top.id]?.directInviteeId === personId) return
+  const id = createTable({ name: '', target: 121, visibility: 'private', spectators: world.settings.allowWatch,
+    invite: [personId], directInviteeId: personId })
   openScreen({ kind: 'table', id })
 }
 
@@ -489,22 +587,33 @@ export function findOpponent(tableId: string) {
 export function inviteToTable(tableId: string, personId: string) {
   const table = world.tables[tableId]
   const person = world.people[personId]
-  if (!table || !person) return
+  if (!table || !person || table.host !== ME_ID || Object.values(table.seats).includes(personId)) return
+  if (!(table.status === 'waiting' && !table.seats.opp) && !(table.status === 'playing' && table.spectators)) return
+  const tables = { ...world.tables }
+  for (const old of Object.values(tables)) {
+    if (old.id === tableId || old.host !== ME_ID) continue
+    const invited = old.invited.filter(id => id !== personId)
+    if (old.status === 'waiting' && old.directInviteeId === personId && !invited.length) delete tables[old.id]
+    else if (old.invited.length !== invited.length) tables[old.id] = { ...old, invited }
+  }
+  const pending = table.invited.includes(personId)
+  tables[tableId] = pending ? table : { ...table, invited: [...table.invited, personId] }
+  commit({ tables })
+  if (pending) return
   if (table.status === 'waiting') {
-    if (table.invited.includes(personId) || table.seats.opp) return
-    putTable({ ...table, invited: [...table.invited, personId] })
     later(1800 + Math.random() * 2400, () => respondToInvite(tableId, personId))
     return
   }
-  if (table.status === 'playing' && table.spectators) {
-    notify({ title: `Invitation sent to ${person.first}`, body: 'They can watch from the rail.', person: personId })
-    later(2600 + Math.random() * 1800, () => {
-      const current = world.tables[tableId]
-      if (!current?.spectators || presenceOf(world, personId) !== 'online') return
-      putTable({ ...current, watchers: current.watchers + 1 })
-      notify({ title: `${person.first} is watching your table`, person: personId })
-    })
-  }
+  notify({ title: `Invitation sent to ${person.first}`, body: 'They can watch from the rail.', person: personId })
+  later(2600 + Math.random() * 1800, () => respondToWatchInvite(tableId, personId))
+}
+
+function respondToWatchInvite(tableId: string, personId: string) {
+  const current = world.tables[tableId]
+  if (!current || !current.invited.includes(personId)) return
+  const joined = current.status === 'playing' && current.spectators && presenceOf(world, personId) === 'online'
+  putTable({ ...current, invited: current.invited.filter(id => id !== personId), watchers: current.watchers + (joined ? 1 : 0) })
+  if (joined) notify({ title: `${world.people[personId].first} is watching your table`, person: personId })
 }
 
 function respondToInvite(tableId: string, personId: string) {
@@ -531,21 +640,81 @@ function respondToInvite(tableId: string, personId: string) {
 
 export function toggleSpectators(tableId: string) {
   const table = world.tables[tableId]
-  if (!table || table.host !== ME_ID) return
+  if (!table || table.host !== ME_ID || (table.quickMatch && table.status === 'playing')) return
   putTable({ ...table, spectators: !table.spectators, watchers: table.spectators ? 0 : table.watchers })
 }
 
-/** Leaves the table view; walking away from your own game counts as a forfeit. */
-export function leaveTable(tableId: string) {
+function applyTableClock(table: Table, settings: TurnClockSettings) {
+  const seat = mySeat(table)
+  const autoConfirms: Player[] = seat ? [other(seat)] : ['you', 'opp']
+  const deadlines = nextTurnDeadlines(table.game, table.game,
+    table.turnClock?.seconds === settings.seconds ? table.turnDeadlines : undefined,
+    settings.seconds, Date.now(), autoConfirms, autoConfirms)
+  putTable({ ...table, turnClock: settings, turnDeadlines: deadlines, clockProposal: null })
+}
+
+export function changeTableClock(id: string, settings: TurnClockSettings) {
+  const table = world.tables[id]
+  const seat = table && mySeat(table)
+  if (!seat || !isTurnClockSettings(settings) || table.tournamentId || !isActiveTable(table) || table.clockProposal) return false
+  if (table.quickMatch) {
+    if (table.status !== 'playing') return false
+    const active = table.turnClock ?? DEFAULT_TURN_CLOCK
+    if (active.seconds === settings.seconds && active.bell === settings.bell) return false
+    const proposed = { ...table, clockProposal: { id: newId('clock'), by: seat, settings } }
+    putTable(proposed)
+    scheduleClockAgreement(proposed)
+  } else {
+    if (table.host !== ME_ID) return false
+    applyTableClock(table, settings)
+  }
+  return true
+}
+
+export function changeWaitingRules(id: string, rules?: TournamentRules) {
+  const table = world.tables[id]
+  if (!table || table.host !== ME_ID || table.status !== 'waiting' || table.quickMatch || table.tournamentId) return false
+  putTable({ ...table, rules })
+  return true
+}
+
+function scheduleClockAgreement(table: Table) {
+  const proposal = table.clockProposal
+  // Let the human review an incoming proposal. Only the bot can answer on its own.
+  if (!proposal || proposal.by !== mySeat(table) || !table.seats[other(proposal.by)]) return
+  later(2400, () => resolveClockProposal(table.id, proposal.id, other(proposal.by), true))
+}
+
+function resolveClockProposal(id: string, proposalId: string, actor: Player, accept: boolean) {
+  const table = world.tables[id]
+  const proposal = table?.clockProposal
+  if (!proposal || proposal.id !== proposalId || !table.quickMatch || table.status !== 'playing') return false
+  if (accept && proposal.by === actor) return false
+  if (accept) applyTableClock(table, proposal.settings)
+  else putTable({ ...table, clockProposal: null })
+  return true
+}
+
+export function respondTableClock(id: string, proposalId: string, accept: boolean) {
+  const table = world.tables[id]
+  const seat = table && mySeat(table)
+  return seat ? resolveClockProposal(id, proposalId, seat, accept) : false
+}
+
+export function closeWaitingTable(tableId: string) {
+  const table = world.tables[tableId]
+  if (!table || table.status !== 'waiting' || table.host !== ME_ID) return false
+  dropTable(tableId)
+  return true
+}
+
+/** A confirmation opened during one game can never concede a later rematch. */
+export function forfeitGame(tableId: string, gameNo: number) {
   const table = world.tables[tableId]
   const seat = table ? mySeat(table) : null
-  goBack()
-  if (!table || !seat) return
-  if (table.status === 'playing' && table.game) {
-    finishTable({ ...table, game: { ...table.game, phase: 'game-over', winner: other(seat) } }, 'forfeit')
-  } else if (table.status === 'waiting' && table.host === ME_ID) {
-    dropTable(tableId)
-  }
+  if (!seat || table.status !== 'playing' || !table.game || table.gameNo !== gameNo) return false
+  finishTable({ ...table, game: { ...table.game, pendingCount: null, phase: 'game-over', winner: other(seat) } }, 'forfeit')
+  return true
 }
 
 const REPLIES: Record<string, string[]> = {
@@ -558,7 +727,7 @@ const REPLIES: Record<string, string[]> = {
 
 export function sendChat(tableId: string, text: string) {
   const table = world.tables[tableId]
-  if (!table) return
+  if (!table || (table.status === 'playing' && (table.tournamentId || table.rules) && !mySeat(table))) return
   const line = (from: string, said: string): ChatLine => ({ id: serial++, from, text: said, at: Date.now() })
   putTable({ ...table, chat: [...table.chat.slice(-12), line(ME_ID, text)] })
   const seat = mySeat(table)
@@ -666,6 +835,19 @@ export function leaveTourney(id: string) {
   putTourney({ ...t, entrants: t.entrants.filter((p) => p !== ME_ID) })
 }
 
+export function cancelPracticeTournament(id: string): boolean {
+  const tournament = world.tournaments[id]
+  if (!tournament?.hostedByMe || tournament.status !== 'registering') return false
+  const tournaments = { ...world.tournaments }
+  delete tournaments[id]
+  commit({
+    tournaments,
+    nav: { ...world.nav, stack: world.nav.stack.filter(screen => !(screen.kind === 'tourney' && screen.id === id)) },
+    notices: world.notices.filter(notice => !(notice.action?.kind === 'open-tourney' && notice.action.target === id)),
+  })
+  return true
+}
+
 /** Seats players from the lodge one by one until the bracket is full, then starts it. */
 export function fillTourney(id: string, delay = 600) {
   const tournament = world.tournaments[id]
@@ -691,14 +873,17 @@ function maybeStart(id: string) {
   if (t?.status === 'registering' && t.entrants.length >= t.size) later(1200, () => startTourney(id))
 }
 
-type TourneyOptions = { name: string; format: Tournament['format']; target: GameLength; spectators: boolean; invite: string[] }
+type TourneyOptions = { name: string; format: Tournament['format']; elimination?: TournamentElimination; target: GameLength; spectators: boolean; invite: string[]; rules?: TournamentRules; autoGo?: boolean }
 
 export function hostTourney(options: TourneyOptions) {
   const id = newId('tourney')
   const size = options.format === 'knockout' ? 8 : 4
   putTourney({
     id,
-    name: options.name.trim() || 'Lodge Cup',
+    name: options.name.trim() || defaultTournamentName(world.people[ME_ID].handle),
+    elimination: options.elimination ?? 'single',
+    rules: options.rules ?? DEFAULT_TOURNAMENT_RULES,
+    autoGo: true,
     format: options.format,
     size,
     target: options.target,
@@ -715,6 +900,13 @@ export function hostTourney(options: TourneyOptions) {
     later(1500 + i * 900 + Math.random() * 1200, () => respondToTourneyInvite(id, personId)),
   )
   return id
+}
+
+export function changeTourneyRules(id: string, rules: TournamentRules): boolean {
+  const t = world.tournaments[id]
+  if (!t?.hostedByMe || t.status !== 'registering' || !isTournamentRules(rules)) return false
+  if (!sameTournamentRules(t.rules, rules)) putTourney({ ...t, rules })
+  return true
 }
 
 function respondToTourneyInvite(id: string, personId: string) {
@@ -734,23 +926,22 @@ function respondToTourneyInvite(id: string, personId: string) {
 
 function startTourney(id: string) {
   const t = world.tournaments[id]
-  if (!t || t.status !== 'registering') return
+  if (!t || t.status !== 'registering' || t.entrants.length !== t.size) return
   const running: Tournament = { ...t, status: 'running', invited: [], filling: false, rounds: [] }
-  const entrants = shuffle(t.entrants)
-  const matches: Match[] = []
-  for (let i = 0; i + 1 < entrants.length; i += 2) matches.push(createMatch(running, entrants[i], entrants[i + 1], 0))
+  const matches = openingTournamentPairs(shuffle(t.entrants)).map(([a, b], index) => createMatch(running, a, b, 0, index))
   putTourney({ ...running, rounds: [matches] })
   if (!announceMyMatch(running, matches, 0)) {
     notify({ title: `${t.name} has begun`, action: { label: 'Bracket', kind: 'open-tourney', target: id } })
   }
 }
 
-function createMatch(t: Tournament, a: string, b: string, round: number): Match {
+function createMatch(t: Tournament, a: string, b: string, round: number, matchIndex: number): Match {
   const mine = a === ME_ID || b === ME_ID
   const [you, opp] = b === ME_ID ? [b, a] : [a, b]
   const table = withGame({
     id: newId('table'),
-    name: `${t.name} · ${roundName(t, round)}`,
+    name: tournamentTableName(t.name, tournamentMatchName(t.size, t.elimination, round, matchIndex)),
+    rules: t.rules,
     host: a,
     seats: { you, opp },
     target: t.target,
@@ -774,9 +965,10 @@ function announceMyMatch(t: Tournament, matches: Match[], round: number) {
   const mine = matches.find((m) => m.a === ME_ID || m.b === ME_ID)
   if (!mine) return false
   const opponent = mine.a === ME_ID ? mine.b : mine.a
+  const stage = tournamentMatchName(t.size, t.elimination, round, matches.indexOf(mine))
   notify({
-    title: round === 0 ? `${t.name} has begun` : `Your ${roundName(t, round).toLowerCase()} is ready`,
-    body: `${roundName(t, round)} vs ${firstName(world, opponent)}`,
+    title: round === 0 ? `${t.name} has begun` : `Your ${stage.toLowerCase()} is ready`,
+    body: `${stage} vs ${firstName(world, opponent)}`,
     person: opponent,
     action: { label: 'Play', kind: 'open-table', target: mine.tableId },
   })
@@ -787,7 +979,9 @@ function reportMatch(tourneyId: string, tableId: string) {
   const t = world.tournaments[tourneyId]
   const table = world.tables[tableId]
   const game = table?.game
-  if (!t || !game?.winner) return
+  if (t?.status !== 'running' || !game?.winner) return
+  const current = t.rounds[t.rounds.length - 1]
+  if (!current?.some(m => m.tableId === tableId && !m.winner)) return
   const winner = table.seats[game.winner]
   const seatOf = (id: string): Player => (table.seats.you === id ? 'you' : 'opp')
   const rounds = t.rounds.map((round) =>
@@ -799,11 +993,10 @@ function reportMatch(tourneyId: string, tableId: string) {
 }
 
 function advance(t: Tournament): Tournament {
-  const current = t.rounds[t.rounds.length - 1]
-  if (!current || current.some((m) => !m.winner)) return t
-  const winners = current.map((m) => m.winner as string)
-  if (winners.length === 1) {
-    const champion = winners[0]
+  const next = nextTournamentRound(t.size, t.elimination, t.entrants, t.rounds)
+  if (next.status === 'waiting') return t
+  if (next.status === 'complete') {
+    const champion = next.champion
     notify({
       title: champion === ME_ID ? `You won ${t.name}!` : `${firstName(world, champion)} won ${t.name}`,
       body: champion === ME_ID ? 'Champion of the lodge. Well pegged.' : 'The bracket is complete.',
@@ -813,25 +1006,38 @@ function advance(t: Tournament): Tournament {
     return { ...t, status: 'complete', champion }
   }
   const round = t.rounds.length
-  const matches: Match[] = []
-  for (let i = 0; i + 1 < winners.length; i += 2) matches.push(createMatch(t, winners[i], winners[i + 1], round))
+  const matches = next.pairs.map(([a, b], index) => createMatch(t, a, b, round, index))
   announceMyMatch(t, matches, round)
   return { ...t, rounds: [...t.rounds, matches] }
 }
 
 /** Finishes every match that doesn't involve you, round after round, until you're needed. */
-export function skipAhead(tourneyId: string) {
-  for (let guard = 0; guard < 6; guard++) {
-    const t = world.tournaments[tourneyId]
-    if (!t || t.status !== 'running') return
-    const current = t.rounds[t.rounds.length - 1]
-    const open = current.filter((m) => !m.winner && m.a !== ME_ID && m.b !== ME_ID)
-    if (!open.length) return
-    for (const match of open) {
+export async function skipAhead(tourneyId: string) {
+  if (advancingBrackets.has(tourneyId)) return
+  advancingBrackets.add(tourneyId)
+  try {
+    let deadline = performance.now() + 8
+    for (;;) {
+      const t = world.tournaments[tourneyId]
+      if (!t || t.status !== 'running') return
+      const match = lastItem(t.rounds)?.find(m => !m.winner && m.a !== ME_ID && m.b !== ME_ID)
+      if (!match) return
       const table = world.tables[match.tableId]
-      if (!table?.game) continue
-      finishTable({ ...table, game: simulateGame(table.game.names, table.target).state })
+      if (!table?.game || table.status !== 'playing' || mySeat(table)) return
+      let game = table.game
+      for (const next of botGameSteps(game, getBotDifficulty(), true)) {
+        game = next
+        if (performance.now() >= deadline) {
+          await new Promise<void>(resolve => window.setTimeout(resolve, 0))
+          if (world.tables[table.id]?.game !== table.game) return
+          deadline = performance.now() + 8
+        }
+      }
+      if (game.phase !== 'game-over') return
+      finishTable({ ...world.tables[table.id], game })
     }
+  } finally {
+    advancingBrackets.delete(tourneyId)
   }
 }
 
@@ -869,19 +1075,52 @@ function stopWatching(screens: Screen[]) {
   if (changed) commit({ tables })
 }
 
-export function openTab(tab: Tab) {
+export function openTab(tab: Tab, tablesView?: 'live') {
   stopWatching(world.nav.stack)
-  commit({ nav: { tab, stack: [] } })
+  commit({ nav: tablesView === 'live' && tab === 'tables' ? { tab, stack: [], tablesView } : { tab, stack: [] } })
 }
 
 export function openScreen(screen: Screen) {
+  const table = screen.kind === 'table' ? world.tables[screen.id] : undefined
+  if (screen.kind === 'table' && (!table || table.status === 'superseded' || (!mySeat(table) && !canWatchTable(world, table)))) return
   const top = world.nav.stack[world.nav.stack.length - 1]
   if (top?.kind === screen.kind && top.id === screen.id) return
   if (top?.kind === 'table') stopWatching([top])
   const stack = world.nav.stack.filter((s) => s.kind !== 'table' && !(s.kind === screen.kind && s.id === screen.id))
   commit({ nav: { ...world.nav, stack: [...stack, screen] } })
-  const table = screen.kind === 'table' ? world.tables[screen.id] : undefined
   if (table && !mySeat(table) && table.spectators) putTable({ ...table, watchers: table.watchers + 1 })
+}
+
+export function watchTable(id: string) {
+  const table = world.tables[id]
+  if (!table || table.status !== 'playing' || !canWatchTable(world, table)) return false
+  openScreen({ kind: 'table', id })
+  return true
+}
+
+/** Enter a public two-bot game, even when the last offline session was at a personal table. */
+export function watchBotGame() {
+  const publicGames = Object.values(world.tables).filter(table => table.visibility === 'public' && canWatchTable(world, table))
+  let table = publicGames.find(t => t.status === 'playing')
+  if (!table) {
+    const occupied = new Set(Object.values(world.tables)
+      .filter(isActiveTable).flatMap(t => [t.seats.you, t.seats.opp]))
+    const finished = publicGames.find(t => t.status === 'finished' && !t.tournamentId
+      && !occupied.has(t.seats.you) && !occupied.has(t.seats.opp))
+    let people = world.people
+    if (finished) table = withGame(finished)
+    else {
+      // Dedicated exhibition identities make this fallback independent of every player's existing seat.
+      const guests: Person[] = ['Alder', 'Juniper'].map(first => ({
+        id: newId('exhibition-bot'), name: first, first, handle: '@' + first.toLowerCase(), place: 'The lodge', rating: 0, presence: 'online',
+      }))
+      people = { ...people, ...Object.fromEntries(guests.map(p => [p.id, p])) }
+      table = withGame(lodgeTable(newId('exhibition'), 'The exhibition table', { you: guests[0].id, opp: guests[1].id }, 61), people)
+    }
+    commit({ people, tables: { ...world.tables, [table.id]: table } })
+  }
+  openTab('tables')
+  watchTable(table.id)
 }
 
 export function goBack() {
@@ -891,15 +1130,30 @@ export function goBack() {
 }
 
 export function updateSettings(patch: Partial<Settings>) {
+  if (patch.boardFinish !== undefined && availableFinish(patch.boardFinish, world.practiceXp) !== patch.boardFinish) return
   commit({ settings: { ...world.settings, ...patch } })
+}
+
+export function syncPracticeMember(member: { displayName: string; handle: string } | null) {
+  const next = member ? {
+    ...PRACTICE_GUEST,
+    name: member.displayName,
+    first: member.displayName.trim().split(/\s+/)[0],
+    handle: '@' + member.handle,
+  } : PRACTICE_GUEST
+  const previous = world.people[ME_ID]
+  if (previous.name === next.name && previous.handle === next.handle) return
+  commit({ people: { ...world.people, [ME_ID]: next } })
+  flushWorld()
 }
 
 export function resetDemo() {
   timers.forEach((timer) => window.clearTimeout(timer))
   timers.clear()
   pending.clear()
-  const settings = world.settings
-  world = { ...seedWorld(), settings }
+  const settings = world.settings, self = world.people[ME_ID]
+  world = { ...seedWorld(), settings: { ...settings, boardFinish: 'room' } }
+  world.people[ME_ID] = self
   // Reset must reach disk before an immediate native close or error-boundary reload.
   flushWorld()
   listeners.forEach((listener) => listener())
@@ -920,18 +1174,14 @@ function fastForward(game: GameState, progress: number) {
   return state
 }
 
-function seedWorld(): World {
-  const people = Object.fromEntries(PEOPLE.map((p) => [p.id, p]))
-  const table = (
-    id: string,
-    name: string,
-    seats: Record<Player, string | null>,
-    target: GameLength,
-    extra: Partial<Table> = {},
-  ): Table => ({
+function lodgeTable(
+  id: string, name: string, seats: Table['seats'], target: GameLength, extra: Partial<Table> = {},
+): Table {
+  return {
     id,
     name,
     host: (seats.you ?? seats.opp) as string,
+    autoGo: true,
     seats,
     target,
     visibility: 'public',
@@ -946,23 +1196,28 @@ function seedWorld(): World {
     searching: false,
     chat: [],
     ...extra,
-  })
+  }
+}
+function seedWorld(): World {
+  const people = Object.fromEntries(PEOPLE.map((p) => [p.id, p]))
   const live = (t: Table, progress: number): Table => {
     const started = withGame(t, people)
     return { ...started, game: started.game && fastForward(started.game, progress) }
   }
 
   const tables = [
-    live(table('porch-light', 'Porch Light', { you: 'hazel', opp: 'gus' }, 121, { watchers: 14 }), 64),
-    live(table('back-room', 'The Back Room', { you: 'theo', opp: 'priya' }, 121, { spectators: false }), 40),
-    live(table('sunday-regulars', 'Sunday Regulars', { you: 'ruth', opp: 'nora' }, 61, { visibility: 'friends', watchers: 3 }), 24),
-    table('lakeside', 'Lakeside', { you: null, opp: 'eli' }, 121),
-    table('quick-61', 'Quick 61 · all welcome', { you: null, opp: 'june' }, 61),
+    live(lodgeTable('porch-light', 'Porch Light', { you: 'hazel', opp: 'gus' }, 121, { watchers: 14 }), 64),
+    live(lodgeTable('back-room', 'The Back Room', { you: 'theo', opp: 'priya' }, 121, { spectators: false }), 40),
+    live(lodgeTable('sunday-regulars', 'Sunday Regulars', { you: 'ruth', opp: 'nora' }, 61, { visibility: 'friends', watchers: 3 }), 24),
+    lodgeTable('lakeside', 'Lakeside', { you: null, opp: 'eli' }, 121),
+    lodgeTable('quick-61', 'Quick 61 · all welcome', { you: null, opp: 'june' }, 61),
   ]
 
   const tournaments: Tournament[] = [
     {
       id: 'fireside-friday',
+      autoGo: true,
+      rules: DEFAULT_TOURNAMENT_RULES,
       name: 'Fireside Friday',
       format: 'knockout',
       size: 8,
@@ -978,6 +1233,8 @@ function seedWorld(): World {
     },
     {
       id: 'sit-and-go',
+      autoGo: true,
+      rules: DEFAULT_TOURNAMENT_RULES,
       name: 'Sit & Go 61',
       format: 'sit-and-go',
       size: 4,
@@ -995,6 +1252,8 @@ function seedWorld(): World {
 
   return {
     practiceProgressVersion: 1,
+    practiceXp: 0,
+    practiceBestHand: null,
     people,
     friends: ['margaret', 'hazel', 'walt', 'june', 'theo', 'ruth'],
     incoming: ['priya'],

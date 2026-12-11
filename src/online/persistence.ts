@@ -1,6 +1,11 @@
 import { cardValue, type Card } from '../game/cards'
-import type { GameState, Player } from '../game/engine'
-import type { World } from './world'
+import { scoreOf, type GameState, type Player } from '../game/engine'
+import type { Tournament, World } from './world'
+import { nextTournamentRound } from '../../shared/tournament-bracket'
+import { isTournamentRules } from '../../shared/table-rules'
+import { isTurnClockSettings } from '../../shared/turn-clock'
+import { isActiveTable } from '../../shared/active-table'
+import { availableFinish, creditArchivedHands, recordedGameXp, type CareerProgress } from '../../shared/career'
 
 /** A local, offline demo snapshot. Additive settings migrate below; incompatible shapes need a new version. */
 export const WORLD_STORAGE_KEY = 'table121.world'
@@ -20,8 +25,17 @@ const player = (value: unknown): value is Player => value === 'you' || value ===
 const pair = (value: unknown, check: (item: any) => boolean) => record(value) && check(value.you) && check(value.opp)
 const nullablePlayer = (value: unknown) => value === null || player(value)
 const points = (value: unknown) => record(value) && ['pegging', 'hand', 'crib', 'heels'].every(key => integer(value[key], 0, 121))
-const scorecard = (value: unknown) => value === undefined || list(value, row => record(row)
-  && integer(row.number, 1) && player(row.dealer) && points(row.you) && points(row.opp), 300)
+const dealtCards = (value: unknown) => cards(value) && value.length === 6 && unique(value.map(c => c.id))
+const discardCards = (value: unknown) => cards(value) && (value.length === 0 || value.length === 2) && unique(value.map(c => c.id))
+const handCards = (value: unknown) => value === undefined || (record(value)
+  && (value.starter === null || card(value.starter))
+  && (value.dealt === undefined || dealtCards(value.dealt))
+  && (value.discarded === undefined || discardCards(value.discarded))
+  && list(value.plays, play => record(play) && player(play.by) && (play.card === null || card(play.card)) && integer(play.count, 0, 31), 16)
+  && list(value.shown, show => record(show) && player(show.owner) && bool(show.isCrib) && cards(show.cards) && show.cards.length === 4, 3))
+const scorecard = (value: unknown, inGame = false) => value === undefined || list(value, row => record(row)
+  && integer(row.number, 1) && player(row.dealer) && points(row.you) && points(row.opp) && handCards(row.cards)
+  && (row.pockets === undefined || (inGame && pair(row.pockets, p => record(p) && dealtCards(p.dealt) && discardCards(p.discarded)))), 300)
 const practiceHands = (value: unknown) => value === undefined || list(value, row => record(row)
   && integer(row.number, 1) && bool(row.ownCrib) && cards(row.kept) && row.kept.length === 4
   && cards(row.discarded) && row.discarded.length === 2 && (row.starter === null || card(row.starter))
@@ -30,17 +44,54 @@ const card = (value: unknown): value is Card => record(value) && integer(value.r
   && oneOf(value.suit, ['S', 'H', 'D', 'C']) && value.id === `${value.rank}${value.suit}`
 const cards = (value: unknown): value is Card[] => list(value, card, 52)
 const unique = (values: string[]) => new Set(values).size === values.length
+const validBestHand = (value: unknown) => record(value) && integer(value.points, 0, 29)
+  && card(value.starter) && cards(value.cards) && value.cards.length === 4
+  && unique([...value.cards, value.starter].map(c => c.id))
+function validMatchHands(value: unknown, hand: number) {
+  return record(value) && Object.entries(value).every(([seat, tally]) =>
+    player(seat) && record(tally) && validBestHand(tally.bestHand)
+    && integer(tally.goodHands, 0, hand) && integer(tally.greatHands, 0, hand)
+    && tally.goodHands + tally.greatHands <= hand)
+}
 const has = (value: object, key: string) => Object.prototype.hasOwnProperty.call(value, key)
+const validRules = (value: unknown) => value === undefined || isTournamentRules(value)
+
+function validPendingCount(game: Record<string, any>) {
+  const count = game.pendingCount
+  if (count == null) return true
+  if (!isTournamentRules(game.rules) || game.rules.manualCounting === false || !record(count) || !player(count.owner) || !integer(count.total, 0, 29)) return false
+  if (count.stage === 'declare') {
+    if (count.declared !== null) return false
+  } else if (count.stage !== 'muggins' || !game.rules.muggins || !integer(count.declared, 0, 29)) return false
+  if (count.source === 'hand' || count.source === 'crib') {
+    const step = game.show?.steps?.[game.show.index]
+    return game.phase === 'show' && step?.owner === count.owner
+      && step.isCrib === (count.source === 'crib') && step.score.total === count.total
+  }
+  return game.phase === 'pegging' && game.rules.manualPegging
+    && (count.source === 'heels'
+      ? game.starter?.rank === 11 && game.dealer === count.owner && count.total === 2
+      : (count.source === 'play' || (count.source === 'go' && count.total === 1)) && game.peg.lastBy === count.owner)
+}
+
+function validCountReceipt(receipt: unknown) {
+  if (receipt == null) return true
+  return record(receipt) && player(receipt.owner) && oneOf(receipt.source, ['hand', 'crib', 'play', 'go', 'heels'])
+    && integer(receipt.declared, 0, 29) && integer(receipt.credited, 0, receipt.declared)
+    && (receipt.claim === null || integer(receipt.claim, 0, 29)) && integer(receipt.claimCredit, 0, receipt.claim ?? 0)
+}
 
 /** Reject partial or impossible games before they can reach the reducer or board UI. */
-function validGame(value: unknown): value is GameState {
+export function validGame(value: unknown): value is GameState {
   if (!record(value) || !oneOf(value.phase, ['discard', 'cut', 'pegging', 'show', 'game-over'])
     || !pair(value.names, text) || !oneOf(value.target, [61, 121]) || !integer(value.hand, 1)
     || !player(value.dealer) || !cards(value.deck) || !pair(value.hands, cards) || !cards(value.crib)
     || !pair(value.discarded, bool) || !(value.starter === null || card(value.starter))
     || !pair(value.pegs, (p) => record(p) && integer(p.a, -1, value.target) && integer(p.b, -1, value.target))
-    || !nullablePlayer(value.winner) || !integer(value.nextEventId) || !scorecard(value.scorecard)
+    || !nullablePlayer(value.winner) || !integer(value.nextEventId) || !scorecard(value.scorecard, true) || !validRules(value.rules)
+    || (value.autoGo !== undefined && !bool(value.autoGo))
     || !list(value.events, (e) => record(e) && integer(e.id) && player(e.player) && text(e.label)
+      && (e.play === undefined || e.kind === 'card' && record(e.play) && card(e.play.card) && integer(e.play.count, 1, 31))
       && integer(e.points) && oneOf(e.kind, ['info', 'card', 'peg', 'say-go', 'go', 'last', 'heels', 'show']), 100)) return false
 
   const physical: Card[] = [...value.deck, ...value.hands.you, ...value.hands.opp, ...value.crib,
@@ -67,12 +118,15 @@ function validGame(value: unknown): value is GameState {
   if (value.show !== null) {
     if (!record(value.show) || !integer(value.show.index, 0, 2) || !list(value.show.steps, (s) =>
       record(s) && player(s.owner) && bool(s.isCrib) && cards(s.cards) && s.cards.length === 4
+      && validCountReceipt(s.receipt) && (s.receipt == null || s.receipt.owner === s.owner && s.receipt.source === (s.isCrib ? 'crib' : 'hand'))
       && record(s.score) && integer(s.score.total, 0, 29) && list(s.score.items, (i) =>
         record(i) && integer(i.points, 1, 12) && cards(i.cards)
         && oneOf(i.kind, ['fifteen', 'thirty-one', 'pair', 'pair-royal', 'double-pair-royal', 'run', 'flush', 'nobs']), 30)
       && s.score.items.reduce((sum: number, i: { points: number }) => sum + i.points, 0) === s.score.total, 3)
-      || value.show.steps.length !== 3) return false
+      || value.show.steps.length !== 3
+      || (value.show.readySeat !== undefined && (!player(value.show.readySeat) || value.phase !== 'show' || value.show.index !== 2 || value.pendingCount))) return false
   }
+  if (!validPendingCount(value) || !validCountReceipt(value.lastCount)) return false
   if (value.phase === 'game-over') return player(value.winner)
   if (value.winner !== null) return false
   if (value.phase === 'discard') return value.starter === null && !(value.discarded.you && value.discarded.opp)
@@ -80,6 +134,22 @@ function validGame(value: unknown): value is GameState {
   if (value.phase === 'cut') return value.starter === null
   if (!value.starter) return false
   return value.phase !== 'show' || (peg.done && value.show !== null)
+}
+
+function validTournamentDraw(t: Tournament) {
+  if (t.status === 'registering') return t.rounds.length === 0 && t.champion === null
+  if (!t.rounds.length) return false
+  const seeds = t.rounds[0].flatMap(match => [match.a, match.b])
+  if (seeds.length !== t.size || !unique(seeds) || !seeds.every(id => t.entrants.includes(id))) return false
+  for (let i = 0; i < t.rounds.length; i++) {
+    const next = nextTournamentRound(t.size, t.elimination, seeds, t.rounds.slice(0, i))
+    const round = t.rounds[i]
+    if (next.status !== 'play' || round.length !== next.pairs.length ||
+      !next.pairs.every(([a, b], j) => a === round[j].a && b === round[j].b)) return false
+  }
+  const next = nextTournamentRound(t.size, t.elimination, seeds, t.rounds)
+  return t.status === 'complete' ? next.status === 'complete' && t.champion === next.champion
+    : next.status === 'waiting' && t.champion === null
 }
 
 function validWorld(value: unknown): value is World {
@@ -106,23 +176,36 @@ function validWorld(value: unknown): value is World {
   const tourneyId = (id: unknown) => text(id) && has(value.tournaments, id)
   if (!Object.entries(value.tables).every(([id, t]) => record(t) && t.id === id && text(t.name)
     && person(t.host) && pair(t.seats, (seat) => seat === null || person(seat)) && target(t.target)
-    && oneOf(t.visibility, ['public', 'friends', 'private']) && bool(t.spectators) && integer(t.watchers)
+    && oneOf(t.visibility, ['public', 'friends', 'private']) && bool(t.spectators) && integer(t.watchers) && validRules(t.rules)
+    && (t.turnClock === undefined || isTurnClockSettings(t.turnClock))
+    && (t.autoGo === undefined || bool(t.autoGo))
+    && (t.quickMatch === undefined || bool(t.quickMatch))
+    && (t.directInviteeId === undefined || person(t.directInviteeId))
+    && (t.status !== 'superseded' || (t.quickMatch === true && t.host === 'me' && t.tournamentId === null))
+    && (t.endReason == null || (t.status === 'finished' && oneOf(t.endReason, ['completed', 'forfeit'])))
+    && (t.turnDeadlines === undefined || (record(t.turnDeadlines) &&
+      Object.entries(t.turnDeadlines).every(([seat, deadline]) => player(seat) && integer(deadline))))
+    && (t.clockProposal == null || (t.quickMatch === true && t.status === 'playing' && record(t.clockProposal)
+      && text(t.clockProposal.id) && player(t.clockProposal.by) && isTurnClockSettings(t.clockProposal.settings)))
     && integer(t.gameNo) && practiceHands(t.practiceHands) && (t.tournamentId === null || tourneyId(t.tournamentId))
     && typeof t.pace === 'number' && t.pace > 0 && t.pace <= 10 && people(t.invited) && bool(t.searching)
     && list(t.chat, (line) => record(line) && integer(line.id) && person(line.from) && text(line.text) && integer(line.at), 100)
-    && (t.status === 'waiting' ? t.game === null : validGame(t.game) && t.game.target === t.target
+    && (t.game === null ? t.status === 'waiting' || t.status === 'superseded' : validGame(t.game) && t.game.target === t.target
+      && t.rules?.muggins === t.game.rules?.muggins && t.rules?.manualPegging === t.game.rules?.manualPegging
+      && t.rules?.manualCounting === t.game.rules?.manualCounting
       && person(t.seats.you) && person(t.seats.opp) && t.seats.you !== t.seats.opp
-      && ((t.status === 'playing' && t.game.phase !== 'game-over') || (t.status === 'finished' && t.game.phase === 'game-over'))))) return false
+      && (t.game.phase === 'game-over' ? t.status === 'finished' : t.status === 'playing' || t.status === 'superseded')))) return false
   if (!Object.entries(value.tournaments).every(([id, t]) => record(t) && t.id === id && text(t.name)
     && oneOf(t.format, ['sit-and-go', 'knockout']) && oneOf(t.size, [4, 8]) && target(t.target)
-    && bool(t.spectators) && bool(t.hostedByMe) && people(t.entrants) && t.entrants.length <= t.size && people(t.invited)
+    && (t.elimination === undefined || oneOf(t.elimination, ['single', 'double']))
+    && bool(t.spectators) && validRules(t.rules) && bool(t.hostedByMe) && people(t.entrants) && t.entrants.length <= t.size && people(t.invited)
+    && (t.autoGo === undefined || bool(t.autoGo))
     && (t.filling === undefined || bool(t.filling)) && oneOf(t.status, ['registering', 'running', 'complete'])
     && (t.champion === null || person(t.champion)) && text(t.blurb)
     && list(t.rounds, (round) => list(round, (m) => record(m) && text(m.id) && person(m.a) && person(m.b)
       && tableId(m.tableId) && (m.winner === null || m.winner === m.a || m.winner === m.b)
-      && (m.score === null || (list(m.score, (n) => integer(n, 0, 121), 2) && m.score.length === 2)), 4), 3)
-    && (t.status === 'registering' ? t.rounds.length === 0 : t.rounds.length > 0 && t.rounds.every((r: unknown[]) => r.length > 0))
-    && (t.status !== 'complete' || person(t.champion)))) return false
+      && (m.score === null || (list(m.score, (n) => integer(n, 0, 121), 2) && m.score.length === 2)), 4), 7)
+    && validTournamentDraw(t as Tournament))) return false
   if (!list(value.invites, (i) => record(i) && text(i.id) && person(i.from) && tableId(i.tableId), 100)
     || !Array.isArray(value.notices) || !record(value.nav) || !oneOf(value.nav.tab, ['lodge', 'tables', 'tourneys', 'friends', 'you'])
     || !list(value.nav.stack, (s) => record(s) && text(s.id) && oneOf(s.kind, ['table', 'tourney']), 20)) return false
@@ -162,17 +245,61 @@ export function loadWorld(fresh: () => World, storage: SnapshotStorage | null = 
           restored.history = restored.history.filter(record => !['r1', 'r2', 'r3', 'r4'].includes(record.id))
           restored.practiceProgressVersion = 1
         }
-        // Toasts belong to the previous session; navigation may point at a table since removed.
+        if (!integer(restored.practiceXp))
+          restored.practiceXp = restored.history.reduce((xp, game) => xp + recordedGameXp(game), 0)
+        if (restored.practiceBestHand === undefined) {
+          const progress = [...restored.history].reverse().reduce<CareerProgress>(creditArchivedHands,
+            { careerXp: restored.practiceXp, bestHand: null })
+          restored.practiceXp = progress.careerXp
+          restored.practiceBestHand = progress.bestHand
+        } else if (restored.practiceBestHand !== null && !validBestHand(restored.practiceBestHand)) restored.practiceBestHand = null
+        if (restored.settings.boardFinish !== undefined)
+          restored.settings.boardFinish = availableFinish(restored.settings.boardFinish, restored.practiceXp)
+        // Toasts belong to the previous session.
         restored.notices = []
-        restored.nav.stack = restored.nav.stack.filter((screen) =>
-          has(screen.kind === 'table' ? restored.tables : restored.tournaments, screen.id))
-        restored.invites = restored.invites.filter((invite) => restored.tables[invite.tableId].status === 'waiting')
+        for (const tournament of Object.values(restored.tournaments)) tournament.autoGo = true
         for (const table of Object.values(restored.tables)) {
+          if (table.game?.matchHands !== undefined && !validMatchHands(table.game.matchHands, table.game.hand))
+            delete table.game.matchHands
+          table.autoGo = true
+          if (table.game) table.game.autoGo = true
+          // Earlier saves ended below the target only when a player forfeited.
+          if (table.status === 'finished' && table.endReason == null && table.game?.winner) {
+            table.endReason = scoreOf(table.game, table.game.winner) < table.target ? 'forfeit' : 'completed'
+          }
+          // Older practice saves identified a quick match by its generated table defaults.
+          if (table.quickMatch === undefined && table.host === 'me' && table.name === 'Quick match'
+            && table.visibility === 'public' && table.target === 121 && !table.tournamentId && !table.rules) table.quickMatch = true
           if (table.status !== 'waiting') {
             table.searching = false
-            table.invited = []
+            if (table.host !== 'me' || table.status !== 'playing' || !table.spectators) table.invited = []
           } else if (table.seats.opp) table.searching = false
         }
+        // Earlier releases started a new personal quick table on every tap. Keep its saved
+        // cards intact when retiring a duplicate; only an explicit forfeit earns a loss.
+        const quicks = Object.values(restored.tables).filter(t => t.quickMatch && t.host === 'me' && !t.tournamentId && isActiveTable(t))
+        const current = restored.nav.stack[restored.nav.stack.length - 1]
+        const retained = quicks.find(t => current?.kind === 'table' && t.id === current.id) ?? quicks[quicks.length - 1]
+        for (const table of quicks) {
+          if (table === retained) continue
+          table.status = 'superseded'
+          table.searching = false
+          table.invited = []
+          table.clockProposal = null
+          table.turnDeadlines = {}
+        }
+        // Older saves recorded pending guests on each table, without invitation timestamps.
+        // A restored guest can answer only the newest-created active table that invited them.
+        const invited = new Set<string>()
+        for (const table of Object.values(restored.tables).reverse()) {
+          if (table.host !== 'me' || !isActiveTable(table)) continue
+          table.invited = table.invited.filter(id => !invited.has(id) && !Object.values(table.seats).includes(id))
+          for (const id of table.invited) invited.add(id)
+        }
+        restored.nav.stack = restored.nav.stack.filter(screen => screen.kind === 'table'
+          ? has(restored.tables, screen.id) && restored.tables[screen.id].status !== 'superseded'
+          : has(restored.tournaments, screen.id))
+        restored.invites = restored.invites.filter(invite => restored.tables[invite.tableId].status === 'waiting')
         return restored
       }
     }

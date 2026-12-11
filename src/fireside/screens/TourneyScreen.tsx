@@ -1,6 +1,16 @@
+import { useState } from 'react'
 import { scoreOf } from '../../game/engine'
+import { describeTableRules } from '../../../shared/table-rules'
+import { tournamentMatchName } from '../../../shared/tournament-bracket'
+import { TournamentHeading } from './TournamentHeading'
+import { TournamentBracketViewport } from './TournamentBracketViewport'
+import { TournamentRoundList } from './TournamentRoundList'
+import { TournamentSettingsEditor } from './TournamentSettingsEditor'
 import {
   fillTourney,
+  cancelPracticeTournament,
+  canWatchTable,
+  changeTourneyRules,
   firstName,
   goBack,
   joinTourney,
@@ -10,16 +20,15 @@ import {
   roundName,
   skipAhead,
   useWorld,
+  watchTable,
   type Match,
   type Tournament,
   type World,
 } from '../../online/world'
 import {
-  IconBolt,
   IconBracket,
   IconChair,
   IconCheck,
-  IconChevronLeft,
   IconCrown,
   IconEye,
   IconFastForward,
@@ -33,8 +42,6 @@ import {
 } from '../icons'
 import { Avatar, Chip, LiveDot } from '../ui'
 
-const SLOT = 116
-
 function MatchCard({ world, tourney, match }: { world: World; tourney: Tournament; match: Match }) {
   const table = world.tables[match.tableId]
   const game = table?.game
@@ -46,23 +53,23 @@ function MatchCard({ world, tourney, match }: { world: World; tourney: Tournamen
     return scoreOf(game, table.seats.you === id ? 'you' : 'opp')
   }
   return (
-    <div className={`fs-panel w-full overflow-hidden ${mine ? 'ring-1 ring-[rgb(241_211_139/0.6)]' : ''}`}>
+    <div className={`fs-match-card fs-panel w-full overflow-hidden ${mine ? 'ring-1 ring-[rgb(241_211_139/0.6)]' : ''}`}>
       {[match.a, match.b].map((id) => {
         const person = world.people[id]
         const won = match.winner === id
         const lost = Boolean(match.winner) && !won
         return (
-          <div key={id} className={`flex h-[34px] items-center gap-2 px-3 ${lost ? 'opacity-45' : ''}`}>
+          <div key={id} className={`flex h-[34px] items-center gap-2 px-3 ${lost ? 'text-ivory/80' : ''}`}>
             <Avatar person={person} size={24} />
             <span className={`min-w-0 flex-1 truncate text-[15.5px] font-semibold ${won ? 'text-brass-hi' : ''}`}>
               {id === ME_ID ? 'You' : person?.first}
             </span>
             {won && <IconCheck className="size-3.5 text-brass-hi" />}
-            <span className={`w-8 text-right font-garamond text-[17px] font-bold ${won ? 'fs-gilt' : 'text-ivory/70'}`}>{score(id)}</span>
+            <span className={`w-8 text-right font-garamond text-[17px] font-bold ${won ? 'text-brass-hi' : 'text-ivory/80'}`}>{score(id)}</span>
           </div>
         )
       })}
-      <div className="flex h-[28px] items-center justify-between border-t border-[rgb(241_211_139/0.12)] px-3">
+      <div className="fs-match-status flex min-h-7 items-center justify-between border-t border-[rgb(241_211_139/0.12)] px-3">
         {live ? (
           <>
             <span className="fs-caps flex items-center gap-1.5 text-[8.5px] text-[#f3a491]">
@@ -74,20 +81,20 @@ function MatchCard({ world, tourney, match }: { world: World; tourney: Tournamen
                 <IconPlay className="size-3" />
                 Play
               </button>
-            ) : tourney.spectators ? (
-              <button type="button" className="fs-caps flex items-center gap-1 text-[9px] text-brass-hi" onClick={() => openScreen({ kind: 'table', id: match.tableId })}>
+            ) : table && tourney.spectators && canWatchTable(world, table) ? (
+              <button type="button" className="fs-caps flex items-center gap-1 text-[9px] text-brass-hi" onClick={() => watchTable(match.tableId)}>
                 <IconEye className="size-3" />
                 Watch
               </button>
             ) : (
-              <span className="fs-caps flex items-center gap-1 text-[8px] text-ivory/45">
+              <span className="fs-caps flex items-center gap-1 text-[8px] text-ivory/80">
                 <IconLock className="size-3" />
                 Private
               </span>
             )}
           </>
         ) : (
-          <span className="fs-caps flex items-center gap-1.5 text-[8.5px] text-ivory/50">
+          <span className="fs-caps flex items-center gap-1.5 text-[8.5px] text-ivory/80">
             <IconFlag className="size-3" />
             Final
           </span>
@@ -99,14 +106,14 @@ function MatchCard({ world, tourney, match }: { world: World; tourney: Tournamen
 
 function Placeholder({ label = 'To be decided' }: { label?: string }) {
   return (
-    <div className="w-full rounded-[18px] border border-dashed border-[rgb(241_211_139/0.22)]">
+    <div className="fs-match-placeholder w-full rounded-[18px] border border-dashed border-[rgb(241_211_139/0.22)]">
       {[0, 1].map((i) => (
-        <div key={i} className="flex h-[34px] items-center gap-2 px-3 text-ivory/35">
+        <div key={i} className="flex h-[34px] items-center gap-2 px-3 text-ivory/80">
           <span className="size-[24px] rounded-full border border-dashed border-[rgb(241_211_139/0.25)]" />
           <span className="text-[14.5px] italic">{label}</span>
         </div>
       ))}
-      <div className="fs-caps flex h-[28px] items-center gap-1.5 border-t border-dashed border-[rgb(241_211_139/0.15)] px-3 text-[8.5px] text-ivory/35">
+      <div className="fs-caps flex h-[28px] items-center gap-1.5 border-t border-dashed border-[rgb(241_211_139/0.15)] px-3 text-[8.5px] text-ivory/80">
         <IconHourglass className="size-3" />
         Up next
       </div>
@@ -131,7 +138,7 @@ function Registration({ world, tourney }: { world: World; tourney: Tournament })
                 <Avatar person={person} size={52} className="fs-pop" />
               ) : (
                 <span
-                  className={`grid size-[52px] place-items-center rounded-full border border-dashed border-[rgb(241_211_139/0.35)] text-brass-hi/45 ${pending ? 'fs-avatar is-thinking' : ''}`}
+                  className={`grid size-[52px] place-items-center rounded-full border border-dashed border-[rgb(241_211_139/0.35)] text-brass-hi/80 ${pending ? 'fs-ring-pulse' : ''}`}
                 >
                   <IconChair className="size-5" />
                 </span>
@@ -145,13 +152,17 @@ function Registration({ world, tourney }: { world: World; tourney: Tournament })
       </div>
       <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[15px] italic text-ivory/60">
         <IconHourglass className="size-4 text-brass-hi/80" />
-        {tourney.entrants.length} of {tourney.size} seats taken · the bracket is drawn when the last fills
+        {tourney.entrants.length} of {tourney.size} seats taken. The bracket opens when the last player joins.
       </p>
       <div className="mt-4 flex flex-col gap-2.5">
+        {tourney.hostedByMe && <TournamentSettingsEditor rules={tourney.rules}
+          onSave={({ rules }) => {
+            if (!changeTourneyRules(tourney.id, rules)) throw new Error('Tournament registration has closed.')
+          }} />}
         {!joined && (
           <button type="button" className="fs-btn w-full" onClick={() => joinTourney(tourney.id)}>
             <IconChair className="size-4" />
-            Take a seat
+            Join tournament
           </button>
         )}
         {tourney.hostedByMe && (
@@ -166,28 +177,35 @@ function Registration({ world, tourney }: { world: World; tourney: Tournament })
             Give up my seat
           </button>
         )}
+        {tourney.hostedByMe && <button type="button" className="fs-text-action self-center underline underline-offset-4" onClick={() => {
+          if (window.confirm(`Cancel “${tourney.name}”? Registration will close for everyone.`)) cancelPracticeTournament(tourney.id)
+        }}>Cancel tournament</button>}
       </div>
     </>
   )
 }
 
 function Bracket({ world, tourney }: { world: World; tourney: Tournament }) {
+  const [advancing, setAdvancing] = useState(false)
   const totalRounds = tourney.size === 8 ? 3 : 2
   const current = tourney.rounds[tourney.rounds.length - 1] ?? []
   const myMatch = current.find((m) => m.a === ME_ID || m.b === ME_ID)
-  const stillIn = Boolean(myMatch) && (!myMatch?.winner || myMatch.winner === ME_ID)
+  const double = tourney.elimination === 'double'
+  const losses = tourney.rounds.flat().filter(m =>
+    m.winner && m.winner !== ME_ID && (m.a === ME_ID || m.b === ME_ID)).length
+  const stillIn = tourney.entrants.includes(ME_ID) && losses < (double ? 2 : 1)
   const othersPlaying = current.some((m) => !m.winner && m.a !== ME_ID && m.b !== ME_ID)
   const waitingOnOthers = tourney.status === 'running' && othersPlaying && (!myMatch || Boolean(myMatch.winner))
   const champion = tourney.champion ? world.people[tourney.champion] : undefined
-  const height = (tourney.size / 2) * SLOT
+  const height = `calc(${tourney.size / 2} * var(--tourney-slot-height, 136px))`
 
   const headline =
     tourney.status === 'complete'
       ? null
       : myMatch && !myMatch.winner
-        ? `Your ${roundName(tourney, tourney.rounds.length - 1).toLowerCase()} is live`
+        ? `Your ${tournamentMatchName(tourney.size, tourney.elimination, tourney.rounds.length - 1, current.indexOf(myMatch)).toLowerCase()} is live`
         : stillIn
-          ? 'You’re through. Waiting on the other tables.'
+          ? losses === 1 ? 'One loss. You’re still in the tournament.' : 'Waiting for your next match.'
           : tourney.entrants.includes(ME_ID)
             ? 'You’re on the rail now. Enjoy the rest of the bracket.'
             : 'Matches are underway'
@@ -215,8 +233,10 @@ function Bracket({ world, tourney }: { world: World; tourney: Tournament }) {
         </p>
       )}
 
-      <div className="fs-scroll -mx-5 mt-4 overflow-x-auto px-1 pb-2">
-        <div className="flex w-max">
+      {double ? <div className="fs-tourney-bracket mt-4" role="region" aria-label="Tournament bracket by round">
+        <TournamentRoundList size={tourney.size} elimination="double" rounds={tourney.rounds}
+          renderMatch={match => <MatchCard world={world} tourney={tourney} match={match} />} />
+      </div> : <TournamentBracketViewport>
           {Array.from({ length: totalRounds }, (_, r) => {
             const count = tourney.size / 2 ** (r + 1)
             const matches = tourney.rounds[r]
@@ -257,20 +277,23 @@ function Bracket({ world, tourney }: { world: World; tourney: Tournament }) {
                       <IconTrophy className="size-5" />
                     </span>
                   )}
-                  <span className={`text-[15px] font-semibold leading-tight ${champion ? '' : 'italic text-ivory/40'}`}>
+                  <span className={`text-[15px] font-semibold leading-tight ${champion ? '' : 'italic text-ivory/80'}`}>
                     {champion ? (champion.id === ME_ID ? 'You' : champion.first) : 'The cup'}
                   </span>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
+      </TournamentBracketViewport>}
 
       {waitingOnOthers && (
-        <button type="button" className="fs-btn fs-btn-ghost mt-4 w-full" onClick={() => skipAhead(tourney.id)}>
+        <button type="button" className="fs-btn fs-btn-ghost mt-4 w-full" disabled={advancing} aria-busy={advancing}
+          onClick={async () => {
+            setAdvancing(true)
+            try { await skipAhead(tourney.id) } finally { setAdvancing(false) }
+          }}>
           <IconFastForward className="size-4" />
-          Skip ahead
+          {advancing ? 'Finishing matches…' : 'Skip ahead'}
         </button>
       )}
     </>
@@ -290,27 +313,16 @@ export function TourneyScreen({ id }: { id: string }) {
       </div>
     )
   }
-  const knockout = tourney.format === 'knockout'
   return (
-    <div className="pb-10">
-      <header className="flex items-center gap-3 px-4 pb-2" style={{ paddingTop: 'calc(var(--safe-top) + 8px)' }}>
-        <button type="button" className="fs-icon-btn shrink-0" onClick={goBack} aria-label="Back">
-          <IconChevronLeft className="size-5" />
-        </button>
-        <div className="min-w-0">
-          <p className="fs-caps flex items-center gap-1.5 text-[9px] text-brass-hi/80">
-            {knockout ? <IconBracket className="size-3.5" /> : <IconBolt className="size-3.5" />}
-            {knockout ? 'Knockout' : 'Sit & Go'}
-          </p>
-          <h1 className="truncate font-garamond text-[31px] font-semibold leading-tight">{tourney.name}</h1>
-        </div>
-      </header>
+    <div className="fs-offline-tourney pb-10">
+      <TournamentHeading name={tourney.name} elimination={tourney.elimination} onBack={goBack} />
       <div className="px-5">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <Chip icon={IconFriends}>{tourney.size} players</Chip>
           <Chip icon={IconFlag}>To {tourney.target}</Chip>
           <Chip icon={tourney.spectators ? IconEye : IconLock}>{tourney.spectators ? 'Spectators' : 'Private'}</Chip>
         </div>
+        {tourney.rules && <p className="mb-4 text-base text-ivory/75">{describeTableRules(tourney.rules)}</p>}
         {tourney.status === 'registering' ? <Registration world={world} tourney={tourney} /> : <Bracket world={world} tourney={tourney} />}
       </div>
     </div>

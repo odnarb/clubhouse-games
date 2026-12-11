@@ -7,6 +7,7 @@ export async function visibleRecent<T extends { id: string; updatedAt: string }>
   filters: Filter[],
   limit: number,
   visible: (doc: T) => Promise<boolean>,
+  direction: "desc" | "asc" = "desc",
 ): Promise<T[]> {
   const results: T[] = [];
   let afterSort: Query["afterSort"];
@@ -15,7 +16,7 @@ export async function visibleRecent<T extends { id: string; updatedAt: string }>
     const page = await reader.list<T>(collection, {
       filters,
       orderBy: "updatedAt",
-      direction: "desc",
+      direction,
       limit: pageSize,
       afterSort,
     });

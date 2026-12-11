@@ -1,5 +1,6 @@
 package com.table121.cribbage;
 
+import android.net.Network;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
@@ -18,19 +19,28 @@ final class LocalServerHttp {
     static final class ResponseTooLarge extends IOException {}
 
     static Response request(String origin, String path, String method, String token, String body) throws IOException {
+        return request(null, origin, path, method, token, body);
+    }
+
+    static Response request(Network network, String origin, String path, String method, String token, String body) throws IOException {
         URI target = URI.create(origin + path);
         try {
-            return send(target, method, token, body);
+            return send(network, target, method, token, body);
         } catch (EOFException | ProtocolException interrupted) {
             // Android's fixed-length reader throws ProtocolException on an interrupted body.
             // A write may already have committed. Only a read can be replayed here.
             if (!method.equals("GET")) throw interrupted;
-            return send(target, method, token, body);
+            return send(network, target, method, token, body);
         }
     }
 
     static HttpURLConnection connection(URI target, String method, String token) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) target.toURL().openConnection(Proxy.NO_PROXY);
+        return connection(null, target, method, token);
+    }
+
+    private static HttpURLConnection connection(Network network, URI target, String method, String token) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) (network == null ? target.toURL().openConnection(Proxy.NO_PROXY)
+            : network.openConnection(target.toURL(), Proxy.NO_PROXY));
         connection.setConnectTimeout(8000);
         connection.setReadTimeout(12000);
         connection.setInstanceFollowRedirects(false);
@@ -42,8 +52,8 @@ final class LocalServerHttp {
         return connection;
     }
 
-    private static Response send(URI target, String method, String token, String body) throws IOException {
-        HttpURLConnection connection = connection(target, method, token);
+    private static Response send(Network network, URI target, String method, String token, String body) throws IOException {
+        HttpURLConnection connection = connection(network, target, method, token);
         try {
             if (body != null) {
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);

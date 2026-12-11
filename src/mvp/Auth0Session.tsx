@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Auth0Provider, useAuth0 } from "@auth0/auth0-react";
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
-import { App as NativeApp } from "@capacitor/app";
+import { nativeLinks } from "./native-links";
 import { isAuthCallback } from "./config";
 import { onlineConfig, SessionContext, type Session } from "./session";
 
@@ -34,15 +34,10 @@ function AuthSession({ children }: { children: ReactNode }) {
         /* Android Custom Tabs closes when the callback opens this app. */
       }
     };
-    const listener = NativeApp.addListener("appUrlOpen", ({ url }) => {
-      void receive(url);
-    });
-    void NativeApp.getLaunchUrl().then((result) => {
-      if (result?.url) void receive(result.url);
-    });
+    const unsubscribe = nativeLinks.subscribe("auth", ({ url }) => { void receive(url); });
     return () => {
       cancelled = true;
-      void listener.then((handle) => handle.remove());
+      unsubscribe();
     };
   }, [native, auth.handleRedirectCallback]);
   const value = useMemo<Session>(

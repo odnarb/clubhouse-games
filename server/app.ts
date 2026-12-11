@@ -6,6 +6,8 @@ import { createAuthenticator, type Authenticate } from "./auth";
 import type { Config } from "./config";
 import { ApiFailure, requireThat } from "./errors";
 import { GameService } from "./service";
+import type { MemberDoc } from "./model";
+import { pokerRouter } from "./poker-rooms";
 import { localDeletionStatus, requestLocalDeletion, withdrawLocalDeletion } from "./account-deletion";
 import type { Store } from "./store";
 
@@ -73,13 +75,36 @@ export function createApp(
           throw new ApiFailure(429, "RATE_LIMITED", "Please wait before trying again.");
       }
       if (traffic.size > 10000) for (const [k, v] of traffic) if (v.until < time) traffic.delete(k);
-      res.locals.memberId = await service.provision(identity);
+      res.locals.identity = identity;
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
+  // Recovery checks an existing credential before any route can provision a new member.
+  app.get("/api/me/restore", async (_req, res, next) => {
+    try {
+      requireThat(config.devAuth && !config.production, 404, "NOT_FOUND", "That item is unavailable.");
+      const { subject } = res.locals.identity;
+      const member = await store.get<MemberDoc>("members", service.memberId(subject));
+      requireThat(member && member.authSubject === subject && !member.erasedAt, 404, "PROFILE_NOT_FOUND",
+        "No profile matches that recovery code on this clubhouse.");
+      requireThat(member.membership.status === "active", 403, "MEMBERSHIP_INACTIVE", "This membership is not active.");
+      res.sendStatus(204);
+    } catch (error) { next(error); }
+  });
+  app.use("/api", async (_req, res, next) => {
+    try {
+      const account = await service.provisionAccount(res.locals.identity);
+      res.locals.memberId = account.id;
+      res.locals.needsHandle = account.needsHandle;
       next();
     } catch (error) {
       next(error);
     }
   });
   const actor = (res: Response) => res.locals.memberId as string;
+  app.use("/api/poker", pokerRouter(store));
   const id = (req: Request) => String(req.params.id);
   const body = (req: Request) => {
     requireThat(
@@ -104,6 +129,23 @@ export function createApp(
     "/api/me",
     wrap(async (_req, res) => service.me(actor(res))),
   );
+  app.get("/api/handles/availability", wrap(async (req, res) => service.handleAvailability(actor(res), req.query.handle)));
+  app.get("/api/me/tournament-seats", wrap(async (_req, res) => service.tournamentSeats(actor(res))));
+  app.post("/api/me/activity", wrap(async (req, res) => service.activity(actor(res), body(req))));
+  // Require setup when entering new activities while allowing an older client to finish its game.
+  const requireHandle: express.RequestHandler = (_req, res, next) => {
+    if (res.locals.needsHandle) return next(new ApiFailure(409, "HANDLE_REQUIRED", "Choose a handle to join the clubhouse."));
+    next();
+  };
+  app.post([
+    "/api/tables", "/api/tables/quick-match", "/api/tables/:id/join", "/api/tables/:id/rematch",
+    "/api/tables/:id/chat", "/api/tables/:id/invites", "/api/tournaments", "/api/tournaments/:id/register",
+    "/api/tournaments/:id/invites", "/api/friend-requests",
+  ], requireHandle);
+  app.post(["/api/invites/:id/respond", "/api/friend-requests/:id/respond"], (req, res, next) => {
+    if (req.body?.accept === true) return requireHandle(req, res, next);
+    next();
+  });
   if (config.devAuth && !config.production) {
     app.get("/api/me/deletion", wrap(async (_req, res) => ({ request: await localDeletionStatus(store, actor(res)) })));
     app.post("/api/me/deletion", wrap(async (req, res) => ({
@@ -212,8 +254,14 @@ export function createApp(
   );
   app.get(
     "/api/tables/:id",
-    wrap(async (req, res) => service.table(actor(res), id(req))),
+    wrap(async (req, res) => service.table(actor(res), id(req), req.query.view === "watch", req.query.preview !== "1")),
   );
+  app.post("/api/tables/quick-match", wrap(async (req, res) => service.quickMatch(actor(res), body(req))));
+  app.post("/api/tables/:id/resolve-absence", wrap(async (req, res) => service.resolveAbsence(actor(res), id(req), body(req))));
+  app.post("/api/tables/:id/ping", wrap(async (req, res) => service.ping(actor(res), id(req), body(req))));
+  app.post("/api/tables/:id/clock", wrap(async (req, res) => service.setClock(actor(res), id(req), body(req))));
+  app.post("/api/tables/:id/rules", wrap(async (req, res) => service.setRules(actor(res), id(req), body(req))));
+  app.post("/api/tables/:id/clock/respond", wrap(async (req, res) => service.respondClock(actor(res), id(req), body(req))));
   app.post(
     "/api/tables/:id/join",
     wrap(async (req, res) => service.join(actor(res), id(req), body(req))),
@@ -240,14 +288,17 @@ export function createApp(
   );
   app.post(
     "/api/tables/:id/invites",
-    wrap(async (req, res) => service.invite(actor(res), id(req), body(req).memberId)),
+      wrap(async (req, res) => {
+        const input = body(req);
+        return service.invite(actor(res), id(req), input.memberId, input.requestId);
+      }),
   );
   app.post(
     "/api/invites/:id/respond",
     wrap(async (req, res) => {
       const input = body(req);
       requireThat(typeof input.accept === "boolean", 400, "INVALID_INPUT", "Specify accept.");
-      const table = await service.respondInvite(actor(res), id(req), input.accept);
+      const table = await service.respondInvite(actor(res), id(req), input.accept, input.offerId);
       if (table === null) return res.status(204).end();
       return table;
     }),
@@ -256,6 +307,14 @@ export function createApp(
     "/api/history",
     wrap(async (req, res) => service.history(actor(res), req.query.cursor)),
   );
+  app.get(
+    "/api/history/:id",
+    wrap(async (req, res) => service.matchDetail(actor(res), id(req))),
+  );
+  app.get("/api/history/:id/discards/:hand", wrap(async (req, res) =>
+    service.coaching.discardReview(actor(res), id(req), req.params.hand)));
+  app.get("/api/me/daily-discard", wrap(async (_req, res) => service.coaching.dailyStatus(actor(res))));
+  app.post("/api/me/daily-discard", wrap(async (req, res) => service.coaching.submitDaily(actor(res), body(req))));
   app.post(
     "/api/reports",
     wrap(async (req, res) => service.report(actor(res), body(req))),
@@ -283,6 +342,10 @@ export function createApp(
   app.post(
     "/api/tournaments/:id/cancel",
     wrap(async (req, res) => service.tournaments.cancel(actor(res), id(req))),
+  );
+  app.post(
+    "/api/tournaments/:id/rules",
+    wrap(async (req, res) => service.tournaments.setRules(actor(res), id(req), body(req))),
   );
   app.post(
     "/api/tournaments/:id/schedule",

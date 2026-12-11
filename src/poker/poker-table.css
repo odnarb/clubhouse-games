@@ -1,0 +1,259 @@
+@import './poker-table-chrome.css';
+@import './poker-table-material.css';
+
+/* All geometry is relative to the live poker table inside the native safe frame. */
+.bw-game {
+  position: relative; isolation: isolate; overflow: hidden;
+  margin-left: env(safe-area-inset-left, 0px); margin-top: env(safe-area-inset-top, 0px);
+  width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  height: calc(100% - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  --bw-hud-h: clamp(48px, 9vh, 72px);
+  --bw-nav-w: 52px;
+  --bw-dock-h: clamp(60px, 15.5vh, 110px);
+  --bw-board-card: min(8vw, 13.25vh, 105px);
+  --bw-hole-card: min(6.8vw, 13.2vh, 94px);
+  --bw-portrait: clamp(31px, 9.2vh, 73px);
+  --bw-engraving: #d3ae6c;
+  --bw-plaque: #281a13;
+  --bw-serifs: 'Cormorant Garamond', Georgia, serif;
+  --bw-cloth-ink: #fff0ca;
+}
+@media (min-width: 1100px) and (min-height: 500px) { .bw-game { --bw-nav-w: clamp(114px, 10vw, 155px); } }
+.bw-game[data-presentation=focus] {
+  --bw-hud-h: 0px; --bw-nav-w: 0px;
+  --bw-dock-h: clamp(57px, 12vh, 89px);
+  --bw-board-card: min(9vw, 15.8vh, 119px); --bw-hole-card: min(7.8vw, 15.2vh, 111px);
+  --bw-portrait: clamp(36px, 11vh, 87px);
+}
+.bw-app[data-felt=celadon] .bw-game { --bw-cloth-ink: #273a2d; }
+.bw-game .bw-room-photo { position: absolute; inset: 0; pointer-events: none; }
+.bw-arena { position: absolute; inset: var(--bw-hud-h) 1% var(--bw-dock-h) var(--bw-nav-w); }
+.bw-game .bw-furniture { position: absolute; isolation: isolate; inset: 16% 0 -2.5%; }
+.bw-dealer { position: absolute; top: 0; left: 42%; width: 16%; height: 25%; pointer-events: none; display: flex; justify-content: center; align-items: flex-end; }
+.bw-dealer img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+.bw-game .bw-board-group {
+  position: absolute; top: 23%; left: 50%; transform: translateX(-50%);
+  width: max-content; display: flex; flex-direction: column; align-items: center;
+}
+.bw-game .bw-pot {
+  display: grid; place-items: center; min-height: 44px; padding: 0 5px;
+  border: 0; background: transparent; color: #ffe4a0;
+}
+.bw-pot-plaque {
+  display: flex; align-items: center; gap: clamp(5px, .8vw, 12px); padding: 2px clamp(10px, 1.35vw, 22px) 3px;
+  border-radius: 6px 12px; border: 1px solid var(--bw-engraving);
+  background: linear-gradient(#3d2519, #21140f 70%); box-shadow: inset 0 0 0 2px #7b5734, 0 2px 4px #1a070e80;
+  font: 700 clamp(17px, 4.5vh, 34px)/1 var(--bw-serifs);
+}
+.bw-pot-plaque b { font-variant-numeric: lining-nums tabular-nums; }
+.bw-pot-plaque .bw-chips i, .bw-commitment .bw-chips i {
+  width: clamp(11px, 2.9vh, 21px); height: clamp(6px, 1.6vh, 11px); border-color: #5b432e;
+  background: repeating-conic-gradient(var(--clay) 0deg 47deg, #f9ead0 47deg 60deg);
+  box-shadow: 0 1px 0 #4f3c2e, 0 2px 0 var(--clay), 0 3px 0 #b99c77, 0 var(--chip-depth) 0 var(--clay);
+}
+.bw-community { display: flex; gap: clamp(2px, .45vw, 7px); }
+.bw-card-space {
+  width: var(--bw-board-card); height: calc(var(--bw-board-card) * 1.4); display: grid; place-items: center;
+  box-sizing: border-box; border-radius: 5px; border: 1px solid currentColor; background: #28100930;
+  color: var(--bw-cloth-ink); font: 600 clamp(10px, 2.5vh, 15px)/1 var(--bw-serifs);
+}
+.bw-street { margin-top: 3px; color: var(--bw-cloth-ink); font: 650 clamp(11px, 2.7vh, 17px)/1.1 var(--bw-serifs); }
+.bw-arena .bw-seat {
+  box-sizing: border-box; min-width: 0; max-width: 21%; min-height: max(44px, var(--bw-portrait));
+  display: grid; grid-template-columns: var(--bw-portrait) minmax(0,1fr); grid-template-rows: auto auto;
+  gap: 1px 5px; text-align: left; align-content: center; align-items: center;
+  padding: 0 6px 0 0; color: #fbefd7; border: 0; background: transparent; isolation: isolate;
+  font: 600 14px/1 var(--bw-serifs);
+}
+.bw-seat::before {
+  content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(var(--bw-portrait) * .5); right: 0;
+  border: 1px solid var(--bw-engraving); border-radius: 3px 10px 7px 3px;
+  background: linear-gradient(150deg, #493224, var(--bw-plaque) 52%, #1d140f);
+  box-shadow: inset 0 0 0 1px #705234, 0 2px 4px #170a075e;
+}
+.bw-seat.bw-opponent { position: absolute; width: 18.5%; transform: translate(-50%,-50%); }
+.bw-seat img, .bw-seat .bw-initial {
+  grid-row: 1 / 3; grid-column: 1; width: var(--bw-portrait); height: var(--bw-portrait); object-fit: cover;
+  display: grid; place-items: center; border: 2px solid var(--bw-engraving); border-radius: 50%;
+  background: var(--theme-raised); color: var(--theme-ink); box-shadow: 0 1px 3px #150e07b0;
+}
+.bw-seat[data-folded=true] img { filter: grayscale(.8); }
+.bw-seat[data-acting=true] img, .bw-seat[data-acting=true] .bw-initial { border-color: #ffde82; box-shadow: 0 0 0 2px #a56d21, 0 0 8px 2px #fac15090; }
+.bw-seat-body { min-width: 0; align-self: end; }
+.bw-seat-name, .bw-seat-count { display: flex; gap: 3px; align-items: center; }
+.bw-seat-name b { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-size: clamp(13px, 3.5vh, 22px); }
+.bw-seat-name i { flex: none; font: 650 clamp(8px, 1.7vh, 11px)/1 'Geist Variable', sans-serif; color: #efd49f; }
+.bw-seat-name .bw-button-marker { color: #302318; background: #f3dfa9; border-radius: 50%; padding: 2px; }
+.bw-seat-count { color: #ffe7b7; min-height: 13px; font: 650 clamp(11px, 2.5vh, 17px)/1.1 'Geist Variable',sans-serif; }
+.bw-seat-count .bw-chips i:not(:first-child) { display: none; }
+@media (min-width: 730px) { .bw-seat-count .bw-chips i:nth-child(2) { display: block; } }
+.bw-seat[data-awarded=true] .bw-seat-status { color: #ffdf88; }
+.bw-stack-pile {
+  position: absolute; top: calc(100% + 3px); left: 3px; min-width: 12px; height: 7px; z-index: 1;
+  pointer-events: none; filter: drop-shadow(1px 2px 1px #21140890);
+}
+.bw-seat[data-near-rail=true] .bw-stack-pile { top: -8px; }
+.bw-stack-pile i {
+  width: clamp(12px, 3.1vh, 21px); height: clamp(7px, 1.8vh, 12px); margin-right: -4px;
+  box-shadow: 0 1px 0 #32251c, 0 2px 0 var(--clay), 0 3px 0 #b49e81, 0 var(--chip-depth) 0 var(--clay);
+}
+.bw-stack-pile i:nth-child(2) { transform: translateY(-2px); }
+.bw-commitment[data-empty=true] { visibility: hidden; pointer-events: none; }
+.bw-chip-motion { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: visible; }
+.bw-flying-chips { position: absolute; left: 0; top: 0; --chip-depth: 4px; opacity: 0; }
+.bw-flying-chips i { width: clamp(12px, 3.6vh, 21px); height: clamp(8px, 2.1vh, 13px); }
+.bw-game [data-multiple-pots=true] .bw-pot {
+  display: flex; justify-content: flex-start; align-items: center; gap: 3px; max-width: calc(var(--bw-board-card) * 5 + 12px);
+  overflow-x: auto; scrollbar-width: none;
+}
+.bw-game [data-multiple-pots=true] .bw-pot::-webkit-scrollbar { display: none; }
+[data-multiple-pots=true] .bw-pot-plaque {
+  flex: none; display: grid; grid-template-columns: auto auto; gap: 0 4px;
+  padding: 3px clamp(4px, .65vw, 11px); border-radius: 5px;
+}
+[data-multiple-pots=true] .bw-pot-plaque > .bw-chips { grid-row: 1 / 3; grid-column: 1; }
+[data-multiple-pots=true] .bw-pot-plaque > .bw-chips i:not(:first-child) { display: none; }
+[data-multiple-pots=true] .bw-pot-plaque > span:not(.bw-chips) {
+  grid-column: 2; font: 650 clamp(10px, 2.25vh, 13px)/1.12 'Geist Variable', sans-serif; white-space: nowrap;
+}
+[data-multiple-pots=true] .bw-pot-plaque > b { grid-column: 2; font-size: clamp(14px, 3.4vh, 24px); }
+.bw-pot-detail { border-top: 1px solid var(--theme-line); }
+.bw-pot-detail p { display: flex; justify-content: space-between; gap: 10px; margin: 0; }
+.bw-pot-detail .bw-share { padding-inline-start: 12px; }
+.bw-seat-status { grid-column: 2; align-self: start; color: #ede0c7; font: 550 clamp(10px, 2.25vh, 14px)/1.1 'Geist Variable',sans-serif; }
+.bw-seat[data-acting=true] .bw-seat-status { color: #ffe18f; }
+.bw-hidden-pair { position: absolute; left: 2px; bottom: 0; width: 16px; height: 14px; pointer-events: none; }
+.bw-hidden-pair::before, .bw-hidden-pair::after {
+  content: ''; width: 57%; height: 90%; border: 1px solid #e5d2b3; border-radius: 2px; position: absolute; bottom: 0; left: 0;
+  background: var(--bw-deck-image, repeating-linear-gradient(45deg, transparent 0 2px, #dcb07d70 2px 3px)) center / cover, var(--back);
+  transform: rotate(-13deg);
+}
+.bw-hidden-pair::after { left: 42%; transform: rotate(10deg); }
+.bw-commitment {
+  position: absolute; top: 100%; left: 35%; display: flex; align-items: center; gap: 4px; padding: 2px 6px;
+  background: #291b14; color: #ffe5ad; border: 1px solid #ab8758; border-radius: 0 0 6px 6px;
+  font: 650 clamp(10px, 2.3vh, 14px)/1 'Geist Variable',sans-serif;
+}
+.bw-hero { position: absolute; bottom: 1%; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: clamp(7px, 1vw, 15px); }
+.bw-arena .bw-myseat { position: relative; max-width: none; min-width: clamp(96px, 12vw, 161px); }
+.bw-myseat .bw-commitment { left: auto; right: calc(100% - 6px); top: auto; bottom: 1px; border-radius: 6px; }
+@media (min-height: 380px) {
+  .bw-hero { --bw-portrait: clamp(43px, 12vh, 88px); }
+}
+.bw-hole { display: flex; align-items: flex-end; padding: 0 3px 2px; }
+.bw-hole > :first-child { transform: rotate(-7deg); }
+.bw-hole > :nth-child(2) { margin-left: calc(var(--bw-hole-card) * -.20); transform: rotate(7deg); }
+.bw-watching { align-self: center; display: grid; grid-template-columns: auto 1fr; column-gap: 5px; align-items: center; padding: 5px 9px; border-radius: 5px; background: #251911; color: #f3d291; font: 650 clamp(15px, 4vh, 23px)/1 var(--bw-serifs); }
+.bw-watching svg { width: 18px; }
+.bw-watching small { grid-column: 1 / 3; margin-top: 3px; font: 12px/1 'Geist Variable',sans-serif; }
+.bw-game .bw-restore {
+  position: absolute; z-index: 3; top: 4px; left: 7px; width: 46px; min-height: 46px; display: grid; place-items: center; padding: 9px;
+  border: 1px solid #bc995f; border-radius: 50%; background: #201611e8; color: #ffe3ac;
+}
+.bw-restore svg { width: 22px; }
+.bw-action-dock {
+  position: absolute; inset: auto 0 0; height: var(--bw-dock-h);
+  display: flex; align-items: center; justify-content: flex-end; gap: 1%; padding: 2px 1.2%;
+  background: linear-gradient(0deg, #1c100bf2, #2e1a13ba 75%, transparent);
+}
+.bw-game[data-presentation=focus] .bw-action-dock { justify-content: center; }
+.bw-actions { display: flex; gap: clamp(4px,.6vw,10px); width: 40%; min-height: 46px; align-items: stretch; justify-content: center; }
+.bw-actions > button {
+  flex: 1; min-width: 0; padding: 4px; min-height: clamp(46px, 10.5vh, 80px); display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 4px;
+  background: linear-gradient(#443525,#251910); color: #fff4de; border: 2px solid #d5b271; border-radius: 7px 15px;
+  box-shadow: inset 0 0 0 1px #5f401f, inset 0 0 0 3px #c39953, inset 0 0 10px 5px #25120b4d;
+  font: 700 clamp(16px, 4.8vh, 36px)/.98 var(--bw-serifs); text-shadow: 0 1px 2px #120a08;
+}
+.bw-actions > button[data-action=fold] { background: linear-gradient(#984137, #672322); }
+.bw-actions > button[data-action=call] { background: linear-gradient(#447148, #244d31); }
+.bw-actions > button[data-action=raise] { background: linear-gradient(#78415f, #4a223c); }
+.bw-actions > button:disabled { opacity: 1; color: #c6bcb0; background: #423931; border-color: #8f7c61; box-shadow: inset 0 0 0 1px #675747; }
+.bw-actions button b { display: block; width: 100%; font-variant-numeric: lining-nums tabular-nums; }
+.bw-actions svg { width: 17px; height: 17px; }
+.bw-actions > span { align-self: center; color: #f0e4ca; }
+.bw-game[data-presentation=focus] .bw-actions { width: clamp(325px, 56%, 900px); }
+.bw-wager {
+  position: relative; align-self: center; display: flex; align-items: center; gap: 4px; width: 32%; padding: 0 5px;
+  min-height: 46px; border: 1px solid var(--bw-engraving); border-radius: 6px 12px; background: linear-gradient(#3d291d,#231711);
+}
+.bw-wager-label label { display: flex; align-items: center; gap: 4px; white-space: nowrap; color: #fbe1a7; font: 650 clamp(13px,3vh,21px)/1 var(--bw-serifs); }
+.bw-game .bw-wager .bw-wager-label input { width: 5.4ch; padding: 0 2px; min-height: 44px; border: 0; border-radius: 4px; text-align: center; background: #21160f; color: #ffe7ad; }
+.bw-wager-range { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.bw-range-limits { position: absolute; bottom: 0; left: 0; right: 0; color: #f0ddbe; text-align: center; pointer-events: none; white-space: nowrap; font: 500 10px/1 'Geist Variable', sans-serif; }
+.bw-wager-range input { flex: 1; min-width: 20px; height: 44px; accent-color: #d3a75f; }
+.bw-game .bw-wager-range button, .bw-game .bw-wager-cancel { width: 44px; min-height: 44px; flex: none; padding: 0; border: 0; background: transparent; color: #f8dda3; font-size: 22px; }
+.bw-game .bw-wager-cancel { display: grid; place-items: center; border-left: 1px solid #816646; border-radius: 0; }
+.bw-wager-cancel svg { width: 16px; }
+.bw-game[data-presentation=focus]:not([data-sizing=true]) .bw-wager { display: none; }
+.bw-game[data-presentation=focus][data-sizing=true] .bw-wager { width: 43%; }
+.bw-game[data-presentation=focus][data-sizing=true] .bw-actions { width: 48%; }
+.bw-seat-dialog dl { display: grid; gap: 12px; }
+.bw-seat-dialog dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.bw-seat-dialog dt { color: var(--theme-muted); }
+.bw-seat-dialog dd { color: var(--theme-ink); font-weight: 700; }
+@media (max-width:799px), (max-height:359px) {
+  .bw-game:not([data-sizing=true]) .bw-wager { display: none; }
+  .bw-game[data-presentation=full] .bw-actions { width: 65%; }
+  .bw-game[data-sizing=true] .bw-wager { width: 49%; }
+  .bw-game[data-sizing=true] .bw-actions { width: 49%; }
+}
+@media (max-height: 365px) {
+  .bw-game { --bw-board-card: min(8.2vw, 12.5vh); --bw-hole-card: min(6.8vw, 12.2vh); }
+  .bw-arena .bw-seat { gap: 0 3px; padding-right: 4px; }
+  .bw-seat-status { font-size: 10px; }
+  .bw-game .bw-board-group { top: 18.8%; }
+  .bw-game[data-presentation=focus] .bw-board-group { top: 21.6%; }
+  .bw-pot-plaque { padding-block: 1px; }
+}
+@media (orientation: portrait) {
+  .bw-game::after { z-index: 8; }
+}
+@media (max-width:600px) {
+  .bw-arena { --bw-seat-outset: 2%; }
+}
+@media (max-height: 320px) {
+  .bw-game[data-presentation=full] .bw-board-group { top: 14%; }
+  .bw-board-group .bw-street {
+    position: absolute; top: 22px; left: calc(50% + 50px); margin: 0;
+    transform: translateY(-50%); white-space: nowrap;
+  }
+  .bw-board-group[data-multiple-pots=true] { display: grid; justify-items: center; grid-template-columns: auto auto; gap: 0 3px; }
+  .bw-board-group[data-multiple-pots=true] .bw-street { grid-area: 1 / 2; position: static; transform: none; align-self: center; white-space: normal; max-width: 62px; }
+  .bw-board-group[data-multiple-pots=true] .bw-pot { grid-area: 1 / 1; max-width: calc(var(--bw-board-card) * 4.2); }
+  .bw-board-group[data-multiple-pots=true] .bw-community { grid-area: 2 / 1 / 3 / 3; }
+}
+
+.bw-app .bw-game .bw-hand-sheet {
+  width: min(100%, 900px);
+}
+.bw-game .bw-hand-sheet > header {
+  justify-content: flex-start;
+  padding-inline: 6px;
+  background: var(--theme-raised);
+}
+.bw-app .bw-game .bw-hand-sheet > .club-dialog-body {
+  padding: 0;
+}
+.bw-hand-sheet .club-dialog-body {
+  font-family: 'Geist Variable', 'Segoe UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.bw-ledger, .bw-showdown { min-height: 0; }
+.bw-showdown { --bw-review-card: clamp(36px, 7.4vw, 78px); }
+.bw-ledger table { border-collapse: collapse; }
+.bw-ledger caption, .bw-ledger h3, .bw-showdown h3 {
+  color: var(--bw-gold);
+  font: 700 clamp(21px, 3.1vw, 32px)/1.15 var(--bw-heading, 'Cormorant Garamond', Georgia, serif);
+  margin-bottom: 8px;
+}
+.bw-ledger th, .bw-ledger td { padding: 5px 3px; }
+.bw-ledger th .bw-chips { vertical-align: 2px; }
+.bw-ledger p, .bw-award, .bw-shown { padding: 5px 0; }
+.bw-ledger p > b, .bw-award strong { color: var(--theme-ink); }
+.bw-award + .bw-award, .bw-showdown details { border-top: 1px solid var(--bw-line); }
+.bw-showdown h3 small { display: inline-block; margin-left: 4px; color: var(--theme-muted); font: 500 13px/1.2 'Geist Variable', sans-serif; }
+.bw-ledger h3 > b { font-family: 'Geist Variable', sans-serif; }
+.bw-showdown summary { min-height: 48px; padding: 14px 0; }
+@media (max-width: 720px) {
+  .bw-ledger th .bw-chips { display: none; }
+}

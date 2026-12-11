@@ -5,7 +5,10 @@ param(
   [string]$JavaHome = $env:JAVA_HOME,
   [switch]$UseWindowsTrustStore,
   [string]$LocalServerUrl,
+  # Accepted for older build commands. Wi-Fi setup is available in every sideload APK.
   [switch]$LocalTesting,
+  # Keep this build off the Wi-Fi update feed while testing it on an emulator.
+  [switch]$StageOnly,
   [switch]$SkipWebBuild
 )
 
@@ -13,7 +16,7 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $androidRoot = Join-Path $projectRoot 'android'
 $cacheRoot = Join-Path $projectRoot '.cache'
-$artifactRoot = Join-Path $projectRoot 'artifacts'
+$artifactRoot = if ($StageOnly) { Join-Path $cacheRoot 'android-candidate' } else { Join-Path $projectRoot 'artifacts' }
 
 function Invoke-Checked {
   param([string]$Program, [string[]]$Arguments)
@@ -63,12 +66,11 @@ foreach ($name in 'PATH','JAVA_HOME','ANDROID_HOME','ANDROID_SDK_ROOT','ANDROID_
 
 Push-Location $projectRoot
 try {
-  # Clear an inherited local URL unless this build explicitly requests local testing.
+  # The optional address pre-fills Wi-Fi settings. Both play modes use the same app.
   $env:TABLE121_LOCAL_SERVER_URL = $LocalServerUrl
-  $isLocalBuild = $LocalTesting -or [bool]$LocalServerUrl
-  $env:TABLE121_LOCAL_NATIVE = if ($isLocalBuild) { 'true' } else { 'false' }
+  $env:TABLE121_LOCAL_NATIVE = 'true'
   $env:VITE_LOCAL_NATIVE = $env:TABLE121_LOCAL_NATIVE
-  if ($SkipWebBuild) { throw '-SkipWebBuild is no longer supported: the bundled native capability must match the build mode.' }
+  if ($SkipWebBuild) { throw '-SkipWebBuild is no longer supported. The APK must include the current web assets.' }
   $env:PATH = "$NodeDirectory;$($priorEnvironment['PATH'])"
   $env:JAVA_HOME = $JavaHome
   $env:ANDROID_HOME = $SdkPath
@@ -108,24 +110,33 @@ try {
   }
 
   $sourceApk = Join-Path $androidRoot 'app/build/outputs/apk/debug/app-debug.apk'
-  $artifactName = if ($isLocalBuild) { 'Table121-Local-debug.apk' } else { 'Table121-MVP-debug.apk' }
+  $artifactName = 'Table121-debug.apk'
   $destinationApk = Join-Path $artifactRoot $artifactName
   $buildInfo = Get-Content -LiteralPath (Join-Path $androidRoot 'app/build/outputs/apk/debug/output-metadata.json') -Raw | ConvertFrom-Json
-  $packagedConfig = Get-Content -LiteralPath (Join-Path $androidRoot 'app/src/main/assets/capacitor.config.json') -Raw | ConvertFrom-Json
   $staged = Join-Path $artifactRoot ('.pending-' + [guid]::NewGuid().ToString('N') + '.apk')
   $suffixes = @('', '.sha256', '.json')
   try {
     [IO.File]::Copy($sourceApk, $staged)
     Invoke-Checked (Join-Path $SdkPath 'build-tools/36.0.0/apksigner.bat') @('verify','--verbose',$staged)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $apk = [IO.Compression.ZipFile]::OpenRead($staged)
+    try {
+      $reader = [IO.StreamReader]::new($apk.GetEntry('assets/capacitor.config.json').Open())
+      try { $packagedConfig = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+      if (-not $apk.GetEntry('assets/public/index.html') -or $packagedConfig.appId -ne 'com.table121.cribbage' -or
+          $packagedConfig.server.url -or $packagedConfig.plugins.Table121Local.enabled -ne $true) {
+        throw 'The APK must contain the bundled clubhouse and the private Wi-Fi connection.'
+      }
+    } finally { $apk.Dispose() }
     $hash = (Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash.ToLowerInvariant()
     $manifest = [ordered]@{
       version = $buildInfo.elements[0].versionName
       versionCode = $buildInfo.elements[0].versionCode
       bytes = (Get-Item -LiteralPath $staged).Length
       sha256 = $hash
-      builtAt = [DateTime]::UtcNow.ToString('o')
-      localServerUrl = if ($isLocalBuild -and $packagedConfig.plugins.Table121Local.defaultOrigin) { $packagedConfig.plugins.Table121Local.defaultOrigin }
-      localRuntime = if ($isLocalBuild) { 'bundled' }
+      builtAt = (Get-Item -LiteralPath $sourceApk).LastWriteTimeUtc.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
+      localServerUrl = $(if ($packagedConfig.plugins.Table121Local.defaultOrigin) { $packagedConfig.plugins.Table121Local.defaultOrigin })
+      localRuntime = 'bundled'
     }
     $utf8 = [Text.UTF8Encoding]::new($false)
     [IO.File]::WriteAllText("$staged.sha256", "$hash  $artifactName`n", $utf8)

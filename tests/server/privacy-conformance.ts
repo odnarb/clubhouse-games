@@ -83,8 +83,8 @@ export function registerPrivacyConformance(
       target: 61,
       visibility: "private",
       spectators: true,
+      requestId: randomUUID(), inviteeId: actor,
     });
-    await game.invite(stranger, inviteTable.id, actor);
     await store.transact(async (tx) => {
       for (let i = 0; i < 25; i++) {
         const id = `note-${String(i).padStart(3, "0")}`;
@@ -163,9 +163,10 @@ export function registerPrivacyConformance(
     assert(!JSON.stringify(finished.game?.events).includes(displayName));
     assert.equal((await game.me(opponent)).blockedMemberIds.includes(actor), false);
     assert.equal((await game.social(stranger)).incoming.length, 0);
-    assert(
-      !(await store.get<TableDoc>("tables", inviteTable.id))!.invitedMemberIds.includes(actor),
-    );
+    const retiredInvitation = (await store.get<TableDoc>("tables", inviteTable.id))!;
+    assert.equal(retiredInvitation.status, "closed");
+    assert.equal(retiredInvitation.directInviteeId, undefined);
+    assert(!retiredInvitation.invitedMemberIds.includes(actor));
     assert.deepEqual(
       (await game.messages(opponent, table.id)).map((m) => m.text),
       ["My opponent's message"],
@@ -173,7 +174,7 @@ export function registerPrivacyConformance(
     assert.deepEqual(await store.list("coachAnalyses"), [
       { id: "unrelated", actorId: opponent, note: "Their note" },
     ]);
-    for (const collection of ["coachUsage", "coachDecisions", "invites"])
+    for (const collection of ["coachUsage", "coachDecisions", "invites", "currentTableInvites"])
       assert.deepEqual(await store.list(collection), []);
     assert(await store.get("reports", "retained"));
   });

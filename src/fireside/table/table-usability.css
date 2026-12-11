@@ -1,0 +1,94 @@
+.fs-table-caption .fs-target-label,
+.fs-watching-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fs-table-caption .fs-target-label { flex-shrink: 0; }
+.fs-watching-label { padding-right: 6px; border-right: 1px solid currentColor; }
+.fs-watching-label svg { width: 16px; height: 16px; flex: none; }
+.fs-large-header.fs-watch-header .fs-table-caption { flex-wrap: wrap; }
+.fs-large-header.fs-watch-header .fs-target-label { flex-wrap: wrap; justify-content: center; }
+.fs-clock-editor summary,
+.fs-clock-fields select,
+.fs-clock-offer button:not(.fs-btn),
+.fs-clock-invitation,
+.fs-arrange-hand summary { min-height: 48px; }
+.fs-table-actions .coach-open-compact { width: 48px; min-width: 48px; height: 48px; }
+.fs-app .fs-table .fs-game-header .fs-clock-invitation {
+  max-width: 86px; padding: 2px 5px; color: #ffe4ac; font-size: 15px; line-height: 1.1;
+}
+.fs-app .fs-table .fs-large-header .fs-clock-invitation { max-width: 100%; font-size: 17px; }
+
+/* Keep numbers and actions legible when the table changes phase or a sheet opens. */
+[data-large-cards="true"] .fs-table .fs-table-status > p { font-size: 19px; }
+[data-large-cards="true"] .fs-table-actions .fs-table-primary { font-size: 14px; }
+.fs-app .fs-table .fs-table-actions .fs-table-primary {
+  white-space: nowrap; overflow-wrap: normal; gap: 6px;
+  padding: 8px clamp(12px, 3.5vw, 18px);
+}
+@media (max-width: 480px) {
+  .fs-table-actions { grid-template-columns: 48px 48px minmax(0, 1fr) 48px 48px; }
+}
+@media (max-width: 360px) {
+  .fs-table-actions { column-gap: 2px; padding-inline: clamp(8px, calc(10vw - 24px), 12px); }
+}
+@media (max-width: 344px) {
+  .fs-app .fs-table .fs-table-actions .fs-table-primary {
+    font-size: 14px; letter-spacing: normal; text-transform: none;
+  }
+}
+[data-large-cards="true"] .fs-table .fs-table-status [aria-live] > div,
+[data-large-cards="true"] .fs-table .t121-count-receipt { font-size: 17px; }
+[data-large-cards="true"] .fs-table :is(.t121-count-entry p, .t121-count-evidence > p:not(.fs-label),
+  .t121-count-form label span, .t121-count-choices legend, .t121-count-form select) { font-size: 19px; }
+[data-large-cards="true"] .fs-table .t121-count h2 { font-size: 32px; }
+[data-large-cards="true"] .fs-table .t121-count h3 { font-size: 25px; }
+[data-large-cards="true"] .fs-table :is(.t121-count-starter > figcaption, .t121-count .fs-label, .fs-watch-plays .fs-label) { font-size: 15px; }
+[data-large-cards="true"] .fs-watch-card { font-size: 20px; }
+[data-large-cards="true"] .fs-watch-card small { font-size: 16px; }
+[data-large-cards="true"] .fs-waiting-room .fs-panel + div p,
+[data-large-cards="true"] .fs-waiting-room .fs-panel p { font-size: 20px; }
+[data-large-cards="true"] .fs-waiting-room :is(.fs-panel, .fs-panel + div) p + p { font-size: 17px; }
+[data-large-cards="true"] .fs-waiting-room .fs-btn { white-space: normal; }
+[data-large-cards="true"] .fs-guide-row p:first-child,
+[data-large-cards="true"] .fs-guide-row .fs-guide-points { font-size: 20px; }
+[data-large-cards="true"] .fs-guide-row p + p { font-size: 18px; }
+.fs-guide-examples {
+  --guide-card-width: clamp(44px, 13vw, 62px);
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px;
+  border-radius: 5px;
+  background: var(--theme-raised) url('../../assets/rooms/baize.webp') center / 250px;
+  background-blend-mode: soft-light;
+}
+[data-large-cards="true"] .fs-guide-examples { --guide-card-width: clamp(52px, 15vw, 74px); }
+.fs-guide-card-group { display: inline-flex; align-items: center; gap: 5px; }
+.fs-guide-or { margin-inline-end: 5px; font-size: 16px; font-style: italic; }
+@media (max-width: 390px) {
+  .fs-guide-examples { grid-column: 1 / -1; }
+}
+[data-large-cards="true"] .fs-chat-phrases button,
+[data-large-cards="true"] .fs-clock-agreement p,
+[data-large-cards="true"] .fs-arrange-hand li { font-size: 18px; }
+[data-large-cards="true"] .fs-chat-message p { font-size: 20px; }
+[data-large-cards="true"] .fs-chat-message :is(.fs-label, time),
+[data-large-cards="true"] .fs-table .fs-show-panel .fs-label { font-size: 14px; }
+[data-large-cards="true"] .fs-show-item { width: 96px; font-size: 19px; }
+[data-large-cards="true"] .fs-show-delta { font-size: 16px; }
+[data-large-cards="true"] .fs-table .fs-show-panel li .fs-card-chip { font-size: 17px; }
+
+@media (orientation: landscape) {
+  .fs-table.is-landscape .fs-table-status > [role="status"] { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fs-table.is-landscape .fs-table-status .is-live-receipt { font-size: 15px; line-height: 1.15; }
+  [data-large-cards="true"] .fs-table.is-short [data-seated-play="true"] > .fs-play-zone { padding-top: 2px; align-self: start; }
+  [data-large-cards="true"] .fs-table.is-short [data-seated-play="true"] > .fs-table-status { align-self: end; }
+  [data-large-cards="true"] .fs-table.is-short .fs-table-status > p { font-size: 18px; }
+  .fs-large-header.fs-watch-header .fs-target-label { gap: 1px 5px; }
+  .fs-large-header.fs-watch-header .fs-watching-label { border: 0; padding: 0; }
+}

@@ -1,6 +1,6 @@
 # Table121
 
-React + Vite + Tailwind CSS project exported from Figma Make and adapted into an Android app with Capacitor. The connected MVP uses Auth0, Express and Firestore; offline practice is separate. The original Desktop export is preserved; work in this workspace copy.
+React + Vite + Tailwind CSS project exported from Figma Make and adapted into an Android app with Capacitor. Fireside is the interface for connected and offline play. The connected MVP uses Auth0, Express and Firestore. Offline mode uses local bot games and device storage. The original Desktop export is preserved; work in this workspace copy.
 
 ## Development Server
 

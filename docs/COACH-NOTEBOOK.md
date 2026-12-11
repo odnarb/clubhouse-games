@@ -18,6 +18,14 @@ Review is available after a casual, non-tournament game has an actual member-own
 
 Coverage is **coached decisions only**. This is not a complete replay, a full-game skill grade, new free-form AI analysis, or a review of unrecorded moves. A completed game with no saved analyses has an empty review. Offline practice history is not connected to these server records.
 
+## Discards in match history
+
+In **You → Match history → Cards**, Club Pro members can open **Review this discard** on a completed casual hand with a saved original six and two submitted discards. This also works when the player made the decision without asking the live coach. The server checks the requesting member, match ownership, the recorded game classification and the table’s current classification. Earlier records without enough information to establish eligibility omit the action.
+
+The review compares the selected throw with an alternative before the cut. Each kept hand is averaged over the 46 unseen starters. The crib estimate enumerates all pairs the opponent could throw from those unseen cards and all remaining starters, assuming equally likely opposing throws. An opponent’s habits, pegging and board position can affect the best real-game decision. The actual starter and recorded hand award are shown separately when available. Opening a review spends no monthly live coaching allowance.
+
+`GET /api/history/:id/discards/:hand` accepts no custom cards. Offline practice can also review a completed ordinary practice hand after the device has loaded an eligible Pro membership. The **Daily discard** puzzle in the lodge is available to everyone and uses the same comparison on a published six-card deal. A connected account has one committed answer each UTC day. Offline choices are saved on the device. When the same account opens the puzzle online, an existing server answer takes precedence. The puzzle awards no match statistics or rating.
+
 ## API and limits
 
 All routes require a bearer token and an active Pro membership:

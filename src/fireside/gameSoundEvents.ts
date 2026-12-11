@@ -1,5 +1,7 @@
 import { lastItem } from '../last-item'
-import type { GameEvent, Phase, Player } from '../game/engine'
+import { DEAL_DURATION_MS } from '../../shared/deal-timing'
+import type { PublicGame } from '../../shared/protocol'
+import { other, type GameEvent, type Phase, type Player } from '../game/engine'
 
 export type GameCue = 'shuffle' | 'deal' | 'flip' | 'peg' | 'turn' | 'win'
 export type PlannedCue = { cue: GameCue; delay: number }
@@ -22,8 +24,13 @@ export function turnActionKey(
   needsDiscard: boolean,
   needsPlay: boolean,
   lastEventId: number,
+  count?: PublicGame['pendingCount'],
 ): string | null {
   if (!seat) return null
+  if (count) {
+    const actor = count.stage === 'declare' ? count.owner : other(count.owner)
+    return seat === actor ? `${hand}:${count.stage}:${count.source}:${seat}:${lastEventId}` : null
+  }
   if (phase === 'discard' && needsDiscard) return `${hand}:discard:${seat}`
   if (phase === 'pegging' && needsPlay) return `${hand}:play:${seat}:${lastEventId}`
   return null
@@ -40,7 +47,7 @@ export function planGameSounds(previous: GameSoundSnapshot | null, next: GameSou
   if (!sameGame && !freshDeal) return []
   if (freshDeal) return [
     { cue: 'shuffle', delay: 0 },
-    ...(next.actionKey ? [{ cue: 'turn' as const, delay: 900 }] : []),
+    ...(next.actionKey ? [{ cue: 'turn' as const, delay: DEAL_DURATION_MS }] : []),
   ]
   const events = next.events.filter(event => event.id > latestEventId(previous))
   const cues: PlannedCue[] = []
@@ -62,10 +69,6 @@ export function isOlderSoundSnapshot(previous: GameSoundSnapshot | null, next: G
   if (next.gameNo < previous.gameNo) return true
   return next.gameNo === previous.gameNo && (next.hand < previous.hand || latestEventId(next) < latestEventId(previous))
 }
-
-/** Once per action identity, regardless of repeated renders/polls. */
-export const reminderIdentity = (snapshot: GameSoundSnapshot | null) =>
-  snapshot?.actionKey ? `${snapshot.scope}:${snapshot.gameNo}:${snapshot.actionKey}` : null
 
 export function hasNewIncoming(previous: ReadonlySet<string> | null, next: readonly string[]): boolean {
   return previous !== null && next.some(id => !previous.has(id))

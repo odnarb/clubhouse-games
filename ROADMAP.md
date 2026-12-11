@@ -1,8 +1,14 @@
 # Table121 roadmap and work tracker
 
-Updated November 21, 2026. This tracker distinguishes source implementation, local verification and live/device acceptance. The current priority is a complete local Wi-Fi MVP; cloud project and Auth0 tenant setup are deferred. Memberships and tournament entry are free; Stripe is a later phase. There is no CI/CD.
+Updated November 23, 2026. The current priority is the local Wi-Fi MVP. Cloud project and Auth0 tenant setup are deferred. Memberships and tournament entry are free. Stripe is a later phase.
 
 ## Current delivery
+
+**Build 38.** Track background seat protection, Android notifications, profile access, scoring review and table designs in the [build 38 guide](docs/CLUBHOUSE-BUILD-38.md). **Before launch**, restore the eligible casual-table AI coach button above the scoring guide and verify plan, tournament and layout behavior. [Coach release checklist](docs/AI-COACH.md)
+
+**Build 37** unifies Android distribution. The host page, QR code and previously shared download links serve one Table121 APK with Wi-Fi multiplayer and offline practice.
+
+**Build 36 · November 23.** Daily discard, one-phone pass and play, tournament seat recovery, protected spectator chat, private join/watch invitations, personal table controls and postgame discard analysis are implemented. The next club night should exercise real Wi-Fi drops on two phones, camera-scanned invitations, TalkBack speech and the S10e's landscape clearance. A round-robin pilot depends on whether club hosts want guaranteed games. Correspondence play, a physical-deck scorekeeper and per-phase practice statistics remain future candidates. [Build 36 play guide and verification](docs/CLUBHOUSE-BUILD-36.md) · [Competitive study](docs/CRIBBAGE-COMPETITIVE-STUDY.md)
 
 The [November 21 code and simplicity audit](docs/CODE-AUDIT.md) records the independent review, fixes, measurements and outstanding acceptance work.
 
@@ -12,6 +18,9 @@ The local launcher serves private-network browsers and the bundled local Android
 
 | ID | Status | Delivered behavior / remaining gate |
 |---|---|---|
+| Deal and turn clock | Local implementation | A new deal clears the felt and deals six alternating cards to each side. The active player's name is highlighted. Custom hosts can set a per-play clock and bell. Seated quick-match players can propose, accept or decline a timing change. Expiry leaves the move available. |
+| Spectating and table play | Verified in portrait and landscape Chrome | Watch runs a two-bot game through counting and the next deal. Back preserves a player's seat. A score moves the rear peg along its track. Physical-device playtesting and motion measurements remain open. [Gameplay and board motion study](design/research/gameplay-and-board-motion.md) |
+| Tournament counting | Implemented in source | Custom tables can use manual hand and crib counts, optional manual pegging and optional muggins. Bracket hosts select the same rules for every round. Connected and offline players can resume an outstanding count or claim. [Scoring behavior](server/README.md) |
 | REVIEW-02 | Implemented | New completed games record pegging, hand, crib and heels points by hand. Offline personal games also save the player's discards, starter and pegging choices. Existing saves remain usable. |
 | CLUB-03 | Implemented | Club and above can page beyond 50 private match records, select two additional table styles and schedule a tournament start. Free includes access to the latest 50 records and on-demand hosting. |
 | PRIV-02 | Local implementation | Members can request or withdraw deletion. A trusted operator confirms the exact request on the emulator. Provider deletion and production operations still require deployment and owner policy. |

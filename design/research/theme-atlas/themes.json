@@ -1,0 +1,69 @@
+[
+  {
+    "name": "Fireweed & Birch",
+    "lineage": "Khokhloma brushwork · Russian figured birch",
+    "cloth": "#462225", "wood": "#D1A76A", "trim": "#CBA351", "ink": "#F9EFD9", "accent": "#B33C2F",
+    "woodTile": 0, "motif": "twig",
+    "note": "Put one tapering red-and-black brushstroke on the outer rail. Warm figured birch carries the board, with plain counting blocks above a garnet cloth. Leave a dark gap between gold trim and a brass peg.",
+    "sources": [
+      {"label":"Olga Lushina’s 1994 Khokhloma bowl","url":"https://ar.culture.ru/en/subject/chasha-9"},
+      {"label":"Uvarov estate birch table","url":"https://ar.culture.ru/en/subject/stol-17"}
+    ]
+  },
+  {
+    "name": "Winter Birch",
+    "lineage": "Murom figured birch · Viennese metalwork · Swedish damask",
+    "cloth": "#E2DFCB", "wood": "#C9A56F", "trim": "#737873", "ink": "#242B2B", "accent": "#2B5549",
+    "woodTile": 0, "motif": "lattice",
+    "note": "A pale linen-colored playing field lets honey birch read in daylight. Use Hoffmann’s square rhythm in a small side grille and Malmsten’s forest-green stripe on the card back. Give ivory cards a dark paper edge.",
+    "sources": [
+      {"label":"Murom table","url":"https://ar.culture.ru/en/subject/stol-17"},
+      {"label":"Hoffmann basket, MAK","url":"https://sammlung.mak.at/en/collect/basket-with-handle_34663"},
+      {"label":"Malmsten upholstery, Nationalmuseum","url":"https://collection.nationalmuseum.se/sv/collection/item/136100/"}
+    ]
+  },
+  {
+    "name": "Midnight Marquetry",
+    "lineage": "Edo writing box · British Pullman joinery",
+    "cloth": "#192D34", "wood": "#75492D", "trim": "#C7A467", "ink": "#F6EDD8", "accent": "#49726A",
+    "woodTile": 3, "motif": "slip",
+    "note": "A blue-black cloth meets ribbon mahogany. Adapt the writing box’s fine metallic line to one stepped, lacquer-dark end panel. Keep the metallic dust confined to that panel so the peg holes stay unmistakable.",
+    "sources": [
+      {"label":"Igarashi Dōho attribution, The Met","url":"https://www.metmuseum.org/art/collection/search/894317"},
+      {"label":"British Pullman marquetry","url":"https://www.belmond.com/en/stories/homegrown-heritage"}
+    ]
+  },
+  {
+    "name": "Shell & Claret",
+    "lineage": "Joseon lacquer and shell · Uppark card-room baize",
+    "cloth": "#3A2437", "wood": "#795448", "trim": "#AECFCC", "ink": "#F9EEF3", "accent": "#A45362",
+    "woodTile": 2, "motif": "shell",
+    "note": "Use a claret-plum playing field and smoke-toned pearwood. Let a sliver of pale shell catch light only at the board ends. Keep the printed score ivory and the peg heads opaque under that cool reflection.",
+    "sources": [
+      {"label":"Joseon box with red satin lining, The Met","url":"https://www.metmuseum.org/art/collection/search/40526"},
+      {"label":"Uppark red-baize card table","url":"https://www.nationaltrustcollections.org.uk/object/137690.2"}
+    ]
+  },
+  {
+    "name": "Celadon & Honey",
+    "lineage": "Longquan celadon · huanghuali furniture · English satinwood banding",
+    "cloth": "#C9D7C6", "wood": "#9D6036", "trim": "#6C523D", "ink": "#23382F", "accent": "#4E7565",
+    "woodTile": 1, "motif": "bead",
+    "note": "Borrow the glaze’s pale green for matte baize. Give the board a long honey-brown grain and one slim contrasting fillet. Dark numbers and a fine card edge preserve separation in daylight.",
+    "sources": [
+      {"label":"Longquan tea bowl, The Met","url":"https://www.metmuseum.org/art/collection/search/48373"},
+      {"label":"Huanghuali side table, The Met","url":"https://www.metmuseum.org/art/collection/search/39613"},
+      {"label":"Wilmott’s banded card table","url":"https://collections.museumofthehome.org.uk/object-id-44011"}
+    ]
+  },
+  {
+    "name": "Cobalt & Pear",
+    "lineage": "Jingdezhen cobalt · English gilt-silver mount",
+    "cloth": "#243D60", "wood": "#BD8866", "trim": "#CEC0A2", "ink": "#F7F1E6", "accent": "#A4C4DD",
+    "woodTile": 2, "motif": "cobalt",
+    "note": "Blue cloth and blush pearwood place cool and warm materials in balance. Let a small ivory end plaque carry two cobalt brush-lines. The original bowl’s silver-gilt mount suggests a muted rim at the base.",
+    "sources": [
+      {"label":"Ming bowl with English mount, The Met","url":"https://www.metmuseum.org/art/collection/search/42548"}
+    ]
+  }
+]

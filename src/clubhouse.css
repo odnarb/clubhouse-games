@@ -1,0 +1,24 @@
+.ch-home, .ch-loading {
+  width: 100%; height: 100vh; height: 100dvh; overflow: auto; display: grid; place-items: center;
+  color: #fcf0d9; background: #192b21;
+}
+.ch-home {
+  background: linear-gradient(90deg, #121c17e8, #15271fcf), url("./assets/fireside/cabin.webp") center / cover;
+  padding: 16px;
+}
+.ch-hall { width: min(100%, 720px); }
+.ch-hall header { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+.ch-hall header img { width: 64px; border-radius: 22%; }
+.ch-hall h1, .ch-hall strong { font-family: "Cormorant Garamond", Georgia, serif; }
+.ch-hall h1 { font-size: clamp(38px, 7vmin, 64px); line-height: 1; }
+.ch-hall nav { display: grid; gap: 12px; }
+.ch-hall button {
+  display: flex; align-items: center; gap: 14px; text-align: left; padding: 14px;
+  background: #273d31; color: inherit; border: 1px solid #b69a62; border-radius: 12px;
+}
+.ch-hall button:focus-visible { outline: 3px solid #ffe0a2; outline-offset: 2px; }
+.ch-hall button img { width: clamp(52px, 12vmin, 82px); border-radius: 21%; }
+.ch-hall strong { display: block; font-size: clamp(24px, 4vmin, 34px); line-height: 1.1; }
+.ch-hall small { display: block; color: #f2d7a4; font-size: 15px; }
+.ch-hall b { margin-left: auto; color: #dec48d; font-size: 28px; }
+@media (orientation: landscape) and (min-width: 590px) { .ch-hall nav { grid-template-columns: 1fr 1fr; } }

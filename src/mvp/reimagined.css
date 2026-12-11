@@ -1,10 +1,11 @@
+.fs-app,
 .club-app {
-  --re-ink: #f3e9d2;
-  --re-muted: #c5b99c;
-  --re-brass: #e8c879;
+  --re-ink: var(--theme-ink);
+  --re-muted: var(--theme-muted);
+  --re-brass: var(--theme-accent);
   --re-line: rgba(215, 178, 98, 0.28);
-  --re-felt: #153b29;
-  --re-wood: #201208;
+  --re-felt: var(--felt);
+  --re-wood: var(--theme-surface);
 }
 .re-page {
   min-height: 100%;
@@ -14,7 +15,7 @@
   padding: calc(20px + var(--safe-top, 0px)) 20px 28px;
   color: var(--re-ink);
   background:
-    linear-gradient(180deg, #29190bd9, #120b07fa 360px),
+    linear-gradient(180deg, rgb(var(--theme-shadow-rgb) / .83), rgb(var(--theme-shadow-rgb) / .97) 360px),
     url("../assets/fireside/walnut.webp") center top / 700px auto;
 }
 .re-header {
@@ -23,6 +24,40 @@
   justify-content: space-between;
   gap: 14px;
   margin-bottom: 22px;
+}
+.re-page.fs-club-page {
+  padding: 0 20px 28px;
+  background: transparent;
+}
+.fs-club-page > header:first-child {
+  padding-inline: 0;
+}
+.fs-club-page > header:first-child h1 {
+  font: 600 34px/1.05 "Cormorant Garamond", Georgia, serif;
+}
+.fs-club-page > .fs-tournament-heading:first-child h1 {
+  font-size: 31px;
+  line-height: 1.25;
+}
+.fs-club-page .fs-caps,
+.fs-club-page .fs-label {
+  font-family: Cinzel, Georgia, serif;
+}
+.fs-club-page .fs-btn.fs-btn-sm {
+  min-height: 48px;
+  padding: 8px 16px;
+  font-size: 15px;
+}
+.fs-club-page .fs-btn.fs-btn-sm > svg {
+  width: 16px;
+  height: 16px;
+}
+.fs-club-page .fs-caps:is(h2) {
+  font-size: 10px;
+}
+.fs-club-page .fs-panel > p,
+.fs-club-page .fs-felt-panel h3 {
+  margin-top: 6px;
 }
 .club-app .re-title {
   font:
@@ -39,14 +74,14 @@
   line-height: 1.35;
 }
 .re-panel {
-  background: linear-gradient(145deg, #38291c9c, #1b120be0);
+  background: linear-gradient(145deg, var(--theme-raised), var(--theme-surface));
   border: 1px solid var(--re-line);
   border-radius: 15px;
   padding: 18px;
 }
 .re-felt-panel {
-  background: radial-gradient(ellipse at top left, #3a62405e, transparent), #153b29;
-  border: 1px solid #698b4f70;
+  background: radial-gradient(ellipse at top left, #ffebc81c, transparent), var(--felt);
+  border: 1px solid var(--re-line);
   border-radius: 15px;
   padding: 18px;
 }
@@ -62,7 +97,7 @@
 .re-button,
 .re-button-secondary {
   min-height: 48px;
-  padding: 10px 18px;
+  padding: 10px 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -80,19 +115,19 @@
 .re-button {
   color: #f8ebc7;
   border: 1px solid #e5c775;
-  background: linear-gradient(180deg, #356e43, #153626);
+  background: linear-gradient(180deg, var(--theme-selected), var(--theme-surface));
   box-shadow: inset 0 1px 0 #f9e8ae55;
 }
 .re-button-secondary {
   color: var(--re-brass);
   border: 1px solid #b69a5f;
-  background: #21160c;
+  background: var(--theme-surface);
 }
 .re-button:hover:not(:disabled) {
-  background: linear-gradient(180deg, #3d7c4c, #214a34);
+  background: linear-gradient(180deg, var(--theme-selected), var(--theme-raised));
 }
 .re-button-secondary:hover:not(:disabled) {
-  background: #3c2b17;
+  background: var(--theme-raised);
 }
 .re-button:active:not(:disabled),
 .re-button-secondary:active:not(:disabled) {
@@ -146,12 +181,12 @@
 }
 .club-navigation {
   background:
-    linear-gradient(#291a10d9, #21140dea),
+    linear-gradient(rgb(var(--theme-shadow-rgb) / .8), rgb(var(--theme-shadow-rgb) / .92)),
     url("../assets/fireside/walnut.webp") center / cover;
   border-color: #b5934c66;
 }
 .club-content[data-reimagined="true"] {
-  background: #140d08;
+  background-color: var(--theme-canvas);
 }
 .club-content.has-membership {
   overflow: hidden;

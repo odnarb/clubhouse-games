@@ -190,6 +190,24 @@ test('failed fetch/decode stays silent without rejecting gameplay or refetching 
   assert.equal(h.started().length, 1)
 })
 
+test('table sounds and attention cues can be heard or muted independently', async () => {
+  const h = harness()
+  h.player.unlock()
+  await flush()
+  h.player.setVolumes(0, 0.5)
+  h.player.play('shuffle')
+  h.player.play('reminder')
+  await flush()
+  assert.equal(h.started().length, 1)
+  assert.deepEqual(h.started()[0].buffer, { cue: 'reminder' })
+  h.player.setVolumes(0.25, 0)
+  h.player.play('flip')
+  h.player.play('message')
+  await flush()
+  assert.equal(h.started().length, 2)
+  assert.deepEqual(h.started()[1].buffer, { cue: 'flip' })
+})
+
 test('rejected context resume is safe and a later gesture can recover', async () => {
   const h = harness()
   h.failResume(true)

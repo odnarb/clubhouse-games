@@ -1,0 +1,42 @@
+/* Material cuts, lettering and inlay finishes are taken from the base-theme study. */
+[data-circuit-board="midnight"] {
+  --board-grain: url("../assets/rooms/mahogany.webp");
+  --board-wash: #341e1859;
+  --board-edge: #37221c;
+  --board-trim: #d8b575;
+  --board-track: #e0c394;
+  --board-shine: #f3dcac;
+  --board-ink: #f8e7c2;
+}
+[data-circuit-board="prairie"] {
+  --board-grain: url("../assets/rooms/maple-grain.svg");
+  --board-wash: transparent;
+  --board-edge: #876b45;
+  --board-trim: #81553a;
+  --board-track: #f2d8b0;
+  --board-shine: #fff0d4;
+  --board-ink: #3c2d23;
+}
+[data-circuit-board="celadon"] {
+  --board-grain: url("../assets/rooms/honey-wood.webp");
+  --board-wash: #d6ae786b;
+  --board-edge: #573a2c;
+  --board-trim: #49382b;
+  --board-track: #e7cd9b;
+  --board-shine: #f8e7ba;
+  --board-ink: #2e251b;
+}
+.fs-board-crafted[data-circuit-board] .fs-board-plane {
+  aspect-ratio: 660 / 180;
+}
+.fs-board-crafted[data-circuit-board] .fs-board-edge {
+  inset: 11.1% .9% 2%;
+  border-radius: 1.6% / 5%;
+  background: linear-gradient(180deg, transparent, var(--board-edge) 85%), var(--board-grain) center / cover;
+}
+.fs-board-crafted[data-circuit-board] .fs-board-sheen {
+  inset: 8.9% .9% 6.1%;
+  border-radius: 1.6% / 5%;
+}
+.fs-circuit-vertical, .fs-table.is-landscape .fs-circuit-horizontal { display: none; }
+.fs-table.is-landscape .fs-circuit-vertical { display: block; }

@@ -1,0 +1,103 @@
+.bw-app {
+  --bw-gold: var(--theme-accent);
+  --bw-line: var(--theme-line);
+  --bw-venue-image: url('../assets/fireside/cabin.webp');
+  --bw-wood-image: url('../assets/fireside/walnut.webp');
+  --bw-heading: 'Cormorant Garamond', Georgia, serif;
+  --bw-button-face: linear-gradient(#f0d39b, #ceaa6c);
+  --bw-button-ink: #2d2315;
+  --bw-board-card: min(8.55vw, 17.5vh, 112px);
+  --bw-hole-card: min(8.2vw, 18vh, 108px);
+  --bw-review-card: clamp(32px, 6vw, 68px);
+  --suit-red: #9b2929;
+  --suit-black: #202720;
+  height: var(--app-height, 100dvh);
+  width: 100%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--theme-ink);
+  background: var(--theme-canvas);
+  font-family: 'Geist Variable', 'Segoe UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.bw-app[data-felt=midnight] {
+  --bw-venue-image: url('../assets/rooms/midnight.webp');
+  --bw-wood-image: url('../assets/rooms/mahogany.webp');
+  --bw-deck-image: url('../assets/rooms/midnight-deck.svg');
+  --bw-heading: 'Cinzel', Georgia, serif;
+  --bw-button-face: #ddc28e; --bw-button-ink: #251d14;
+}
+.bw-app[data-felt=prairie] {
+  --bw-venue-image: url('../assets/rooms/prairie.webp');
+  --bw-wood-image: url('../assets/rooms/maple-grain.svg');
+  --bw-deck-image: url('../assets/rooms/prairie-deck.svg');
+  --bw-button-face: #873a2c; --bw-button-ink: #fff1db;
+}
+.bw-app[data-felt=celadon] {
+  --bw-venue-image: url('../assets/rooms/celadon.webp');
+  --bw-wood-image: url('../assets/rooms/honey-wood.webp');
+  --bw-deck-image: url('../assets/rooms/celadon-deck.svg');
+  --bw-heading: 'Instrument Serif', Georgia, serif;
+  --bw-button-face: #2f5243; --bw-button-ink: #f8f2dd;
+}
+.bw-app button, .bw-app select, .bw-app input {
+  color: inherit; font: inherit;
+}
+.bw-app button, .bw-app select, .bw-app input:not([type=range]):not([type=radio]) {
+  min-height: 48px; border-radius: 8px; border: 1px solid var(--bw-line);
+  background: var(--theme-raised); padding: 6px 13px;
+}
+.bw-app button { cursor: pointer; font-weight: 650; line-height: 1.14; touch-action: manipulation; }
+.bw-app button:focus-visible, .bw-app input:focus-visible, .bw-app select:focus-visible { outline: 3px solid var(--bw-gold); outline-offset: 1px; }
+.bw-app button:disabled { opacity: .52; cursor: default; }
+.bw-app button.bw-gold { color: var(--bw-button-ink); border-color: var(--theme-accent); background: var(--bw-button-face); }
+.bw-app button.bw-link { background: transparent; border: 0; color: var(--bw-gold); }
+.bw-app h1, .bw-app h2, .bw-app h3, .bw-wordmark b {
+  font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; letter-spacing: -.025em; line-height: 1.04; margin: 0;
+}
+.bw-app h2 { font-size: clamp(26px, 4.8vh, 44px); }
+.bw-app p { margin: 0; color: var(--theme-muted); line-height: 1.4; }
+.bw-app small { font-size: .83em; }
+.bw-app input:not([type=range]):not([type=radio]), .bw-app select { min-width: 0; width: 100%; background: var(--theme-surface); }
+.bw-app input::placeholder { color: var(--theme-muted); opacity: .82; }
+.bw-chips { display:inline-flex; align-items:flex-end; margin-bottom:2px; flex:none; }
+.bw-chips i { --clay:#a23036; position:relative; display:block; width:clamp(9px,2.65vh,16px); height:clamp(6px,1.8vh,11px); margin-right:-2px; border:1px solid #533b29; border-radius:50%; background:repeating-conic-gradient(var(--clay) 0deg 38deg,#f4d9a6 38deg 53deg); box-shadow:0 var(--chip-depth) 0 var(--clay),0 calc(var(--chip-depth) + 1px) 0 #2e241b; }
+.bw-chips i:after { content:''; position:absolute; inset:18%; border-radius:50%; background:var(--clay); border:.5px solid #f3d9ab; }
+.bw-chips i[data-denom="25"] { --clay:#28745c; }.bw-chips i[data-denom="100"] { --clay:#474342; }.bw-chips i[data-denom="1"] { --clay:#d7c8aa; }
+.bw-ledger,.bw-showdown { overflow:auto; display:grid; align-content:start; gap:4%; grid-template-columns:40% 56%; padding:clamp(10px,2.4vw,25px); }
+.bw-ledger table { width:100%; text-align:right; font-size:clamp(12px,1.8vw,17px); }
+.bw-ledger table caption { text-align:left; font-weight:700; }
+.bw-ledger th,.bw-ledger td { padding:3px; border-bottom:1px solid var(--bw-line); }
+.bw-ledger th:first-child { text-align:left; }.bw-ledger p,.bw-ledger h3 { display:flex; justify-content:space-between; gap:8px; }
+.bw-ledger h3,.bw-showdown h3 { font-size:clamp(20px,3.2vw,30px); margin-bottom:8px; color:var(--bw-gold); }
+.bw-showdown { grid-template-columns:56% 40%; }.bw-showdown p { font-size:13px; }.bw-award { margin-bottom:8px; }
+.bw-best-five { --bw-review-card:clamp(27px,4.5vw,48px); }.bw-side-pots p { margin:6px 0; }
+.bw-cardrow { display:flex; gap:3px; margin:5px 0 9px; }
+.bw-shown { display:inline-block; vertical-align:top; margin-right:12px; }
+.bw-showdown summary { cursor:pointer; padding:7px 0; color:var(--bw-gold); }
+.bw-app .club-dialog { width:min(540px,100%); background:linear-gradient(165deg,var(--theme-surface),var(--theme-canvas)); color:var(--theme-ink); border-color:var(--bw-line); }
+.bw-app .club-dialog > header { gap:12px; padding:6px 14px 6px 20px; border-color:var(--bw-line); }
+.bw-app .club-dialog > header h2 { font:600 clamp(25px,5.2vh,36px)/1.1 var(--bw-heading); color:var(--theme-ink); }
+.bw-app .club-dialog .club-icon-button { min-width:48px; padding:12px; border:0; border-radius:50%; color:var(--theme-accent); background:transparent; }
+.bw-app .club-dialog .club-dialog-body { padding:14px 20px calc(16px + env(safe-area-inset-bottom,0px)); }
+.bw-settings .club-dialog-body { display:flex; flex-direction:column; gap:12px; }
+.bw-settings .fs-room-copy small { font:400 13px/1.25 'Geist Variable','Segoe UI',sans-serif; }
+.bw-settings .fs-room-swatch { background-image:url('../assets/rooms/baize.webp'); background-size:200px; background-blend-mode:soft-light; }
+.bw-setting-row { display:flex; justify-content:space-between; align-items:center; gap:15px; }.bw-setting-row p { font-size:13px; }
+.bw-table-leave { display:flex; justify-content:space-between; gap:10px; }.bw-table-leave button { font-size:13px; }
+.bw-seat-options { display:flex; flex-wrap:wrap; gap:8px; }
+.bw-seat-options button { flex:1 1 130px; display:flex; justify-content:center; align-items:center; gap:8px; }
+.bw-seat-options svg { width:21px; height:21px; flex:none; color:var(--theme-accent); }
+.bw-settings button.bw-secondary,.bw-table-leave button { background:transparent; color:var(--theme-muted); }
+.bw-app .bw-confirmation { max-width:min(100%,440px); }
+.bw-app .bw-confirmation .club-dialog-body p { margin:0; font:400 16px/1.45 'Geist Variable','Segoe UI',sans-serif; }
+.bw-confirm-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+.bw-notice { position:absolute; bottom:4px; left:50%; transform:translateX(-50%); z-index:10; display:flex; align-items:center; gap:10px; max-width:95%; width:max-content; padding:0 2px 0 12px; border:1px solid var(--bw-line); border-radius:8px; background:var(--theme-surface); box-shadow:0 2px 12px #1119; font-size:13px; }
+.bw-notice button { background:transparent; min-width:40px; border:0; font-size:20px; }
+@media (orientation:portrait) {
+  .bw-game:after { content:'Turn your phone sideways to play'; position:absolute; inset:0; z-index:4; background:linear-gradient(160deg,var(--theme-surface),var(--theme-canvas)); display:grid; place-items:center; color:var(--theme-ink); text-align:center; padding:20px; font:700 26px/1.15 'Cormorant Garamond',Georgia,serif; }
+}
+@media (max-height:370px) and (orientation:landscape) {
+  .bw-seat { row-gap:0; }.bw-head-tools small { max-width:110px; }
+}

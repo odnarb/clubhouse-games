@@ -86,18 +86,18 @@
   border-radius: 13px;
   text-align: left;
   color: var(--re-ink);
-  background: #22180f;
+  background: var(--theme-surface);
   transition:
     border-color 150ms ease,
     background 150ms ease;
 }
 .membership-choice:hover {
   border-color: #bca064;
-  background: #302317;
+  background: var(--theme-raised);
 }
 .membership-choice[aria-pressed="true"] {
   border-color: #e5c472;
-  background: #3d2c18;
+  background: var(--theme-selected);
 }
 .membership-choice[aria-pressed="true"] .membership-radio::after {
   content: "";
@@ -171,8 +171,9 @@
   border-radius: 19px;
   padding: 19px 17px;
   background:
-    linear-gradient(180deg, #452b1480, #21130bd9),
-    url("../assets/fireside/walnut.webp") center / cover;
+    linear-gradient(180deg, rgb(var(--theme-shadow-rgb) / 55%), var(--theme-surface)),
+    url("../assets/fireside/walnut.webp") center / cover var(--theme-raised);
+  background-blend-mode: normal, luminosity;
   position: relative;
 }
 .membership-detail::before {
@@ -245,7 +246,7 @@
   height: 32px;
   border: 1px solid #ae8f4b7a;
   border-radius: 50%;
-  background: #21150c80;
+  background: var(--theme-surface);
   display: grid;
   place-items: center;
   color: #e7c783;
@@ -323,7 +324,7 @@
   flex: none;
   padding: 13px 0 max(5px, env(safe-area-inset-bottom));
   border-top: 1px solid #bc9c5340;
-  background: #160d08;
+  background: var(--theme-canvas);
 }
 .membership-footer .re-button {
   width: 100%;

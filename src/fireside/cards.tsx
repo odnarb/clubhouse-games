@@ -40,21 +40,28 @@ const PIPS: Record<number, [number, number][]> = {
 
 type PlayingCardProps = {
   card?: Card | null
-  width: number
+  width: number | string
   faceDown?: boolean
   selected?: boolean
   className?: string
+  description?: string
   style?: CSSProperties
 }
 
-export function PlayingCard({ card, width, faceDown = false, selected = false, className = '', style }: PlayingCardProps) {
-  const size: CSSProperties = { width, height: Math.round(width * 1.4), fontSize: width / 6.2, ...style }
+export function PlayingCard({ card, width, faceDown = false, selected = false, className = '', description, style }: PlayingCardProps) {
+  const size: CSSProperties = {
+    width,
+    height: typeof width === 'number' ? Math.round(width * 1.4) : `calc(${width} * 1.4)`,
+    fontSize: typeof width === 'number' ? width / 6.2 : `calc(${width} / 6.2)`,
+    ...style,
+  }
   if (!card || faceDown) return <div aria-hidden className={`fs-card fs-card-back ${className}`} style={size} />
 
   return (
     <div
       role="img"
       aria-label={cardName(card)}
+      aria-description={description}
       className={`fs-card fs-card-face ${isRed(card.suit) ? 'is-red' : ''} ${selected ? 'is-selected' : ''} ${className}`}
       style={size}
     >
@@ -94,7 +101,8 @@ function CardIndex({ card, flipped = false }: { card: Card; flipped?: boolean })
 export function CardChip({ card }: { card: Card }) {
   return (
     <span
-      className={`inline-flex items-center font-garamond text-[15px] font-bold leading-none ${isRed(card.suit) ? 'text-[#ec8a74]' : 'text-ivory'}`}
+      role="img" aria-label={cardName(card)}
+      className={`fs-card-chip inline-flex items-center font-garamond text-[15px] font-bold leading-none ${isRed(card.suit) ? 'is-red text-[#ec8a74]' : 'text-ivory'}`}
     >
       {rankLabel(card.rank)}
       <SuitIcon suit={card.suit} className="ml-[1px] h-[0.72em] w-[0.72em]" />

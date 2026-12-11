@@ -1,4 +1,5 @@
 .notebook {
+  --notebook-card-width: clamp(72px, 20vw, 96px);
   min-width: 0;
   padding-top: 8px;
   color: var(--re-ink);
@@ -66,7 +67,7 @@
   border-top: 0;
 }
 .notebook-row:hover {
-  background: #d7b26208;
+  background: var(--theme-raised);
 }
 .notebook-row > strong {
   font:
@@ -154,8 +155,8 @@
 }
 .notebook-hand {
   display: grid;
-  grid-template-columns: repeat(3, 64px);
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, var(--notebook-card-width));
+  gap: 8px;
   padding: 6px 0;
 }
 .ps-notebook-link {

@@ -1,0 +1,122 @@
+.t121-count {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px var(--table-gutter, 12px);
+  color: #f5ead2;
+}
+.t121-count-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(228px, 45%)), 1fr));
+  align-content: center;
+  gap: 15px;
+  min-height: 100%;
+  width: min(100%, 1000px);
+  margin: auto;
+}
+.t121-count h2, .t121-count h3 { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; line-height: 1.1; }
+.t121-count h2 { font-size: 27px; }
+.t121-count h3 { font-size: 22px; }
+.t121-count-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 7px; }
+.t121-count-heading p { font-size: 18px; }
+.t121-count .fs-label { margin-bottom: 4px; }
+.t121-count-cards { display: flex; flex-wrap: wrap; align-items: start; gap: 5px; margin: 9px 0 3px; }
+.t121-count-starter { border-left: 1px solid #af9653; padding-left: 8px; text-align: center; }
+.t121-count-starter:only-child { padding: 0; border: 0; }
+.t121-count-starter > figcaption { margin-top: 3px; font-size: 12px; color: #ebd8a8; }
+.t121-count-evidence { min-width: 0; }
+.t121-count-heading h2, .fs-show-heading h2 { min-width: 0; overflow-wrap: anywhere; }
+.t121-single-starter {
+  --single-starter-width: min(clamp(88px, 22vmin, 148px), var(--compact-card-limit, 148px));
+}
+[data-large-cards="true"] .t121-single-starter {
+  --single-starter-width: min(clamp(104px, 26vmin, 170px), var(--compact-card-limit, 170px));
+}
+.fs-counted-hand, .fs-counted-plays {
+  --count-row-width: 260px;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 0;
+}
+.fs-counted-hand {
+  --count-card-limit: 124px;
+  --count-overlap: clamp(-4px, calc((530px - var(--count-row-width)) * .16), 30px);
+  /* Three joins between the four hand cards; reserve eleven pixels for the starter divider. */
+  --count-card-width: min(var(--count-card-limit), var(--compact-card-limit, var(--count-card-limit)), calc((var(--count-row-width) + 3 * var(--count-overlap) - 11px) / 5));
+}
+[data-large-cards="true"] .fs-counted-hand {
+  --count-card-limit: 150px;
+  --count-overlap: clamp(-4px, calc((550px - var(--count-row-width)) * .20), 40px);
+}
+.fs-counted-plays {
+  --count-card-width: min(var(--played-card-limit, 70px), calc(var(--count-row-width) / 4));
+  --play-gap: min(5px, calc((var(--count-row-width) - var(--played-cards) * var(--count-card-width)) / var(--played-gaps)));
+}
+.fs-counted-plays > .fs-card + .fs-card { margin-inline-start: var(--play-gap); }
+.t121-count .fs-counted-plays { --played-card-limit: min(clamp(80px, 16vmin, 120px), var(--compact-card-limit, 120px)); }
+[data-large-cards="true"] .t121-count .fs-counted-plays { --played-card-limit: min(clamp(94px, 20vmin, 150px), var(--compact-card-limit, 150px)); }
+.fs-counted-hand > .fs-card + .fs-card { margin-inline-start: calc(-1 * var(--count-overlap)); }
+.fs-counted-hand > .t121-count-starter { margin-inline-start: 4px; padding-inline-start: 6px; }
+.fs-table.is-landscape .fs-table-body[data-count-view] { display: flex; flex-direction: column; }
+.fs-table.is-landscape .fs-table-body[data-count-view] > .fs-board-scene { display: none; }
+@media (orientation: portrait) and (max-height: 730px) {
+  .fs-table-body[data-count-view="manual"] > .fs-board-scene { display: none; }
+}
+@media (orientation: portrait) and (max-height: 600px) {
+  .fs-table-body[data-count-view] > .fs-board-scene { display: none; }
+}
+.t121-count-entry { border-top: 1px solid #b9a87969; padding-top: 12px; }
+.t121-count-entry p, .t121-count-evidence > p:not(.fs-label) { margin-top: 5px; font-size: 16px; line-height: 1.25; }
+.t121-count-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 12px; }
+.t121-count-form label { flex: 1 1 100%; }
+.t121-count-form label span { display: block; margin-bottom: 4px; font-size: 15px; }
+.t121-count-form select { width: 100%; min-height: 48px; padding: 7px 12px; color: #f6ebce; background: var(--theme-surface); border: 1px solid #a58d5b; border-radius: 6px; font-size: 16px; }
+.t121-count-form button { min-height: 48px; flex: 1 1 auto; }
+.t121-count-form[data-quick="false"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.t121-count-form[data-review="true"] {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(52px, .6fr);
+}
+.t121-count-form[data-quick="false"] button { padding-inline: 5px; white-space: normal; }
+.t121-count-form > [role="alert"],
+.t121-count-layout > .t121-count-receipt { grid-column: 1 / -1; }
+.t121-count-choices { flex: 1 1 100%; min-width: 0; padding: 0; margin: 0; border: 0; }
+.t121-count-choices legend { margin-bottom: 5px; font-size: 15px; }
+.t121-count-choices > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(66px, 1.25fr); gap: 4px; }
+.t121-count-choices button { border: 1px solid #a58d5b; border-radius: 6px; background: var(--theme-surface); color: #f6ebce; font-size: 20px; }
+.t121-count-choices button[aria-pressed="true"] { background: #dec58c; color: #231d12; border-color: #f6da9b; font-weight: 700; }
+.t121-count-choices select { padding-inline: 5px; }
+.t121-count-form p { flex-basis: 100%; color: #ffd2bb; }
+.t121-count-receipt { display: flex; flex-wrap: wrap; gap: 4px 12px; color: #f0dba4; line-height: 1.25; font-size: 15px; }
+.club-playing > .t121-count-receipt, .fs-play-surface > .t121-count-receipt { justify-content: center; padding: 0 8px; text-align: center; }
+.t121-count-evidence .t121-count-receipt { margin-top: 10px; }
+@media (orientation: landscape) and (min-width: 480px) {
+  .t121-count-layout { align-items: center; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .t121-count-entry { min-width: 0; padding: 0 0 0 clamp(7px, 1.6vw, 16px); border-top: 0; border-left: 1px solid #b9a87969; }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .fs-show-panel { --compact-card-limit: clamp(45px, calc((100vh - 198px) * .66), 114px); }
+  .t121-count { --compact-card-limit: clamp(44px, calc((100vh - 210px) * .70), 118px); }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .t121-count { padding-block: 4px; }
+  .t121-count-layout { align-items: start; gap: 6px 12px; }
+  .t121-count-evidence { align-self: start; }
+  .t121-count-cards { margin-top: 5px; }
+  [data-large-cards="true"] .t121-count .fs-counted-plays {
+    --played-card-limit: clamp(48px, calc((100vh - 230px) * .72 + 4px), 82px);
+  }
+  .t121-count-form { margin-top: 4px; gap: 4px; }
+  .t121-count-choices legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (orientation: portrait) and (max-height: 600px) {
+  .t121-count { padding-block: 6px; }
+  .t121-count-layout { gap: 8px; }
+  .t121-count-entry { padding-top: 5px; }
+  .t121-count-form { margin-top: 6px; }
+}

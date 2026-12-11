@@ -97,9 +97,9 @@ export function advisePosition(position: CoachPosition): CoachAdvice {
       method: "table121-engine-v1",
       action: "go",
       cardIds: [],
-      headline: "Say Go.",
+      headline: "Go is automatic.",
       explanation: [
-        "None of your remaining cards fits without taking the count above 31. You cannot play a card on this turn.",
+        "Every card in your hand would take the count over 31, so the table passes for you.",
       ],
       alternatives: [],
     };

@@ -35,8 +35,10 @@ const person = (
   avatar?: string,
 ): Person => ({ id, name, first: name.split(' ')[0], handle, place, rating, presence, avatar })
 
+export const PRACTICE_GUEST = person(ME_ID, 'You', '', '', 0, 'online')
+
 export const PEOPLE: Person[] = [
-  person(ME_ID, 'Alex Rivers', '@alexr', 'Bayfield, WI', 1484, 'online'),
+  PRACTICE_GUEST,
   person('margaret', 'Margaret Lindqvist', '@marg121', 'Duluth, MN', 1712, 'online', margaret),
   person('hazel', 'Hazel Okafor', '@hazelpegs', 'Madison, WI', 1596, 'online', hazel),
   person('walt', 'Walt Brenner', '@waltb', 'Ely, MN', 1655, 'online', walt),

@@ -2,14 +2,36 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { chooseDiscard, choosePlay } from '../src/game/ai'
 import { nextAutoStep, simulateGame, type Seats } from '../src/game/autoplay'
+import { BOT_DIFFICULTIES } from '../src/game/bot-difficulty'
 import { cardValue, newDeck, shuffle, type Card, type Suit } from '../src/game/cards'
-import { createGame, gameReducer, scoreOf, type GameState, type Played, type Player } from '../src/game/engine'
-import { scoreHand, scorePegging, sumPoints, type ScoreKind } from '../src/game/scoring'
+import { createGame, gameReducer, resolveForcedGo, scoreOf, type GameState, type Played, type Player } from '../src/game/engine'
+import { personalScorecard } from '../src/game/scorecard'
+import { scoreHand, scoreHandTotal, scorePegging, sumPoints, type ScoreKind } from '../src/game/scoring'
 
 const card = (rank: number, suit: Suit): Card => ({ id: `${rank}${suit}`, rank, suit })
 const cards = (...ids: string[]) => ids.map((id) => card(Number(id.slice(0, -1)), id.slice(-1) as Suit))
 const pointsOf = (items: ReturnType<typeof scorePegging>, kind: ScoreKind) =>
   sumPoints(items.filter((item) => item.kind === kind))
+
+test('bot totals match the scoring breakdown across starter choices, flushes, nobs and duplicate ranks', () => {
+  const packs = [
+    cards('11S', '3S', '4S', '5S', '6S'),
+    cards('11S', '3S', '4S', '5S', '6D'),
+    cards('11S', '3D', '4C', '5H', '6S'),
+    cards('5H', '5D', '5C', '11S', '5S'),
+    cards('3C', '3D', '4C', '4D', '5H'),
+  ]
+  const deck = newDeck()
+  seeded(4319, () => {
+    for (let sample = 0; sample < 750; sample++) packs.push(shuffle(deck).slice(0, 5))
+  })
+  for (const pack of packs) for (const starter of pack) {
+    const hand = pack.filter(card => card !== starter)
+    for (const crib of [false, true]) {
+      assert.equal(scoreHandTotal(hand[0], hand[1], hand[2], hand[3], starter, crib), scoreHand(hand, starter, crib).total)
+    }
+  }
+})
 
 /** Keep all deck, cut, and bot tie-break choices repeatable. */
 function seeded<T>(seed: number, run: () => T): T {
@@ -51,6 +73,32 @@ function pegging(you: Card[], opp: Card[], sequence: Played[], turn: Player): Ga
 
 const laid = (ids: string[], last: Player = 'opp'): Played[] =>
   cards(...ids).map((c, index, all) => ({ card: c, by: (all.length - 1 - index) % 2 ? (last === 'you' ? 'opp' : 'you') : last }))
+
+test('all bot settings make legal discards, respect the pegging limit, and finish a short game', () => {
+  for (const level of BOT_DIFFICULTIES) seeded(83, () => {
+    const six = cards('5D', '6S', '7H', '10D', '3C', '4H')
+    const toss = chooseDiscard(six, false, level)
+    assert.equal(new Set(toss).size, 2)
+    assert.ok(toss.every(c => six.includes(c)))
+    assert.equal(choosePlay(cards('4D', '7D'), cards('10C', '10H', '8C'), 28, level), null)
+    assert.equal(choosePlay(cards('4D', '3D'), cards('10C', '10H', '8C'), 28, level)?.id, '3D')
+    assert.equal(simulateGame({ you: 'East', opp: 'West' }, 61, undefined, level).state.phase, 'game-over')
+  })
+})
+
+test('changing difficulty changes the next bot decision at the same table', () => {
+  const state = pegging(cards('1H', '3H'), cards('7H', '4S', '5H', '1S'), laid(['1D', '6S']), 'opp')
+  state.hands.opp = state.peg.remaining.opp
+  const plays = BOT_DIFFICULTIES.map(level => seeded(123, () => {
+    const step = nextAutoStep(state, { you: 'human', opp: 'bot' }, false, level)
+    assert.equal(step?.action.type, 'play')
+    return step?.action.type === 'play' ? step.action.cardId : null
+  }))
+  assert.ok(new Set(plays).size >= 3)
+  const rearranged = { ...state, peg: { ...state.peg, remaining: { ...state.peg.remaining, you: cards('13H', '12C') } } }
+  const pro = (s: GameState) => seeded(123, () => nextAutoStep(s, { you: 'human', opp: 'bot' }, false, 'pro')?.action)
+  assert.deepEqual(pro(state), pro(rearranged))
+})
 
 test('deck has 52 distinct cards, correct pip values, and immutable shuffling', () => {
   const deck = newDeck()
@@ -270,6 +318,35 @@ test('pone winning during show stops before the dealer counts', () => {
   assert.equal(state.winner, 'you')
   assert.equal(scoreOf(state, 'opp'), 0)
   assert.equal(gameReducer(state, { type: 'show-next' }), state)
+  for (const seat of ['you', 'opp'] as const) {
+    const log = personalScorecard(state.scorecard!, seat)[0].cards!
+    assert.deepEqual(log.shown, [{ owner: seat === 'you' ? 'you' : 'opp', isCrib: false, cards: state.hands.you }])
+  }
+})
+
+test('personal archives project private discards, public starter and each accepted play in either seating order', () => {
+  const start = fresh()
+  let state = cutReady()
+  const cut = state.deck.findIndex(card => card.rank !== 11)
+  state = gameReducer(state, { type: 'cut', index: cut })
+  const player = state.peg.turn
+  const played = state.hands[player][0]
+  state = gameReducer(state, { type: 'play', player, cardId: played.id })
+  for (const seat of ['you', 'opp'] as const) {
+    const [row] = personalScorecard(state.scorecard!, seat)
+    assert.equal('pockets' in row, false)
+    assert.deepEqual(row.cards, {
+      dealt: start.hands[seat], discarded: start.hands[seat].slice(0, 2), starter: state.starter,
+      plays: [{ by: seat === player ? 'you' : 'opp', card: played, count: cardValue(played) }], shown: [],
+    })
+  }
+  const atThirty = pegging(cards('2S', '6S'), cards('2H', '5H'), laid(['10D', '10S', '10H']), 'you')
+  const go = gameReducer(atThirty, { type: 'go', player: 'you' })
+  assert.deepEqual(go.scorecard![0].cards!.plays, [{by: 'you', card: null, count: 30}])
+  const atTwentyOne = pegging(cards('10S', '2S'), cards('3C', '9C'), laid(['10D', '10H', '1S']), 'you')
+  const thirtyOne = gameReducer(atTwentyOne, {type: 'play', player: 'you', cardId: '10S'})
+  assert.equal(thirtyOne.peg.count, 0)
+  assert.deepEqual(thirtyOne.scorecard![0].cards!.plays, [{by: 'you', card: card(10, 'S'), count: 31}])
 })
 
 test('bot choices always use two distinct held discards and legal pegging cards', () => {
@@ -363,4 +440,264 @@ test('instant tournament simulation also returns a completed game', () => {
   assert.equal(result.state.phase, 'game-over')
   assert.ok(result.winner)
   assert.equal(result.scores[result.winner], 61)
+})
+
+const tournamentRules = { manualPegging: true, muggins: true }
+const declare = (state: GameState, player: Player, points: number) =>
+  gameReducer(state, { type: 'declare-count', player, points })
+const review = (state: GameState, player: Player, points: number) =>
+  gameReducer(state, { type: 'claim-muggins', player, points })
+
+test('manual show counts pone, dealer and crib in order, without advancing past either seat', () => {
+  let state = gameReducer({ ...showReady(), rules: tournamentRules }, { type: 'start-show' })
+  assert.equal(scoreOf(state, 'you'), 0)
+  assert.equal(state.pendingCount?.source, 'hand')
+  assert.equal(declare(state, 'opp', 29), state)
+  for (const invalid of [30, -1, NaN, 2.5]) assert.equal(declare(state, 'you', invalid), state)
+  assert.equal(review(state, 'opp', 2), state)
+  assert.equal(gameReducer(state, { type: 'show-next' }), state)
+  state = declare(state, 'you', 26)
+  assert.equal(state.lastCount, undefined)
+  assert.equal(scoreOf(state, 'you'), 26)
+  assert.equal(declare(state, 'you', 29), state)
+  assert.equal(review(state, 'you', 3), state)
+  assert.equal(gameReducer(state, { type: 'show-next' }), state)
+  // Any seat can leave and reload the serialized pending stage before finishing it.
+  state = review(JSON.parse(JSON.stringify(state)), 'opp', 2)
+  const firstReceipt = { owner: 'you', source: 'hand', declared: 26, credited: 26, claim: 2, claimCredit: 2 }
+  assert.deepEqual(state.lastCount, firstReceipt)
+  assert.equal(scoreOf(state, 'opp'), 2)
+  assert.equal(review(state, 'opp', 1), state)
+  state = gameReducer(state, { type: 'show-next' })
+  assert.equal(state.pendingCount?.owner, 'opp')
+  assert.deepEqual(state.lastCount, firstReceipt)
+  const overcount = declare(state, 'opp', 8)
+  assert.deepEqual(overcount.lastCount, firstReceipt)
+  assert.equal(overcount.pendingCount?.declared, 8)
+  assert.equal(overcount.events.at(-1)?.points, 0)
+  assert.equal(declare(overcount, 'opp', 7), overcount)
+  assert.equal(overcount.events.at(-1)?.label, 'Declared 8')
+  const bot = nextAutoStep(overcount, { you: 'bot', opp: 'human' }, false)
+  assert.deepEqual(bot?.action, { type: 'claim-muggins', player: 'you', points: 7 })
+  const resolved = review(overcount, 'you', 7)
+  assert.equal(scoreOf(resolved, 'you'), 33)
+  assert.deepEqual(resolved.lastCount, { owner: 'opp', source: 'hand', declared: 8, credited: 0, claim: 7, claimCredit: 7 })
+  state = declare(state, 'opp', 7)
+  assert.equal(state.pendingCount?.stage, 'muggins')
+  state = review(state, 'you', 0)
+  assert.equal(state.lastCount?.claim, 0)
+  assert.equal(state.lastCount?.claimCredit, 0)
+  state = gameReducer(state, { type: 'show-next' })
+  assert.equal(state.pendingCount?.source, 'crib')
+  assert.equal(gameReducer(state, { type: 'next-hand', deck: newDeck() }), state)
+  state = review(declare(state, 'opp', 0), 'you', 8)
+  assert.equal(state.scorecard?.[0].you.crib, 8)
+  assert.equal(state.scorecard?.[0].opp.crib, 0)
+  state = gameReducer(state, { type: 'next-hand', deck: newDeck() })
+  assert.equal(state.hand, 2)
+  assert.equal(state.lastCount, null)
+  assert.deepEqual(state.rules, tournamentRules)
+})
+
+test('muggins overclaim uses the one review, and passing or disabling review forfeits missed points', () => {
+  const start = gameReducer({ ...showReady(), rules: tournamentRules }, { type: 'start-show' })
+  for (const claim of [2, 0]) {
+    const state = review(declare(start, 'you', 28), 'opp', claim)
+    assert.equal(state.pendingCount, null)
+    assert.equal(scoreOf(state, 'opp'), 0)
+    assert.deepEqual(state.lastCount, { owner: 'you', source: 'hand', declared: 28, credited: 28, claim, claimCredit: 0 })
+    assert.equal(review(state, 'opp', 1), state)
+    assert.equal(state.events.at(-1)?.label, claim ? 'Muggins claim too high' : 'Passed on muggins')
+  }
+  const disabled = gameReducer({ ...showReady(), rules: { manualPegging: false, muggins: false } }, { type: 'start-show' })
+  const result = declare(disabled, 'you', 18)
+  assert.equal(result.pendingCount, null)
+  assert.equal(result.lastCount?.claim, null)
+  assert.equal(scoreOf(result, 'you'), 18)
+  assert.equal(scoreOf(result, 'opp'), 0)
+})
+
+test('peg-out honors declaration first and allows an opponent to win on a missed point', () => {
+  const start = showReady()
+  start.rules = tournamentRules
+  start.pegs = { you: { a: 120, b: 119 }, opp: { a: 120, b: 119 } }
+  const count = gameReducer(start, { type: 'start-show' })
+  const win = declare(count, 'you', 27)
+  assert.equal(win.winner, 'you')
+  assert.equal(win.pendingCount, null)
+  assert.deepEqual(win.lastCount, { owner: 'you', source: 'hand', declared: 27, credited: 1, claim: null, claimCredit: 0 })
+  const steal = review(declare(count, 'you', 0), 'opp', 9)
+  assert.equal(steal.winner, 'opp')
+  assert.equal(steal.pendingCount, null)
+  assert.deepEqual(steal.lastCount, { owner: 'you', source: 'hand', declared: 0, credited: 0, claim: 9, claimCredit: 1 })
+})
+
+test('a 31 remains visible through muggins, then resets once; final 31 excludes last card', () => {
+  for (const final of [false, true]) {
+    const start = pegging(final ? cards('1D') : cards('1D', '6S'), final ? [] : cards('5H'), laid(['10S', '10H', '10C']), 'you')
+    start.rules = tournamentRules
+    let state = gameReducer(start, { type: 'play', player: 'you', cardId: '1D' })
+    assert.equal(state.pendingCount?.total, 2)
+    assert.equal(state.peg.count, 31)
+    assert.equal(state.peg.sequence.length, 4)
+    assert.equal(gameReducer(state, { type: 'play', player: 'opp', cardId: '5H' }), state)
+    state = declare(state, 'you', 0)
+    assert.equal(state.peg.count, 31)
+    state = review(state, 'opp', 2)
+    assert.equal(scoreOf(state, 'opp'), 2)
+    assert.equal(state.peg.done, final)
+    assert.equal(state.pendingCount, null)
+    if (!final) assert.equal(state.peg.count, 0)
+  }
+})
+
+test('zero plays still get blind review, last card is included, and go scores before the next lead', () => {
+  let start = pegging(cards('4S'), cards('8D'), [], 'you')
+  start.rules = tournamentRules
+  let state = gameReducer(start, { type: 'play', player: 'you', cardId: '4S' })
+  assert.equal(state.pendingCount?.total, 0)
+  state = declare(state, 'you', 0)
+  assert.equal(state.pendingCount?.stage, 'muggins')
+  state = review(state, 'opp', 0)
+  state = gameReducer(state, { type: 'play', player: 'opp', cardId: '8D' })
+  assert.equal(state.pendingCount?.total, 1)
+  state = review(declare(state, 'opp', 1), 'you', 0)
+  assert.equal(state.peg.done, true)
+  start = pegging(cards('4S', '6D'), cards('5H'), laid(['9S', '10H', '10C']), 'you')
+  start.rules = tournamentRules
+  state = gameReducer(start, { type: 'go', player: 'you' })
+  assert.equal(state.pendingCount?.source, 'go')
+  assert.equal(state.pendingCount?.owner, 'opp')
+  assert.equal(state.peg.count, 29)
+  state = review(declare(state, 'opp', 0), 'you', 1)
+  assert.equal(state.peg.count, 0)
+  assert.equal(state.peg.turn, 'you')
+  assert.equal(scoreOf(state, 'you'), 1)
+})
+
+test('heels and pegging are automatic when manual pegging is disabled', () => {
+  const cut = cutReady()
+  const jack = cut.deck.findIndex(c => c.rank === 11)
+  let state = gameReducer({ ...cut, rules: tournamentRules }, { type: 'cut', index: jack })
+  assert.equal(state.pendingCount?.source, 'heels')
+  assert.equal(nextAutoStep(state, { you: 'bot', opp: 'human' }, true), null)
+  state = review(declare(state, 'opp', 1), 'you', 1)
+  assert.equal(scoreOf(state, 'you'), 1)
+  assert.equal(state.scorecard?.[0].you.heels, 1)
+  const optional = { manualPegging: false, muggins: true }
+  state = gameReducer({ ...cut, rules: optional }, { type: 'cut', index: jack })
+  assert.equal(state.pendingCount, undefined)
+  assert.equal(scoreOf(state, 'opp'), 2)
+  const peg = pegging(cards('5S'), [], laid(['10D']), 'you')
+  state = gameReducer({ ...peg, rules: optional }, { type: 'play', player: 'you', cardId: '5S' })
+  assert.equal(scoreOf(state, 'you'), 3)
+  assert.equal(state.pendingCount, undefined)
+})
+
+test('blocked seats pass immediately in both directions, including games with legacy Go settings', () => {
+  assert.equal(createGame({ autoGo: false }).autoGo, true)
+  for (const autoGo of [false, undefined, true]) for (const player of ['you', 'opp'] as const) {
+    const opponent = player === 'you' ? 'opp' : 'you'
+    for (const lowCard of [true, false]) {
+      const active = cards('8S', lowCard ? '1C' : '9C'), blocked = cards('10C')
+      const start = pegging(player === 'you' ? active : blocked, player === 'opp' ? active : blocked, laid(['10D', '9H'], opponent), player)
+      const next = gameReducer({ ...start, autoGo }, { type: 'play', player, cardId: '8S' })
+      assert.deepEqual(next.events.filter(e => e.kind === 'say-go').map(e => e.player), [opponent])
+      assert.deepEqual(next.scorecard![0].cards!.plays.filter(p => !p.card), [{ by: opponent, card: null, count: 27 }])
+      assert.equal(next.peg.turn, lowCard ? player : opponent)
+      assert.equal(next.peg.count, lowCard ? 27 : 0)
+      assert.equal(scoreOf(next, player), lowCard ? 3 : 4) // The 8 also completed a three-card run.
+      assert.equal(gameReducer(next, { type: 'go', player: opponent }), next)
+      assert.equal(resolveForcedGo(next), next)
+    }
+  }
+})
+
+test('an already blocked saved turn can resume once and win with the point for Go', () => {
+  const state = pegging(cards('9C'), cards('10C'), laid(['10D', '9H', '8S'], 'you'), 'opp')
+  state.autoGo = false
+  state.pegs.you.a = state.target - 1
+  const next = resolveForcedGo(state)
+  assert.equal(state.winner, null)
+  assert.equal(next.winner, 'you')
+  assert.deepEqual(next.events.slice(-2).map(e => e.kind), ['say-go', 'go'])
+  assert.equal(resolveForcedGo(next), next)
+})
+
+test('an automatic Go waits for manual pegging and muggins before settling the count', () => {
+  const start = pegging(cards('8S', '9C'), cards('10C'), laid(['10D', '9H']), 'you')
+  let state = gameReducer({ ...start, autoGo: false, rules: tournamentRules }, { type: 'play', player: 'you', cardId: '8S' })
+  assert.equal(state.pendingCount?.source, 'play')
+  state = declare(state, 'you', 0)
+  assert.equal(resolveForcedGo(state), state)
+  assert.ok(!state.events.some(event => event.kind === 'say-go'))
+  state = review(state, 'opp', 0)
+  assert.equal(state.events.filter(event => event.kind === 'say-go').length, 1)
+  assert.equal(state.pendingCount?.source, 'go')
+  state = review(declare(state, 'you', 1), 'opp', 0)
+  assert.equal(scoreOf(state, 'you'), 1)
+  assert.equal(state.peg.count, 0)
+  assert.equal(state.peg.turn, 'opp')
+})
+
+test('automatic tournament scoring matches casual scoring through an entire game', () => seeded(348, () => {
+  let casual = createGame({ target: 61, autoGo: true })
+  const rules = { ...tournamentRules, manualCounting: false }
+  let tournament = { ...casual, rules } as GameState
+  while (casual.phase !== 'game-over') {
+    const step = nextAutoStep(casual, { you: 'bot', opp: 'bot' }, true)
+    assert.ok(step)
+    assert.notEqual(step.action.type, 'go')
+    casual = gameReducer(casual, step.action)
+    tournament = gameReducer(tournament, step.action)
+    assert.deepEqual(tournament, { ...casual, rules })
+  }
+}))
+
+test('bot-only tournament games resume from pending declarations or reviews with intact scoring', () => {
+  for (const stage of ['declare', 'muggins'] as const) seeded(711, () => {
+    let start = gameReducer({ ...showReady(), rules: tournamentRules }, { type: 'start-show' })
+    start.target = 29
+    if (stage === 'muggins') start = declare(start, 'you', 0)
+    const result = simulateGame(start.names, start.target, JSON.parse(JSON.stringify(start)))
+    assert.equal(result.state.winner, stage === 'declare' ? 'you' : 'opp')
+    assert.equal(result.state.hand, 1)
+  })
+  for (const manualPegging of [false, true]) seeded(279, () => {
+    const start = createGame({ rules: { muggins: true, manualPegging } })
+    const result = simulateGame(start.names, start.target, start)
+    assert.equal(result.state.phase, 'game-over')
+    assert.ok(result.winner)
+    assert.equal(result.scores[result.winner], 121)
+    assertGameInvariants(result.state)
+  })
+})
+
+test('accurate manual counts reproduce automatic scores and turns through a full match for every rules combination', () => {
+  const seats: Seats = { you: 'bot', opp: 'bot' }
+  for (const manualPegging of [false, true]) for (const muggins of [false, true]) seeded(97, () => {
+    let casual = createGame()
+    let tournament: GameState = { ...casual, rules: { manualPegging, muggins } }
+    while (casual.phase !== 'game-over') {
+      const step = nextAutoStep(casual, seats, true)
+      assert.ok(step)
+      casual = gameReducer(casual, step.action)
+      tournament = gameReducer(tournament, step.action)
+      while (tournament.pendingCount) {
+        const countStep = nextAutoStep(tournament, seats, true)
+        assert.ok(countStep)
+        const next = gameReducer(tournament, countStep.action)
+        assert.notEqual(next, tournament)
+        tournament = next
+      }
+      assert.equal(tournament.phase, casual.phase)
+      assert.equal(tournament.peg.turn, casual.peg.turn)
+      assert.equal(tournament.peg.count, casual.peg.count)
+      assert.equal(tournament.peg.done, casual.peg.done)
+      assert.equal(scoreOf(tournament, 'you'), scoreOf(casual, 'you'))
+      assert.equal(scoreOf(tournament, 'opp'), scoreOf(casual, 'opp'))
+      assert.deepEqual(tournament.scorecard, casual.scorecard)
+    }
+    assert.equal(tournament.winner, casual.winner)
+  })
 })

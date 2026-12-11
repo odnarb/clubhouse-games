@@ -1,0 +1,97 @@
+/* The room, cloth and open-centred rail are separate layers so the live
+   surface can change shape between the full table and Focus. */
+.bw-game {
+  --bw-table-room: var(--bw-venue-image);
+  --bw-table-rim: url('./assets/carved-table-rail.webp');
+  --bw-weave: url('./assets/damask-baize.webp');
+  --bw-cloth-light: var(--felt-hi);
+  --bw-cloth-mid: var(--felt);
+  --bw-cloth-dark: var(--felt-deep);
+  --bw-rail-glaze: 1;
+}
+
+.bw-app[data-felt='red'] .bw-game {
+  --bw-table-room: url('./assets/oxblood-library.webp');
+  --bw-cloth-light: #922c36;
+  --bw-cloth-mid: #731b29;
+  --bw-cloth-dark: #470d17;
+}
+
+.bw-game .bw-room-photo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: var(--theme-canvas);
+  background-image:
+    linear-gradient(180deg, #160e0924, transparent 30%, #100b0a86 84%, #120b0acd),
+    var(--bw-table-room);
+  background-position: center, center 47%;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
+.bw-game .bw-furniture {
+  position: absolute;
+  isolation: isolate;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+/* The inside boundary matches the aperture of the carved rail. Each
+   vertex sits underneath solid wood, including at the dealer's notch. */
+.bw-furniture > .bw-cloth {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  clip-path: polygon(
+    2% 46%, 3.6% 32%, 7.4% 20%, 12.5% 12%, 19% 6%, 27% 4%,
+    39% 4%, 41.5% 7%, 43% 10%, 57% 10%, 58.5% 7%, 61% 4%,
+    73% 4%, 81% 6%, 87.5% 12%, 92.6% 20%, 96.4% 32%, 98% 46%,
+    97% 65%, 93% 78%, 86% 85%, 78% 89%, 22% 89%, 14% 85%,
+    7% 78%, 3% 65%
+  );
+  border: 0;
+  border-radius: 0;
+  background-color: var(--bw-cloth-mid);
+  background-image: var(--bw-weave),
+    radial-gradient(ellipse at 47% 32%, var(--bw-cloth-light), var(--bw-cloth-mid) 56%, var(--bw-cloth-dark) 92%);
+  background-size: clamp(205px, 31vw, 400px) auto, cover;
+  background-position: center;
+  background-blend-mode: soft-light, normal;
+  box-shadow: none;
+}
+.bw-game .bw-cloth::after { content: none; }
+
+.bw-furniture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bw-table-rim) center / 100% 100% no-repeat;
+  opacity: var(--bw-rail-glaze);
+}
+
+/* The three signature rooms keep Table 121's mahogany, maple and honey
+   wood grains visible under the gilt. The mask follows the real carving. */
+.bw-app[data-felt='midnight'] .bw-game { --bw-rail-glaze: .85; }
+.bw-app[data-felt='prairie'] .bw-game { --bw-rail-glaze: .58; }
+.bw-app[data-felt='celadon'] .bw-game { --bw-rail-glaze: .53; }
+.bw-app[data-felt='midnight'] .bw-furniture::before,
+.bw-app[data-felt='prairie'] .bw-furniture::before,
+.bw-app[data-felt='celadon'] .bw-furniture::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bw-wood-image) center / cover;
+  -webkit-mask: var(--bw-table-rim) center / 100% 100% no-repeat;
+  mask: var(--bw-table-rim) center / 100% 100% no-repeat;
+  z-index: 1;
+}
+.bw-furniture::after { z-index: 2; }
+
+.bw-game .bw-dealer img {
+  filter: drop-shadow(0 2px 2px #140b07ad);
+}

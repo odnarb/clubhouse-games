@@ -17,10 +17,9 @@ const metadata = {
   builtAt: "2026-11-21T22:00:00.000Z",
   localServerUrl: "http://192.168.1.243:5173",
 };
-const aliases = [
-  ["/downloads/Table121-Local.apk", "Table121-Local-debug.apk"],
-  ["/downloads/Table121-Offline.apk", "Table121-MVP-debug.apk"],
-] as const;
+const filename = "Table121-debug.apk";
+const apkUrl = "/downloads/Table121.apk";
+const routes = [apkUrl, "/downloads/Table121-Local.apk", "/downloads/Table121-Offline.apk"];
 
 async function fixture(t: TestContext, enabled = true) {
   const temporaryRoot = await mkdtemp(path.join(tmpdir(), "table121-downloads-"));
@@ -82,15 +81,15 @@ async function fixture(t: TestContext, enabled = true) {
   return { root: temporaryRoot, artifactDirectory, call, publish };
 }
 
-test("published APK aliases support binary GET and bodyless HEAD with download headers", async (t) => {
+test("current and legacy URLs download the same APK with the public filename", async (t) => {
   const { publish, call } = await fixture(t);
-  for (const [url, filename] of aliases) {
-    await publish(filename);
+  await publish(filename);
+  for (const url of routes) {
     for (const method of ["GET", "HEAD"]) {
       const response = await call(`${url}?download=1`, method);
       assert.equal(response.status, 200);
       assert.equal(response.headers["content-type"], "application/vnd.android.package-archive");
-      assert.equal(response.headers["content-disposition"], `attachment; filename="${filename}"`);
+      assert.equal(response.headers["content-disposition"], 'attachment; filename="ClubHouse.apk"');
       assert.equal(response.headers["content-length"], String(apk.length));
       assert.equal(response.headers["cache-control"], "no-store");
       assert.equal(response.headers["x-content-type-options"], "nosniff");
@@ -101,25 +100,26 @@ test("published APK aliases support binary GET and bodyless HEAD with download h
 
 test("manifest exposes only published public metadata and supports HEAD", async (t) => {
   const { root, publish, call } = await fixture(t);
-  await publish(aliases[0][1], {
+  await publish(filename, {
     ...metadata,
+    versionCode: 6,
     filename: path.join(root, "secret"),
     credentials: "not-public",
   });
-  await publish(aliases[1][1], { ...metadata, version: "0.2.4-mvp", localServerUrl: null });
+  await publish("Table121-MVP-debug.apk", { ...metadata, version: "outdated", localServerUrl: null });
   const response = await call("/downloads/latest.json");
   assert.equal(response.status, 200);
   assert.equal(response.headers["content-type"], "application/json; charset=utf-8");
   assert.equal(response.headers["content-length"], String(response.body.length));
   const decoded = JSON.parse(response.body.toString());
-  assert.equal(decoded.builds.length, 2);
+  assert.equal(decoded.builds.length, 1);
   assert.deepEqual(
     Object.keys(decoded.builds[0]).sort(),
-    ["builtAt", "bytes", "localRuntime", "localServerUrl", "sha256", "url", "version"].sort(),
+    ["builtAt", "bytes", "localRuntime", "localServerUrl", "sha256", "url", "version", "versionCode"].sort(),
   );
-  assert.equal(decoded.builds[0].url, aliases[0][0]);
+  assert.equal(decoded.builds[0].versionCode, 6);
+  assert.equal(decoded.builds[0].url, apkUrl);
   assert.equal(decoded.builds[0].localServerUrl, metadata.localServerUrl);
-  assert.equal(decoded.builds[1].localServerUrl, null);
   assert.ok(!response.body.includes(Buffer.from(root)));
   assert.ok(!response.body.includes(Buffer.from("not-public")));
   const head = await call("/downloads/latest.json", "HEAD");
@@ -130,15 +130,18 @@ test("manifest exposes only published public metadata and supports HEAD", async 
 
 test("missing and empty builds return 404, while the manifest omits them", async (t) => {
   const { publish, call } = await fixture(t);
+  await publish("Table121-MVP-debug.apk");
+  await publish("Table121-Local-debug.apk");
+  for (const route of routes) assert.equal((await call(route)).status, 404);
   for (const method of ["GET", "HEAD"]) {
-    const response = await call(aliases[0][0], method);
+    const response = await call(apkUrl, method);
     assert.equal(response.status, 404);
     assert.equal(response.headers["content-disposition"], undefined);
     if (method === "HEAD") assert.equal(response.body.length, 0);
     else assert.match(response.body.toString(), /not available/);
   }
-  await publish(aliases[1][1], { ...metadata, bytes: 0 }, Buffer.alloc(0));
-  assert.equal((await call(aliases[1][0])).status, 404);
+  await publish(filename, { ...metadata, bytes: 0 }, Buffer.alloc(0));
+  assert.equal((await call(apkUrl)).status, 404);
   assert.deepEqual(JSON.parse((await call("/downloads/latest.json")).body.toString()), {
     builds: [],
   });
@@ -146,25 +149,26 @@ test("missing and empty builds return 404, while the manifest omits them", async
 
 test("an interrupted publication cannot advertise the old digest for a replacement APK of the same length", async (t) => {
   const { artifactDirectory, publish, call } = await fixture(t);
-  const file = path.join(artifactDirectory, aliases[0][1]);
+  const file = path.join(artifactDirectory, filename);
   const manifest = async () => JSON.parse((await call("/downloads/latest.json")).body.toString()).builds;
-  await publish(aliases[0][1]);
+  await publish(filename);
   assert.equal((await manifest())[0].sha256, metadata.sha256);
   const replacement = Buffer.alloc(apk.length, 42);
   await writeFile(`${file}.next`, replacement);
   await rename(`${file}.next`, file);
   assert.deepEqual(await manifest(), []);
+  for (const route of routes) assert.equal((await call(route)).status, 404);
   const sha256 = createHash("sha256").update(replacement).digest("hex");
   await writeFile(`${file}.json`, JSON.stringify({ ...metadata, sha256 }));
   assert.equal((await manifest())[0].sha256, sha256);
+  for (const route of routes) assert.deepEqual((await call(route)).body, replacement);
 });
 
 test("disabled local downloads always return 404 without falling through", async (t) => {
   const { publish, call } = await fixture(t, false);
-  await publish(aliases[0][1]);
+  await publish(filename);
   for (const route of [
-    aliases[0][0],
-    aliases[1][0],
+    ...routes,
     "/downloads/latest.json",
     "/downloads",
     "/downloads/private",
@@ -176,7 +180,7 @@ test("disabled local downloads always return 404 without falling through", async
 
 test("unknown, nested and traversal routes never expose files or fall through", async (t) => {
   const { root, artifactDirectory, publish, call } = await fixture(t);
-  await publish(aliases[0][1]);
+  await publish(filename);
   await writeFile(path.join(root, "secret.txt"), "private outside artifacts");
   await writeFile(path.join(artifactDirectory, "secret.txt"), "private inside artifacts");
   for (const route of [
@@ -206,7 +210,7 @@ test("unknown, nested and traversal routes never expose files or fall through", 
 
 test("unsupported download methods return 405 and advertise GET and HEAD", async (t) => {
   const { call } = await fixture(t);
-  for (const route of [aliases[0][0], "/downloads/latest.json"]) {
+  for (const route of [...routes, "/downloads/latest.json"]) {
     for (const method of ["POST", "PUT", "DELETE", "OPTIONS"]) {
       const response = await call(route, method);
       assert.equal(response.status, 405);
@@ -235,12 +239,12 @@ test("manifest rejects malformed metadata, stale size and nonprivate server URLs
     { ...metadata, localServerUrl: "http://192.168.1.243:5173/?secret=x" },
     { ...metadata, localServerUrl: { path: "C:/private" } },
   ]) {
-    await publish(aliases[0][1], invalid);
+    await publish(filename, invalid);
     assert.deepEqual(JSON.parse((await call("/downloads/latest.json")).body.toString()), {
       builds: [],
     });
   }
-  await writeFile(path.join(artifactDirectory, `${aliases[0][1]}.json`), "invalid JSON");
+  await writeFile(path.join(artifactDirectory, `${filename}.json`), "invalid JSON");
   assert.deepEqual(JSON.parse((await call("/downloads/latest.json")).body.toString()), {
     builds: [],
   });
@@ -248,8 +252,8 @@ test("manifest rejects malformed metadata, stale size and nonprivate server URLs
 
 test("a directory cannot be published as an APK", async (t) => {
   const { artifactDirectory, call } = await fixture(t);
-  await mkdir(path.join(artifactDirectory, aliases[0][1]));
-  assert.equal((await call(aliases[0][0])).status, 404);
+  await mkdir(path.join(artifactDirectory, filename));
+  assert.equal((await call(apkUrl)).status, 404);
 });
 
 test("download plugin attaches only to Vite serve", () => {

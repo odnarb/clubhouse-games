@@ -14,7 +14,7 @@ export function createAuthenticator(config: Config, testKey?: JWTVerifyGetKey): 
     const token = authorization.slice(7);
     if (config.devAuth) {
       if (!/^dev:[a-zA-Z0-9_-]{1,40}$/.test(token))
-        throw new ApiFailure(401, "INVALID_TOKEN", "Use a local development identity.");
+        throw new ApiFailure(401, "INVALID_TOKEN", "Enter your player name to join this clubhouse.");
       return { subject: token, name: token.slice(4) };
     }
     try {

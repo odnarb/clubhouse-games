@@ -1,19 +1,17 @@
-import { lstat, open, readFile } from "node:fs/promises";
-import { createReadStream } from "node:fs";
+import { lstat, open, readFile, type FileHandle } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { Plugin } from "vite";
 import { privateLanOrigin } from "../src/mvp/config.ts";
 
-const files = {
-  "/downloads/Table121-Local.apk": "Table121-Local-debug.apk",
-  "/downloads/Table121-Offline.apk": "Table121-MVP-debug.apk",
-} as const;
+const apkUrl = "/downloads/Table121.apk";
+const downloadRoutes = new Set([apkUrl, "/downloads/Table121-Local.apk", "/downloads/Table121-Offline.apk"]);
 
 type PublicBuild = {
   url: string;
   version: string;
+  versionCode?: number;
   bytes: number;
   sha256: string;
   builtAt: string;
@@ -21,23 +19,28 @@ type PublicBuild = {
   localRuntime: "bundled" | null;
 };
 
-type DigestCache = Map<string, { identity: string; digest: Promise<string> }>;
+type DigestCache = { current?: { identity: string; digest: Promise<string> } };
 
-async function apkDigest(file: string) {
+async function apkDigest(file: FileHandle) {
   const hash = createHash("sha256");
-  for await (const bytes of createReadStream(file)) hash.update(bytes);
+  const buffer = Buffer.alloc(256 * 1024);
+  let offset = 0;
+  for (;;) {
+    const { bytesRead } = await file.read(buffer, 0, buffer.length, offset);
+    if (!bytesRead) break;
+    hash.update(buffer.subarray(0, bytesRead));
+    offset += bytesRead;
+  }
   return hash.digest("hex");
 }
 
 async function publicBuild(
-  root: string,
-  url: string,
-  filename: string,
+  file: string,
+  handle: FileHandle,
   cache: DigestCache,
 ): Promise<PublicBuild | null> {
   try {
-    const file = path.join(root, "artifacts", filename);
-    const [info, metadataText] = await Promise.all([lstat(file, { bigint: true }), readFile(`${file}.json`, "utf8")]);
+    const [info, metadataText] = await Promise.all([handle.stat({ bigint: true }), readFile(`${file}.json`, "utf8")]);
     const metadata: unknown = JSON.parse(metadataText);
     if (!info.isFile() || !metadata || typeof metadata !== "object") return null;
     const data = metadata as Record<string, unknown>;
@@ -62,19 +65,20 @@ async function publicBuild(
     }
     if (data.localRuntime !== undefined && data.localRuntime !== null && data.localRuntime !== "bundled") return null;
     const identity = [info.ino, info.size, info.mtimeNs, info.ctimeNs].join("/");
-    let current = cache.get(filename);
-    if (current?.identity !== identity) {
-      current = { identity, digest: apkDigest(file) };
-      cache.set(filename, current);
-      current.digest.catch(() => { if (cache.get(filename) === current) cache.delete(filename); });
+    if (cache.current?.identity !== identity) {
+      const entry = { identity, digest: apkDigest(handle) };
+      cache.current = entry;
+      entry.digest.catch(() => { if (cache.current === entry) delete cache.current; });
     }
-    if (await current.digest !== data.sha256.toLowerCase()) return null;
+    if (await cache.current.digest !== data.sha256.toLowerCase()) return null;
     return {
-      url,
+      url: apkUrl,
       version: data.version,
       bytes: Number(info.size),
       sha256: data.sha256.toLowerCase(),
       builtAt: data.builtAt,
+      ...(typeof data.versionCode === "number" && Number.isSafeInteger(data.versionCode) && data.versionCode > 0
+        ? { versionCode: data.versionCode } : {}),
       localServerUrl,
       localRuntime: data.localRuntime === "bundled" ? "bundled" : null,
     };
@@ -85,8 +89,8 @@ async function publicBuild(
 
 /** Exact public aliases only; no request text becomes a filesystem path. */
 export function createLocalDownloadMiddleware(root: string, enabled: boolean) {
-  // At most two APKs. Concurrent requests share one digest per published file.
-  const digests: DigestCache = new Map();
+  const file = path.join(root, "artifacts", "Table121-debug.apk");
+  const digest: DigestCache = {};
   return async (req: IncomingMessage, res: ServerResponse, next: () => void): Promise<void> => {
     const route = req.url?.split("?")[0] ?? "";
     if (route !== "/downloads" && !route.startsWith("/downloads/")) return next();
@@ -103,49 +107,42 @@ export function createLocalDownloadMiddleware(root: string, enabled: boolean) {
       res.end();
       return;
     }
-    if (route === "/downloads/latest.json") {
-      const builds = await Promise.all(
-        Object.entries(files).map(([url, filename]) => publicBuild(root, url, filename, digests)),
-      );
-      const body = JSON.stringify({ builds: builds.filter((build) => build !== null) });
-      res.setHeader("Content-Type", "application/json; charset=utf-8");
-      res.setHeader("Content-Length", Buffer.byteLength(body));
-      res.end(req.method === "HEAD" ? undefined : body);
-      return;
-    }
-    const filename = files[route as keyof typeof files];
-    if (!filename) {
+    const manifest = route === "/downloads/latest.json";
+    if (!manifest && !downloadRoutes.has(route)) {
       res.statusCode = 404;
       res.end();
       return;
     }
-    let handle;
+    let handle: FileHandle | undefined;
+    let build: PublicBuild | null = null;
     try {
-      const file = path.join(root, "artifacts", filename);
-      if (!(await lstat(file)).isFile()) throw new Error("Missing APK");
-      handle = await open(file, "r");
-      const info = await handle.stat();
-      if (!info.isFile() || info.size === 0) throw new Error("Missing APK");
-      res.setHeader("Content-Type", "application/vnd.android.package-archive");
-      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-      res.setHeader("Content-Length", info.size);
-      if (req.method === "HEAD") {
-        await handle.close();
-        res.end();
-      } else {
-        const stream = handle.createReadStream();
-        stream.on("error", () => res.destroy());
-        res.on("close", () => stream.destroy());
-        stream.pipe(res);
+      if ((await lstat(file)).isFile()) {
+        handle = await open(file, "r");
+        build = await publicBuild(file, handle, digest);
       }
-    } catch {
-      await handle?.close().catch(() => {});
+    } catch { /* An artifact and its manifest can briefly disagree during publication. */ }
+    if (!build || manifest || req.method === "HEAD") await handle?.close();
+    if (manifest) {
+      const body = JSON.stringify({ builds: build ? [build] : [] });
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.setHeader("Content-Length", Buffer.byteLength(body));
+      res.end(req.method === "HEAD" ? undefined : body);
+    } else if (!build || !handle) {
       res.statusCode = 404;
-      res.removeHeader("Content-Disposition");
       const body = "This build is not available yet.";
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.setHeader("Content-Length", Buffer.byteLength(body));
       res.end(req.method === "HEAD" ? undefined : body);
+    } else {
+      res.setHeader("Content-Type", "application/vnd.android.package-archive");
+      res.setHeader("Content-Disposition", 'attachment; filename="ClubHouse.apk"');
+      res.setHeader("Content-Length", build.bytes);
+      if (req.method === "HEAD") return void res.end();
+      // Stream the same open file whose digest matched the published manifest.
+      const stream = handle.createReadStream({ start: 0 });
+      stream.on("error", () => res.destroy());
+      res.on("close", () => stream.destroy());
+      stream.pipe(res);
     }
   };
 }

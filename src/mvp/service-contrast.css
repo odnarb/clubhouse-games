@@ -1,0 +1,51 @@
+/* The study notebook and ticket panels use the selected room's cloth. */
+.fs-app[data-room="celadon"] :is(.notebook-position, .tour-page .re-felt-panel, .tour-entry-dialog .re-felt-panel) {
+  color: var(--room-ink);
+  --re-muted: var(--room-muted);
+  --re-brass: #60451c;
+}
+.fs-app[data-room="celadon"] :is(.notebook-position > p, .notebook-choice-note, .tour-free-entry p, .tour-ticket-change p, .tour-ticket-change h3) {
+  color: var(--room-muted);
+}
+.fs-app[data-room="celadon"] :is(.tour-free-entry > svg, .tour-ticket-change p strong, .tour-ticket-change > div > svg, .tour-no-payment svg) {
+  color: #60451c;
+}
+.fs-app[data-room="celadon"] .re-felt-panel .tour-bracket-mini {
+  stroke: #60451c;
+}
+.fs-app[data-room="celadon"] .re-felt-panel .tour-ticket {
+  stroke: #654b25;
+}
+.fs-app .fs-tourney-meta {
+  color: #e3d8bc;
+}
+.fs-app .fs-tournament-form .fs-label {
+  color: #eadcc1;
+}
+.tour-start-picker .fs-input {
+  color-scheme: dark;
+  border-color: #9c855b;
+}
+.tour-bracket-waiting {
+  --re-muted: #ddd1b5;
+}
+.fs-bracket-slot.has-out::after,
+.fs-bracket-slot.has-out.is-upper::before,
+.fs-bracket-slot.has-out.is-lower::before,
+.fs-bracket-slot .fs-bracket-in {
+  border-color: #b99d67;
+}
+.membership-choice {
+  border-color: #9c855b;
+}
+.coach-open {
+  border-color: #a58f60;
+}
+.club-dialog.coach-dialog .fs-btn.coach-ask:disabled,
+.fs-app .fs-sheet .fs-btn.fs-tournament-submit:disabled {
+  color: var(--theme-muted);
+  background: var(--theme-surface);
+  border: 1px dashed #9e9380;
+  box-shadow: none;
+  opacity: 1;
+}

@@ -6,25 +6,33 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         tools:replace="android:usesCleartextTraffic"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/clubhouse_primary"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/clubhouse_primary"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- The app drawer and Android's package Open action both open ClubHouse. -->
+        <activity android:name=".GameLauncher$Club" android:exported="true"
+            android:label="@string/app_name" android:icon="@mipmap/clubhouse_primary"
+            android:taskAffinity="${applicationId}.launcher" android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
-            android:label="@string/title_activity_main"
+            android:label="@string/cribbage_name"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
-
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
 
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -32,8 +40,20 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.table121.cribbage" android:host="*" android:pathPrefix="/capacitor/com.table121.cribbage/callback" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.table121.cribbage" android:host="clubhouse" android:pathPrefix="/table/" />
+            </intent-filter>
 
         </activity>
+
+        <!-- Keep the explicit target of poker shortcuts pinned by older builds. -->
+        <activity android:name=".GameLauncher$Poker" android:label="@string/poker_name"
+            android:icon="@mipmap/brasswick" android:roundIcon="@mipmap/brasswick"
+            android:exported="true" android:taskAffinity="${applicationId}.launcher"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

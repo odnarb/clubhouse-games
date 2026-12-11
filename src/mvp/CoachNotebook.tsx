@@ -33,7 +33,7 @@ export function CoachNotebook({
       <section className="notebook" aria-labelledby="notebook-title">
         <h1 id="notebook-title">Coaching notebook</h1>
         <p className="notebook-intro">
-          A place to return to the decisions that taught you something.
+          Revisit advice from your casual games.
         </p>
         <div className="notebook-locked re-felt-panel">
           <h3>Included with Club Pro</h3>
@@ -92,7 +92,7 @@ function Notebook({ api }: { api: ClubApi }) {
     <section className="notebook" aria-labelledby="notebook-title" ref={listRef}>
       <h1 id="notebook-title">Coaching notebook</h1>
       <p className="notebook-intro">
-        Your decisions. Your notes. A little more understanding each time.
+        Revisit saved advice, bookmark decisions, and add private notes.
       </p>
       {selected ? (
         <Decision
@@ -145,7 +145,7 @@ function Notebook({ api }: { api: ClubApi }) {
               >
                 {bookmarked
                   ? "Open a saved decision and bookmark it to find it here."
-                  : "Ask the AI coach during a casual game. Your advice is saved here automatically, ready to revisit without spending another analysis."}
+                  : "Ask the AI coach for a tip during a casual game. Your tips appear here automatically."}
               </Empty>
             ))}
           {(pages.length > 0 || remote.data?.nextCursor) && (
@@ -316,7 +316,7 @@ function Decision({
           {entry.ownHand.length ? (
             <div className="notebook-hand">
               {entry.ownHand.map((card) => (
-                <PlayingCard key={card.id} card={card} width={64} />
+                <PlayingCard key={card.id} card={card} width="var(--notebook-card-width)" />
               ))}
             </div>
           ) : (
@@ -462,8 +462,8 @@ function GameReview({
             recommendation.
           </p>
           <p className="notebook-footnote">
-            A review of decisions you asked the coach about, not a full replay or a skill rating.
-            Earlier analyses may not contain your eventual choice.
+            This review shows the positions where you asked for advice. Your final choice may be
+            missing from older entries.
           </p>
           <DecisionList entries={remote.data.entries} onOpen={onOpen} />
           {(pages.length > 0 || remote.data.nextCursor) && (

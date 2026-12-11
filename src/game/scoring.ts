@@ -23,6 +23,57 @@ export type HandScore = {
 
 export const sumPoints = (items: ScoreItem[]) => items.reduce((sum, item) => sum + item.points, 0)
 
+// Five cards have 6,175 possible physical rank combinations. Distinct ranks occupy
+// separate base-six digits, so this key is independent of suit and card order.
+const rankDigit = Array.from({ length: 14 }, (_, rank) => rank === 0 ? 0 : 6 ** (rank - 1))
+const rankScores = new Map<number, number>()
+
+function fiveCardRankPoints(cards: Card[]): number {
+  const pips = cards.map(cardValue)
+  const pipTotal = pips.reduce((total, value) => total + value, 0)
+  let points = pipTotal === 15 ? 2 : 0
+  for (let i = 0; i < 5; i++) {
+    if (pipTotal - pips[i] === 15) points += 2 // Four-card fifteen.
+    for (let j = i + 1; j < 5; j++) {
+      const pair = pips[i] + pips[j]
+      if (pair === 15) points += 2
+      if (pipTotal - pair === 15) points += 2 // The other three cards.
+    }
+  }
+  const counts = new Uint8Array(14)
+  for (const card of cards) counts[card.rank]++
+  let runLength = 0
+  let runWays = 1
+  for (let rank = 1; rank <= 14; rank++) {
+    const copies = counts[rank] ?? 0 // The final empty rank closes a run ending on a king.
+    if (copies) {
+      points += copies * (copies - 1) // Two points for each distinct pair.
+      runLength++
+      runWays *= copies
+    } else {
+      if (runLength >= 3) points += runLength * runWays
+      runLength = 0
+      runWays = 1
+    }
+  }
+  return points
+}
+
+/** Exact four-card hand or crib total for callers that do not need a scoring breakdown. */
+export function scoreHandTotal(a: Card, b: Card, c: Card, d: Card, starter: Card, isCrib = false): number {
+  const key = rankDigit[a.rank] + rankDigit[b.rank] + rankDigit[c.rank] + rankDigit[d.rank] + rankDigit[starter.rank]
+  const flush = a.suit === b.suit && a.suit === c.suit && a.suit === d.suit
+    ? (a.suit === starter.suit ? 5 : isCrib ? 0 : 4) : 0
+  const nobs = (a.rank === 11 && a.suit === starter.suit) || (b.rank === 11 && b.suit === starter.suit)
+    || (c.rank === 11 && c.suit === starter.suit) || (d.rank === 11 && d.suit === starter.suit)
+  let ranks = rankScores.get(key)
+  if (ranks === undefined) {
+    ranks = fiveCardRankPoints([a, b, c, d, starter])
+    rankScores.set(key, ranks)
+  }
+  return ranks + flush + Number(nobs)
+}
+
 /** Scores a four-card hand or crib with the starter, in the order players count aloud. */
 export function scoreHand(hand: Card[], starter: Card, isCrib = false): HandScore {
   const cards = [...hand, starter]
@@ -161,7 +212,7 @@ export function itemLabel(item: ScoreItem) {
 
 /** The count as a player would say it: "Fifteen two, fifteen four, and a pair is six." */
 export function showPhrase(items: ScoreItem[]) {
-  if (!items.length) return 'Nineteen. Nothing to count.'
+  if (!items.length) return 'Zero points.'
   let running = 0
   const parts = items.map((item) => {
     running += item.points

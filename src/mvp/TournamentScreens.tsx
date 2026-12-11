@@ -10,7 +10,6 @@ import {
   IconBracket,
   IconChair,
   IconCheck,
-  IconChevronLeft,
   IconChevronRight,
   IconClock,
   IconEye,
@@ -24,10 +23,18 @@ import {
   IconStar,
   IconTrophy,
 } from "../fireside/icons";
+import { AppBar, Avatar, Field, memberPortrait, Segmented, TournamentCard, VISIBILITY } from "../fireside/ui";
 import { ClubApi, requestId } from "./api";
+import { DEFAULT_TOURNAMENT_RULES, describeTableRules } from "../../shared/table-rules";
+import { defaultTournamentName, eliminationLabel } from "../../shared/tournament-bracket";
+import { HostTournamentSheet } from "../fireside/screens/HostTournamentSheet";
+import { TournamentHeading } from "../fireside/screens/TournamentHeading";
+import { SeatRecoveryNotice } from "./SeatRecoveryNotice";
+import { TournamentRoundList } from "../fireside/screens/TournamentRoundList";
+import { TournamentSettingsEditor } from "../fireside/screens/TournamentSettingsEditor";
 import { canScheduleTournament } from "../../shared/membership-plans";
 import { EditTournamentSchedule, ScheduledTime, StartTimeField } from "./TournamentSchedule";
-import { ClubDialog, Empty, ErrorNotice, Initials, useRemote } from "./ui";
+import { ClubDialog, Empty, ErrorNotice, useRemote } from "./ui";
 import { useRetryableAction } from "./useRetryableAction";
 
 function Ticket({ used = false }: { used?: boolean }) {
@@ -109,7 +116,7 @@ function EventSummary({ event }: { event: Tournament }) {
         </p>
         <p>
           <IconBracket />
-          Single elimination <IconFlag />
+          {eliminationLabel(event.elimination)} <IconFlag />
           To {event.target}
         </p>
       </div>
@@ -122,7 +129,7 @@ function FutureEntryPreview({ kind, onClose }: { kind: "member" | "paid"; onClos
   return (
     <ClubDialog
       className="tour-entry-dialog"
-      title={paid ? "Review entry" : "Use 1 member entry?"}
+      title={paid ? "Paid entry preview" : "Member entry preview"}
       onClose={onClose}
       footer={
         <div className="tour-review-footer">
@@ -133,13 +140,12 @@ function FutureEntryPreview({ kind, onClose }: { kind: "member" | "paid"; onClos
             <IconLock />
             {paid ? "Confirm $5 entry" : "Join with 1 entry"}
           </button>
-          <p>Preview only · {paid ? "paid entry" : "member events"} is not available.</p>
         </div>
       }
     >
       <div className="tour-preview-band">
         <IconHourglass />
-        Future concept · Not available
+        Entry preview
       </div>
       <div className="tour-entry-event">
         <span className="tour-medallion">
@@ -157,7 +163,7 @@ function FutureEntryPreview({ kind, onClose }: { kind: "member" | "paid"; onClos
               </>
             )}
           </span>
-          <p>Illustrative event · 8 players · To 121</p>
+          <p>8 players · To 121</p>
         </div>
       </div>
       {paid ? (
@@ -259,41 +265,9 @@ function FutureEntryPreview({ kind, onClose }: { kind: "member" | "paid"; onClos
         </>
       )}
       <p className="tour-fine-print">
-        Prices, allowances, rewards and refund rules are illustrative. This preview does not reserve
-        a seat, spend an entry or make a payment.
+        These are sample terms. Registration and payments are closed.
       </p>
     </ClubDialog>
-  );
-}
-
-function ChoiceGroup<T extends string | number>({
-  label,
-  value,
-  choices,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  choices: { value: T; label: string; disabled?: boolean }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <fieldset className="tour-choice-field">
-      <legend>{label}</legend>
-      <div className="tour-choice">
-        {choices.map((choice) => (
-          <button
-            type="button"
-            key={choice.value}
-            aria-pressed={value === choice.value}
-            disabled={choice.disabled}
-            onClick={() => onChange(choice.value)}
-          >
-            {choice.label}
-          </button>
-        ))}
-      </div>
-    </fieldset>
   );
 }
 
@@ -301,12 +275,16 @@ export function Tournaments({
   api,
   me,
   onOpenTable,
+  onStarted,
+  onRegistrationChange,
   initialTournamentId = null,
   onMembership,
 }: {
   api: ClubApi;
   me: Me;
-  onOpenTable: (id: string) => void;
+  onOpenTable: (tableId: string, tournamentId: string) => void;
+  onStarted?: (event: Tournament) => void;
+  onRegistrationChange?: () => void;
   initialTournamentId?: string | null;
   onMembership?: () => void;
 }) {
@@ -326,14 +304,16 @@ export function Tournaments({
   );
   const remote = useRemote(load, 5000);
   const creationId = useRef<string | null>(null);
-  const [startLocal, setStartLocal] = useState("");
+  const [startAt, setStartAt] = useState("");
   const canSchedule = canScheduleTournament(me.membership.tier);
   const [input, setInput] = useState<CreateTournamentInput>({
     name: "",
     visibility: "public",
     target: 121,
     size: 4,
+    elimination: "single",
     spectators: me.settings.allowWatch,
+    rules: DEFAULT_TOURNAMENT_RULES,
     entryFee: 0,
     matchType: "casual",
   });
@@ -356,13 +336,10 @@ export function Tournaments({
     if (selected) loadFriends();
   }, [selected, loadFriends]);
   useEffect(() => {
-    if ((!selected && !creating) || reviewId || preview) return;
+    if (!selected || creating || reviewId || preview) return;
     const back = (event: Event) => {
       event.preventDefault();
-      if (creating) {
-        setCreating(false);
-        operation.clear();
-      } else setSelected(null);
+      setSelected(null);
     };
     window.addEventListener("table121:back", back, true);
     return () => window.removeEventListener("table121:back", back, true);
@@ -391,6 +368,8 @@ export function Tournaments({
             : { tournaments: [updated] },
         );
         remote.refresh();
+        if (action === "start") onStarted?.(updated);
+        if (action === "register" || action === "withdraw" || action === "cancel") onRegistrationChange?.();
         success?.();
       },
     );
@@ -398,195 +377,60 @@ export function Tournaments({
     ? remote.data?.tournaments.find((event) => event.id === selected)
     : null;
   const reviewEvent = remote.data?.tournaments.find((event) => event.id === reviewId);
+  const myLosses = tournament?.elimination === "double" && tournament.status === "running"
+    ? tournament.rounds.flat().filter(match => match.winnerId && match.winnerId !== me.member.id
+      && match.players.some(player => player.id === me.member.id)).length : 0;
   const closeCreate = () => {
-    creationId.current = null;
+    if (busy) return;
     setCreating(false);
     operation.clear();
   };
 
-  if (creating)
-    return (
-      <section className="re-page tour-host" aria-labelledby="host-title">
-        <header className="tour-host-header">
-          <button className="tour-back" onClick={closeCreate}>
-            <IconChevronLeft />
-            Tournaments
-          </button>
-          <h1 id="host-title" className="re-title">
-            Host a tournament
-          </h1>
-        </header>
-        <form
-          className="tour-host-form"
-          id="host-tournament-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            creationId.current ??= requestId();
-            const body = {
-              ...input,
-              requestId: creationId.current,
-              scheduledStartAt:
-                canSchedule && startLocal ? new Date(startLocal).toISOString() : null,
-            };
-            void operation.run(
-              () => api.request<Tournament>("/api/tournaments", { method: "POST", body }),
-              (created) => {
-                setCreating(false);
-                setSelected(created.id);
-                remote.refresh();
-              },
-            );
-          }}
-        >
-          <div className="tour-host-intro">
-            <div className="tour-host-types">
-              <div className="re-felt-panel tour-host-type selected">
-                <h2>
-                  <IconTrophy />
-                  Single event
-                  <IconCheck />
-                </h2>
-                <span className="re-badge tour-free">
-                  <IconChair />
-                  Free
-                </span>
-                <p>Basic hosting is free.</p>
-              </div>
-              <div className="re-panel tour-host-type planned">
-                <h2>
-                  <IconClock />
-                  Season
-                  <IconLock />
-                </h2>
-                <span className="re-badge">Club · Planned</span>
-                <p>Organize a series of events.</p>
-              </div>
-            </div>
-            <div className="re-felt-panel tour-host-summary">
-              <BracketMini size={input.size} />
-              <div>
-                <strong>Free entry · Tournament honours</strong>
-                <p>
-                  {input.size} players, single elimination, to {input.target}. Your seat is
-                  included. The host starts the bracket.
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="re-panel tour-host-fields">
-            <ErrorNotice
-              message={error}
-              onRetry={
-                operation.canRetry
-                  ? () => {
-                      void operation.retry();
-                    }
-                  : undefined
-              }
-            />
-            <label>
-              Event name
-              <input
-                value={input.name}
-                minLength={3}
-                maxLength={40}
-                required
-                placeholder="An evening at the lodge"
-                onChange={(event) => editCreation({ name: event.target.value })}
-              />
-            </label>
-            {canSchedule && (
-              <StartTimeField
-                value={startLocal}
-                onChange={(value) => {
-                  creationId.current = null;
-                  operation.clear();
-                  setStartLocal(value);
-                }}
-              />
-            )}
-            <div className="tour-host-pairs">
-              <ChoiceGroup
-                label="Players"
-                value={input.size}
-                choices={[
-                  { value: 4, label: "4" },
-                  { value: 8, label: "8" },
-                ]}
-                onChange={(size) => editCreation({ size })}
-              />
-              <ChoiceGroup
-                label="Game length"
-                value={input.target}
-                choices={[
-                  { value: 61, label: "61" },
-                  { value: 121, label: "121" },
-                ]}
-                onChange={(target) => editCreation({ target })}
-              />
-            </div>
-            <ChoiceGroup
-              label="Match type"
-              value={input.matchType ?? "casual"}
-              choices={[
-                { value: "casual", label: "Casual" },
-                { value: "rated", label: "Rated · Planned", disabled: true },
-              ]}
-              onChange={(matchType) => editCreation({ matchType })}
-            />
-            <p className="tour-field-note">
-              Skill ratings are being prepared. These matches do not change a rating.
-            </p>
-            <label>
-              Who can join
-              <select
-                value={input.visibility}
-                onChange={(event) =>
-                  editCreation({
-                    visibility: event.target.value as CreateTournamentInput["visibility"],
-                  })
-                }
-              >
-                <option value="public">Anyone in the clubhouse</option>
-                <option value="friends">Friends</option>
-                <option value="private">Invited players only</option>
-              </select>
-            </label>
-            <label className="tour-switch">
-              <span>
-                <IconEye />
-                Allow spectators
-              </span>
-              <input
-                type="checkbox"
-                checked={input.spectators}
-                onChange={(event) => editCreation({ spectators: event.target.checked })}
-              />
-            </label>
-          </div>
-        </form>
-        <footer className="tour-host-footer">
-          <button className="re-button-secondary" onClick={closeCreate}>
-            Cancel
-          </button>
-          <button
-            className="re-button"
-            type="submit"
-            form="host-tournament-form"
-            disabled={busy || input.name.trim().length < 3}
-          >
-            <IconFlag />
-            {busy ? "Opening…" : "Open registration"}
-          </button>
-        </footer>
-      </section>
-    );
+  const hostSheet = creating && (
+    <HostTournamentSheet name={input.name} onName={name => editCreation({ name })}
+      elimination={input.elimination ?? "single"} onElimination={elimination => editCreation({ elimination })}
+      target={input.target} onTarget={target => editCreation({ target })} spectators={input.spectators}
+      onSpectators={spectators => editCreation({ spectators })} rules={input.rules ?? DEFAULT_TOURNAMENT_RULES}
+      onRules={rules => editCreation({ rules })} onClose={closeCreate} busy={busy}
+      error={<ErrorNotice message={error} onRetry={operation.canRetry ? () => void operation.retry() : undefined} />}
+      players={<Field label="Players" icon={IconBracket}>
+        <Segmented label="Players" value={input.size} onChange={size => editCreation({ size })}
+          options={[{ value: 4, label: "4 players" }, { value: 8, label: "8 players" }]} />
+      </Field>}
+      onSubmit={() => {
+        creationId.current ??= requestId();
+        const body = { ...input, requestId: creationId.current, scheduledStartAt: canSchedule && startAt ? startAt : null };
+        void operation.run(() => api.request<Tournament>("/api/tournaments", { method: "POST", body }), created => {
+          creationId.current = null;
+          setCreating(false);
+          setInput(current => ({ ...current, name: "" }));
+          setStartAt("");
+          setSelected(created.id);
+          onRegistrationChange?.();
+          remote.refresh();
+        });
+      }}>
+      <Field label="Who can join" icon={IconFriends}>
+        <Segmented label="Who can join" value={input.visibility} onChange={visibility => editCreation({ visibility })}
+          options={(['public', 'friends', 'private'] as const).map(value => ({ value, label: VISIBILITY[value].label }))} />
+      </Field>
+      {canSchedule && <StartTimeField value={startAt}
+        onChange={value => { creationId.current = null; operation.clear(); setStartAt(value); }} />}
+      <div className="fs-panel mt-5 p-4">
+        <div className="flex items-center gap-3">
+          {input.elimination === "double" ? <span className="tour-medallion"><IconTrophy /></span> : <BracketMini size={input.size} />}
+          <div><strong>Free entry</strong>
+            <p className="text-[15px] italic text-ivory/65">Your seat is included. Start the bracket when all {input.size} players are ready.</p></div>
+        </div>
+      </div>
+    </HostTournamentSheet>
+  );
 
   const actions = (event: Tournament): ReactNode => {
     if (event.status === "registering" && event.canRegister)
       return (
         <button
-          className="re-button tour-join"
+          className="fs-btn fs-btn-sm"
           disabled={busy}
           onClick={() => {
             operation.clear();
@@ -603,12 +447,12 @@ export function Tournaments({
       !event.entrants.some((person) => person.id === me.member.id)
     )
       return (
-        <button className="re-button-secondary" disabled>
+        <button className="fs-btn fs-btn-ghost fs-btn-sm" disabled>
           Full
         </button>
       );
     return (
-      <button className="re-button-secondary" onClick={() => setSelected(event.id)}>
+      <button className="fs-btn fs-btn-ghost fs-btn-sm" onClick={() => setSelected(event.id)}>
         {event.status === "running"
           ? "View bracket"
           : event.status === "complete"
@@ -625,33 +469,16 @@ export function Tournaments({
     (a, b) => order[a.status] - order[b.status],
   );
   return (
-    <section className="re-page tour-page" aria-label="Tournaments">
-      {selected && (
-        <button className="tour-back" onClick={() => setSelected(null)}>
-          <IconChevronLeft />
-          Back to tournaments
-        </button>
-      )}
-      <header className="re-header tour-page-heading">
-        <div>
-          <h1 className="re-title">{tournament?.name ?? "Tournaments"}</h1>
-          {!selected && <p className="re-subtitle">A friendly bracket. A seat for everyone.</p>}
-        </div>
-        {!selected && (
-          <button
-            className="re-button tour-host-button"
-            onClick={() => {
-              creationId.current = null;
-              setStartLocal("");
-              operation.clear();
-              setCreating(true);
-            }}
-          >
-            <IconPlus />
-            Host
-          </button>
-        )}
-      </header>
+    <section className="re-page tour-page fs-club-page" aria-label="Tournaments">
+      {selected ? (
+        <TournamentHeading name={tournament?.name ?? "Tournament"} elimination={tournament?.elimination} onBack={() => setSelected(null)} />
+      ) : <AppBar title="Tournaments" right={
+        <button className="fs-btn fs-btn-sm" onClick={() => {
+          operation.clear();
+          setInput(current => current.name ? current : { ...current, name: defaultTournamentName(me.member.handle) });
+          setCreating(true);
+        }}><IconPlus className="size-4" />Host</button>
+      } />}
       <ErrorNotice
         message={error ?? remote.error}
         onRetry={
@@ -669,92 +496,33 @@ export function Tournaments({
       )}
       {!selected ? (
         <>
-          <div className="re-panel tour-allowance">
-            <div>
-              <strong>Free play. Open to everyone.</strong>
-              <p>
-                <Ticket used />
-                Member-event entries are planned.
-              </p>
-            </div>
-            {onMembership && (
-              <button className="tour-manage" onClick={onMembership}>
-                Membership
-                <IconChevronRight />
-              </button>
-            )}
-          </div>
-          <div className="tour-list-heading">
-            <h2 className="re-section-title">Clubhouse events</h2>
-            <span>
-              {events.length} {events.length === 1 ? "event" : "events"}
-            </span>
-          </div>
-          <div className="tour-event-list">
-            {events.map((event) => (
-              <article className={`re-panel tour-event tour-event-${event.status}`} key={event.id}>
-                <div className="tour-event-heading">
-                  <button className="tour-event-title" onClick={() => setSelected(event.id)}>
-                    <h3>{event.name}</h3>
-                  </button>
-                  <AccessBadges rated={event.matchType === "rated"} />
-                </div>
-                <div className="tour-event-meta">
-                  <span>
-                    <IconClock />
-                    {event.status === "registering"
-                      ? "Registration open"
-                      : event.status === "running"
-                        ? "In play"
-                        : event.status === "complete"
-                          ? "Complete"
-                          : "Cancelled"}
-                  </span>
-                  <SeatPips size={event.size} taken={event.entrants.length} />
-                </div>
-                {event.scheduledStartAt && event.status === "registering" && (
-                  <p className="tour-scheduled-line">
-                    <IconClock /> Scheduled for <ScheduledTime at={event.scheduledStartAt} />
-                  </p>
-                )}
-                <div className="tour-event-footer">
-                  <p>
-                    <IconTrophy />
-                    {event.champion
-                      ? `${event.champion.displayName} won`
-                      : event.status === "cancelled"
-                        ? "Registration closed"
-                        : `Single elimination · To ${event.target}`}
-                  </p>
-                  {actions(event)}
-                </div>
-              </article>
-            ))}
+          <div className="tour-event-list mt-3">
+            {events.map(event => <TournamentCard key={event.id} name={event.name} format={eliminationLabel(event.elimination)}
+              size={event.size} target={event.target} spectators={event.spectators} status={event.status}
+              people={event.entrants.map(person => ({ id: person.id, name: person.displayName }))}
+              description={event.status === "registering" && event.scheduledStartAt
+                ? <>Scheduled for <ScheduledTime at={event.scheduledStartAt} /></> : undefined}
+              caption={event.champion ? `${event.champion.displayName} won` : `${event.entrants.length} of ${event.size} seats`}
+              badges={<AccessBadges rated={event.matchType === "rated"} />} onOpen={() => setSelected(event.id)} action={actions(event)} />)}
           </div>
           {remote.data && !events.length && (
             <Empty title="Host the first gathering">
               Open a four- or eight-player tournament and invite your friends.
             </Empty>
           )}
-          <p className="tour-free-note">
-            <IconCheck />
-            Free events never use member entries.
-          </p>
+          {onMembership && <button className="tour-manage" onClick={onMembership}>Membership<IconChevronRight /></button>}
           <section className="tour-upcoming">
             <button
               className="tour-upcoming-toggle"
               aria-expanded={formatsOpen}
               onClick={() => setFormatsOpen((value) => !value)}
             >
-              Upcoming event formats
+              Upcoming formats
               <IconChevronRight />
             </button>
             {formatsOpen && (
               <div>
-                <p>
-                  Explore the planned entry designs. These previews cannot accept registrations or
-                  payments.
-                </p>
+
                 <div className="tour-preview-links">
                   <button className="re-button-secondary" onClick={() => setPreview("member")}>
                     <Ticket />
@@ -777,8 +545,12 @@ export function Tournaments({
               <SeatPips size={tournament.size} taken={tournament.entrants.length} />
               <p>
                 <IconBracket />
-                Single elimination · To {tournament.target}
+                {eliminationLabel(tournament.elimination)} · To {tournament.target}
               </p>
+              {tournament.rules && <p><IconFlag />{describeTableRules(tournament.rules)}</p>}
+              {myLosses > 0 && <p><IconBracket />
+                {myLosses === 1 ? "One loss. You’re still in the tournament." : "Two losses. Your tournament run is over."}
+              </p>}
               <p>
                 <IconEye />
                 {tournament.spectators ? "Spectators welcome" : "Players only"}
@@ -861,10 +633,20 @@ export function Tournaments({
                 </div>
               )}
               {tournament.status === "registering" &&
+                tournament.hostId === me.member.id && (
+                  <TournamentSettingsEditor key={`rules-${tournament.id}`} rules={tournament.rules}
+                    revision={tournament.revision} onSave={async settings => {
+                      try {
+                        const updated = await api.request<Tournament>(`/api/tournaments/${tournament.id}/rules`, { method: "POST", body: settings });
+                        remote.setData({ tournaments: [updated] });
+                      } finally { remote.refresh(); }
+                    }} />
+                )}
+              {tournament.status === "registering" &&
                 tournament.hostId === me.member.id &&
                 (canSchedule || tournament.scheduledStartAt) && (
                   <EditTournamentSchedule
-                    key={tournament.id}
+                    key={`schedule-${tournament.id}`}
                     tournament={tournament}
                     eligible={canSchedule}
                     busy={busy}
@@ -879,7 +661,7 @@ export function Tournaments({
             <div className="tour-players">
               {tournament.entrants.map((person) => (
                 <div key={person.id}>
-                  <Initials name={person.displayName} />
+                  <Avatar person={memberPortrait(person)} size={36} />
                   <span>{person.id === me.member.id ? "You" : person.displayName}</span>
                 </div>
               ))}
@@ -926,21 +708,13 @@ export function Tournaments({
           <div className="tour-rounds">
             {tournament.rounds.length === 0 && (
               <div className="re-felt-panel tour-bracket-waiting">
-                <BracketMini size={tournament.size} />
+                {tournament.elimination === "double" ? <span className="tour-medallion"><IconTrophy /></span> : <BracketMini size={tournament.size} />}
                 <h2>The bracket is waiting</h2>
                 <p>Matchups appear when the host starts the full field.</p>
               </div>
             )}
-            {tournament.rounds.map((round, index) => (
-              <section key={index} className="tour-round">
-                <h2 className="re-section-title">
-                  {round.length === 1
-                    ? "Final"
-                    : round.length === 2
-                      ? "Semifinals"
-                      : "Quarterfinals"}
-                </h2>
-                {round.map((match) => (
+            <TournamentRoundList size={tournament.size} elimination={tournament.elimination} rounds={tournament.rounds}
+              renderMatch={match => (<>
                   <button
                     className="re-panel tour-match"
                     key={match.id}
@@ -948,7 +722,7 @@ export function Tournaments({
                       !tournament.spectators &&
                       !match.players.some((person) => person.id === me.member.id)
                     }
-                    onClick={() => onOpenTable(match.tableId)}
+                    onClick={() => onOpenTable(match.tableId, tournament.id)}
                   >
                     <span className="tour-match-players">
                       {match.players.map((person, seat) => (
@@ -967,9 +741,10 @@ export function Tournaments({
                       <IconChevronRight />
                     </span>
                   </button>
-                ))}
-              </section>
-            ))}
+                  {match.recovery && <SeatRecoveryNotice key={match.recovery.absent + ":" + match.recovery.deadline}
+                    api={api} tableId={match.tableId} recovery={match.recovery} missing={match.players[match.recovery.absent === "you" ? 0 : 1].displayName}
+                    present={match.players[match.recovery.absent === "you" ? 1 : 0].displayName} onRefresh={remote.refresh} />}
+              </>)} />
           </div>
         </div>
       ) : !remote.loading && !remote.error ? (
@@ -1014,6 +789,7 @@ export function Tournaments({
           }
         >
           <EventSummary event={reviewEvent} />
+          <p className="tour-fine-print">If you lose contact, return to your table within five minutes. Your opponent or the host can award the match after the grace period.</p>
           <div className="re-felt-panel tour-free-entry">
             <IconChair />
             <div>
@@ -1059,6 +835,7 @@ export function Tournaments({
           )}
         </ClubDialog>
       )}
+      {hostSheet}
       {preview && <FutureEntryPreview kind={preview} onClose={() => setPreview(null)} />}
     </section>
   );

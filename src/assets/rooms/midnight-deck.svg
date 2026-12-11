@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="70" height="98" viewBox="0 0 70 98">
+  <rect x=".45" y=".45" width="69.1" height="97.1" rx="4.1" fill="#f3e8ce" stroke="#95866d" stroke-width=".9"/>
+  <rect x="3" y="3" width="64" height="92" rx="2.4" fill="#1c3439"/>
+  <rect x="4.8" y="4.8" width="60.4" height="88.4" rx="1.6" stroke="#ccac70" stroke-width=".65" fill="none"/>
+  <defs>
+    <pattern id="midnight-leaves" patternUnits="userSpaceOnUse" x="35" y="49" width="14" height="24.2487">
+      <g fill="none" stroke="#d8bd82" stroke-width=".45" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M0 0h14M0 12.1244h14M0 24.2487h14M0 0l7 12.1244L14 0M0 24.2487l7-12.1243 7 12.1243"/>
+        <path d="M0 0l7 4.0415L14 0m-7 4.0415v8.0829M0 0v8.0829l7 4.0415 7-4.0415V0M0 24.2487l7-4.0414 7 4.0414m-7-4.0414v-8.0829M0 24.2487v-8.0829l7-4.0414 7 4.0414v8.0829"/>
+      </g>
+    </pattern>
+  </defs>
+  <rect x="8.5" y="8.5" width="53" height="81" rx=".9" fill="url(#midnight-leaves)"/>
+  <g fill="none" stroke="#e0c790" stroke-width=".63">
+    <rect x="7" y="7" width="56" height="84" rx="1.3"/>
+    <path d="M7 15h2v-5h5V7m49 76h-2v5h-5v3M7 83h2v5h5v3m49-76h-2v-5h-5V7"/>
+  </g>
+</svg>

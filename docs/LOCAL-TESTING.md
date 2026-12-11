@@ -1,6 +1,6 @@
 # Test Table121 together on your local network
 
-The local stack runs the connected React app, API and Firestore emulator on your PC. Phones and other computers on the same trusted Wi-Fi can join real local tables, chat and keep separate member profiles. It needs no GCP project, Auth0 tenant, payment account or API key. Play through the local Android test edition or a browser. The standalone offline APK remains a separate runtime choice.
+The local stack runs the connected React app, API and Firestore emulator on your PC. Phones and other computers on the same trusted Wi-Fi can join real local tables, chat and keep separate member profiles. It needs no GCP project, Auth0 tenant, payment account or API key. The Android app supports both Wi-Fi multiplayer and offline practice.
 
 ## Start
 
@@ -10,13 +10,17 @@ From the project folder in PowerShell:
 powershell -ExecutionPolicy Bypass -File scripts/dev/lan.ps1
 ```
 
-The script prints a phone URL such as `http://192.168.1.20:5173`. Open that URL with `/download` in a browser to get the Android app or scan its QR code. The bundled local edition supports offline practice and connected local games; set its **Local server** to the printed address. Browser play remains available. Use different player names for separate people and reuse the exact names, including capitalization, to recover those accounts. Local test identities are not password-protected Auth0 accounts; only run this mode on a network you trust.
+The script prints a phone URL such as `http://192.168.1.20:5173`. Open `/download` to see the APK’s compile time, download it, or scan its QR code. Set **Wi-Fi connection** in the Android app to the printed address. Players can also join in a browser. Choose a handle once. The device remembers the player’s profile. To move to another device, open **You → Settings → Use this profile on another device**. Enter the private code under **Restore profile** on the new device. Older accounts can use their original sign-in as their recovery code.
 
 The launcher starts hidden background processes and returns after its readiness checks pass. Keep the PC awake. Closing PowerShell does not stop the stack. Do not run the separate Vite/API/emulator launchers at the same time: occupied ports cause a clear error, and the launcher never kills a process just because it owns a port.
 
-The current download address is [http://192.168.1.243:5173/download](http://192.168.1.243:5173/download). If the PC's private IP changes, update **Local server** in the 0.2.5+ app. No APK rebuild is needed.
+The current download address is [http://192.168.1.243:5173/download](http://192.168.1.243:5173/download). If the PC's private IP changes, update **Wi-Fi connection** in the 0.2.5+ app. No APK rebuild is needed.
 
-## Install the local Android edition
+## Install Table121 on Android
+
+With a clubhouse address saved, the sideload app checks for newer builds on launch, on return and every two minutes while visible. A new build opens an **Install update / Later** sheet in the ClubHouse chooser or either game’s lobby. During a hand, the sheet waits until the player returns to the lobby. **Later** dismisses that build across restarts. Manual checks remain available under **You → Settings → Check for updates** in cribbage.
+
+Android also schedules a Wi-Fi or Ethernet check roughly every 15 minutes while the app is closed. Battery and network conditions can delay delivery. The PC must be awake and reachable. Players can allow notifications in Android or tap **Enable update notifications** in Brasswick’s **Room settings**. Tapping an update notification opens the app and the same review sheet. Installation requires a separate tap and Android confirmation.
 
 Build an APK for the current private address printed by the launcher, replacing this example:
 
@@ -25,17 +29,19 @@ powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 `
   -LocalServerUrl 'http://192.168.1.20:5173'
 ```
 
-This writes `artifacts/Table121-Local-debug.apk`, its checksum and download metadata. Open `/download` on the local server, choose **Download Android app**, and open the APK from the phone's Downloads. Allow the browser or Files app to install it if Android asks, then select Install or Update. Open Table121 and enter a local player name. Android 12 or newer is required. Node/JDK/SDK requirements and optional build paths are in [ANDROID.md](../ANDROID.md).
+This writes `artifacts/Table121-debug.apk`, its checksum and download metadata. Open `/download` on the local server, choose **Download Table121**, and open the APK from the phone's Downloads. If Android asks, allow the browser or Files app to install it. Choose **Update** if Table121 is already installed. Android 12 or newer is required. [SDK requirements and build paths](../ANDROID.md)
 
-The app bundles its screens and offline practice. Keep the PC awake and both devices on the same trusted Wi-Fi for multiplayer; offline practice works without it. `-LocalServerUrl` sets an optional starting address; `-LocalTesting` builds the same local capability without a preset. Change it from the welcome screen, connection-error screen or **You → Settings → Local server**. A normal build with neither option disables local connections. Both editions update the same package. Old 0.2.4 remote-origin practice saves are not migrated; server-held games remain on the PC. Local player names now persist per server.
+Once build 39 or later is installed, open **You → Settings → Check for updates** on the same Wi-Fi. For each new release, increase the Android version code, build with the existing signing key, and leave the clubhouse server running. Players can then update directly from the app.
 
-The browser also offers a QR code and the secondary standalone download when both builds exist. Google Play is labeled coming soon until the published app listing is configured. See [membership and Android delivery](CLUB-AND-ANDROID-DELIVERY.md) for the download aliases and store settings.
+One installation supports both modes. Keep the PC awake and both devices on the same trusted Wi-Fi for multiplayer. For offline practice, turn on **You → Settings → Offline mode**. With no preset address, set one from the welcome screen or **You → Settings → Wi-Fi connection**. The phone remembers its server and stores practice games on the device.
 
-If a local build is interrupted while replacing an APK and its manifest, the download page can temporarily hide that edition. Rerun the same Android build command. The page restores the link when the size and checksum match.
+The QR code downloads the same APK as the button. Earlier Wi-Fi and offline download links also return the current app. [Download routes and store settings](CLUB-AND-ANDROID-DELIVERY.md)
+
+If publication is interrupted, rerun the Android build command. The download appears when the APK size and checksum match its manifest.
 
 ## Try a game together
 
-1. On each phone, enter a different local player name. In **You**, set a recognizable display name and member handle. The local sign-in name and the searchable member handle are separate.
+1. On each phone, choose **Join clubhouse** and pick an available handle. A full name is optional. Friends see the @handle when the full name is blank.
 2. In **Friends**, search the other player's handle, send a request, and accept it on their phone.
 3. Open **Tables → New table**, choose a short game to 61, and select invited players only if you want a private table.
 4. In **Table options**, invite your friend. They can join from their invitations. Use **Table chat** to check messages travel between the phones.

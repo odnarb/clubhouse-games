@@ -1,19 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { failureMessage } from "./api";
-import { localConnectionState, saveLocalServer } from "./local-server";
+import { initializeLocalConnection, localConnectionState, saveLocalServer } from "./local-server";
 import { ClubDialog, ErrorNotice } from "./ui";
+import { UpdateDialog } from "./UpdateDialog";
 
-export function LocalServerSettings() {
-  const connection = localConnectionState();
-  const [open, setOpen] = useState(false);
+export function LocalServerSettings({ showUpdates = true }: { showUpdates?: boolean }) {
+  const [connection, setConnection] = useState(localConnectionState);
+  const [open, setOpen] = useState<"connection" | "updates" | null>(null);
+  useEffect(() => {
+    // Offline practice can open these settings before the clubhouse session has started.
+    let mounted = true;
+    void initializeLocalConnection().then(() => { if (mounted) setConnection(localConnectionState()); });
+    return () => { mounted = false; };
+  }, []);
   if (!connection.available) return null;
   return (
     <div className="local-server-setting">
-      <button className="club-text-button" onClick={() => setOpen(true)}>
-        Local server
+      <button type="button" className="club-text-button" onClick={() => setOpen("connection")}>
+        Wi-Fi connection
       </button>
-      <span>{connection.origin || "Connect to your computer for local multiplayer"}</span>
-      {open && <ConnectionDialog origin={connection.origin} onClose={() => setOpen(false)} />}
+      {connection.origin && <span>{connection.origin}</span>}
+      {showUpdates && <button type="button" className="club-text-button" aria-haspopup="dialog" onClick={() => setOpen("updates")}>
+        Check for updates
+      </button>}
+      {open === "connection" && <ConnectionDialog origin={connection.origin} onClose={() => setOpen(null)} />}
+      {open === "updates" && <UpdateDialog connected={Boolean(connection.origin)} onConnect={() => setOpen("connection")} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -40,7 +51,7 @@ function ConnectionDialog({ origin, onClose }: { origin: string; onClose: () => 
   };
   return (
     <ClubDialog
-      title="Local clubhouse"
+      title="Wi-Fi clubhouse"
       onClose={() => {
         pending.current?.abort();
         onClose();
@@ -53,11 +64,11 @@ function ConnectionDialog({ origin, onClose }: { origin: string; onClose: () => 
           void connect(address);
         }}
       >
-        <p>Play together on your Wi-Fi. Enter the address shown by Table121 on your computer.</p>
         <label htmlFor="local-server-address">
-          Server address
+          Clubhouse address
           <input
             id="local-server-address"
+            data-setting-field
             type="url"
             value={address}
             onChange={(event) => setAddress(event.target.value)}
@@ -72,12 +83,11 @@ function ConnectionDialog({ origin, onClose }: { origin: string; onClose: () => 
           />
         </label>
         <p id="local-server-help" className="connection-help">
-          Keep the computer awake and use the same trusted Wi-Fi on both devices. Local test names
-          have no password.
+          Use the address shown on your computer. Keep both devices on the same Wi-Fi.
         </p>
         <ErrorNotice message={error} />
         <button className="fs-btn" type="submit" disabled={busy || !address.trim()}>
-          {busy ? "Checking the clubhouse…" : "Connect to server"}
+          {busy ? "Connecting…" : "Connect"}
         </button>
         {origin && (
           <button
@@ -86,13 +96,10 @@ function ConnectionDialog({ origin, onClose }: { origin: string; onClose: () => 
             disabled={busy}
             onClick={() => void connect("")}
           >
-            Disconnect local server
+            Disconnect
           </button>
         )}
-        <p className="connection-help">
-          Changing servers reopens the app. Your online games stay on their original server; offline
-          practice stays on this phone.
-        </p>
+        {origin && <p className="connection-help">Your live games stay with the clubhouse where you started them.</p>}
       </form>
     </ClubDialog>
   );

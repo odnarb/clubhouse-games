@@ -1,0 +1,72 @@
+/* Give the six-card fan a gutter all the way around its rotated faces. */
+[data-large-cards="false"] .fs-table .fs-hand-card { bottom: 14px; }
+[data-large-cards="false"] .fs-table .fs-play-zone { padding: 12px 14px 0; gap: 10px; }
+[data-large-cards="false"] .fs-table .fs-table-status { min-height: 42px; }
+[data-large-cards="false"] .fs-table .fs-public-slots { gap: 12px; }
+
+/* The public run gets the whole left column on a phone. Its count sits under the cards. */
+@media (max-width: 450px) {
+  [data-large-cards="false"] .fs-play-zone[data-normal-run] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'plays slots' 'count slots';
+    gap: 4px 10px;
+    align-items: center;
+  }
+  .fs-play-zone[data-normal-run] .fs-count-and-pile { display: contents; }
+  .fs-play-zone[data-normal-run] .fs-play-pile {
+    position: relative; inset: auto; grid-area: plays;
+    height: calc(var(--pile-width) * 1.4 + 14px);
+    width: 100%;
+  }
+  .fs-play-zone[data-normal-run] .fs-running-count {
+    grid-area: count; position: static; flex-direction: row-reverse; justify-self: start; gap: 5px;
+  }
+  .fs-play-zone[data-normal-run] .fs-running-count .fs-medallion { width: 30px; height: 30px; font-size: 20px; }
+  .fs-play-zone[data-normal-run] .fs-count-ring { width: 32px; height: 32px; inset: -1px; }
+  .fs-play-zone[data-normal-run] .fs-public-slots { grid-area: slots; align-self: center; }
+}
+@media (orientation: landscape) and (max-height: 410px) {
+  [data-large-cards="false"] .fs-table.is-landscape .fs-table-status { min-height: 26px; }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-table-status p { line-height: 1.12; }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-play-zone {
+    padding: 4px 12px 0; gap: 8px; --pile-extra: 10px; --slot-column-width: auto;
+  }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-public-slots > div {
+    display: grid; grid-template-columns: auto minmax(0, max-content); align-items: center;
+    column-gap: 3px; row-gap: 0;
+  }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-public-slots > div > div { grid-row: span 2; }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-public-slots .fs-label {
+    align-self: end; font-size: 11px; letter-spacing: .02em; line-height: 1.08;
+  }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-public-slots > :first-child .fs-label { grid-row: span 2; align-self: center; }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-crib-owner { grid-column: 2; align-self: start; max-width: 40px; }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-hand-card { bottom: 10px; }
+}
+@media (orientation: portrait) and (max-height: 620px) {
+  [data-large-cards="false"] .fs-table .fs-table-status { min-height: 32px; }
+  [data-large-cards="false"] .fs-table .fs-board-perspective {
+    top: 24%; max-width: calc(var(--board-height) * 2.1); margin-inline: auto;
+  }
+  [data-large-cards="false"] .fs-table .fs-table-name { top: 2px; padding: 2px 8px; }
+}
+@media (orientation: landscape) and (max-height: 315px) {
+  [data-large-cards="false"] .fs-table .fs-public-slots > div { gap: 1px; }
+  [data-large-cards="false"] .fs-table .fs-public-slots .fs-label { font-size: 10px; line-height: 1.05; }
+  [data-large-cards="false"] .fs-table .fs-crib-owner { font-size: 11px; }
+}
+/* On a narrow split-screen table keep the rank strip for each play, including an eight-card run. */
+@media (orientation: landscape) and (max-width: 520px) {
+  [data-large-cards="false"] .fs-table.is-landscape .fs-public-slots > div {
+    display: flex; flex-direction: column; gap: 1px;
+  }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-public-slots :is(.fs-label, .fs-crib-owner) { align-self: center; }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-play-pile { left: 46px; }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-medallion { width: 36px; height: 36px; }
+  [data-large-cards="false"] .fs-table.is-landscape .fs-count-ring { width: 40px; height: 40px; inset: -2px; }
+}
+/* A tablet can show the whole tabletop and still leave room for large card faces. */
+@media (orientation: portrait) and (min-width: 600px) {
+  .fs-table .fs-board-perspective { max-width: 640px; margin-inline: auto; top: 19%; }
+}

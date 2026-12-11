@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { sounds } from './audio'
-import { hasNewIncoming, isOlderSoundSnapshot, planGameSounds, reminderIdentity, type GameSoundSnapshot } from './gameSoundEvents'
+import { useMotionScale, useTablePreferences } from './table-preferences'
+import { hasNewIncoming, isOlderSoundSnapshot, planGameSounds, type GameSoundSnapshot } from './gameSoundEvents'
 
 type GuardOptions = { enabled: boolean; source: unknown; remote?: boolean }
-const remindedActions = new Set<string>()
 
 /** Resume must not turn a recovered server snapshot into a backlog of alerts. */
 function useSoundGuard({ enabled, source, remote = false }: GuardOptions) {
@@ -47,15 +47,15 @@ function useSoundGuard({ enabled, source, remote = false }: GuardOptions) {
     }
     return false
   }
-  return { active, epoch, baselineOnly, hasPendingBaseline: () => resumed.current }
+  return { epoch, baselineOnly }
 }
 
 export function useGameSounds(snapshot: GameSoundSnapshot | null, options: GuardOptions) {
+  const motionScale = useMotionScale()
   const previous = useRef<GameSoundSnapshot | null>(null)
   const latest = useRef(snapshot)
   latest.current = snapshot
   const guard = useSoundGuard(options)
-  const action = reminderIdentity(snapshot)
 
   useEffect(() => {
     const next = latest.current
@@ -67,32 +67,21 @@ export function useGameSounds(snapshot: GameSoundSnapshot | null, options: Guard
     previous.current = next
     if (baseline) return
     const timers = planGameSounds(before, next).map(({ cue, delay }) =>
-      window.setTimeout(() => sounds[cue](), delay),
+      window.setTimeout(() => sounds[cue](), delay * motionScale),
     )
     return () => timers.forEach(window.clearTimeout)
-  }, [options.source, options.enabled, guard.epoch])
-
-  useEffect(() => {
-    if (!action || !guard.active || remindedActions.has(action)) return
-    // This is an idle nudge, not a countdown or a rule-enforced time limit.
-    const timer = window.setTimeout(() => {
-      if (document.hidden || guard.hasPendingBaseline() || reminderIdentity(latest.current) !== action) return
-      remindedActions.add(action)
-      if (remindedActions.size > 128) remindedActions.delete(remindedActions.values().next().value!)
-      sounds.reminder()
-    }, 30_000)
-    return () => window.clearTimeout(timer)
-  }, [action, guard.active, guard.epoch])
+  }, [options.source, options.enabled, guard.epoch, motionScale])
 }
 
 /** IDs must already exclude messages sent by the local member. */
 export function useIncomingMessageSounds(scope: string, incomingIds: readonly string[] | null, options: GuardOptions) {
   const previous = useRef<{ scope: string; ids: Set<string> } | null>(null)
+  const { chatSounds } = useTablePreferences()
   const guard = useSoundGuard(options)
   useEffect(() => {
     if (!incomingIds) { previous.current = null; return }
     const prior = previous.current?.scope === scope ? previous.current.ids : null
     previous.current = { scope, ids: new Set(incomingIds) }
-    if (!guard.baselineOnly() && hasNewIncoming(prior, incomingIds)) sounds.message()
-  }, [scope, options.source, options.enabled, guard.epoch])
+    if (!guard.baselineOnly() && chatSounds && hasNewIncoming(prior, incomingIds)) sounds.message()
+  }, [scope, options.source, options.enabled, guard.epoch, chatSounds])
 }

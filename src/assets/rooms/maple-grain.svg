@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="648" height="153" viewBox="6 16 648 153" preserveAspectRatio="none">
+  <filter id="maple-fibre" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence baseFrequency=".007 .29" numOctaves="2" seed="17" stitchTiles="stitch"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 .45  0 0 0 0 .28  0 0 0 0 .12  .52 0 0 0 -.12"/>
+  </filter>
+  <rect x="6" y="16" width="648" height="153" fill="#edcf9f"/>
+  <path d="M0 17C88 12 130 27 222 22S425 12 500 17S630 22 666 14" fill="none" stroke="#fff0ca" stroke-width="1.4" opacity=".32"/>
+  <path d="M0 26C88 14.626 130 48.748 222 37.374S425 14.626 500 26S630 31 666 23" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <path d="M0 35C88 19.199 130 66.602 222 50.801S425 19.199 500 35S630 40 666 32" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <path d="M0 44C88 27.071 130 77.857 222 60.929S425 27.071 500 44S630 49 666 41" fill="none" stroke="#fff0ca" stroke-width="1.4" opacity=".32"/>
+  <path d="M0 53C88 38.588 130 81.824 222 67.412S425 38.588 500 53S630 58 666 50" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <path d="M0 62C88 52.98 130 80.04 222 71.02S425 52.98 500 62S630 67 666 59" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <path d="M0 71C88 68.6 130 75.8 222 73.4S425 68.6 500 71S630 76 666 68" fill="none" stroke="#fff0ca" stroke-width="1.4" opacity=".32"/>
+  <path d="M0 80C88 83.426 130 73.148 222 76.574S425 83.426 500 80S630 85 666 77" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <path d="M0 89C88 95.677 130 75.645 222 82.323S425 95.677 500 89S630 94 666 86" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <path d="M0 98C88 104.362 130 85.276 222 91.638S425 104.362 500 98S630 103 666 95" fill="none" stroke="#fff0ca" stroke-width="1.4" opacity=".32"/>
+  <path d="M0 107C88 109.575 130 101.85 222 104.425S425 109.575 500 107S630 112 666 104" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <path d="M0 116C88 112.474 130 123.051 222 119.526S425 112.474 500 116S630 121 666 113" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <path d="M0 125C88 114.923 130 145.153 222 135.077S425 114.923 500 125S630 130 666 122" fill="none" stroke="#fff0ca" stroke-width="1.4" opacity=".32"/>
+  <path d="M0 134C88 118.923 130 164.154 222 149.077S425 118.923 500 134S630 139 666 131" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <path d="M0 143C88 126.001 130 176.998 222 159.999S425 126.001 500 143S630 148 666 140" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <path d="M0 152C88 136.745 130 182.51 222 167.255S425 136.745 500 152S630 157 666 149" fill="none" stroke="#fff0ca" stroke-width="1.4" opacity=".32"/>
+  <path d="M0 161C88 150.621 130 181.757 222 171.379S425 150.621 500 161S630 166 666 158" fill="none" stroke="#9f7448" stroke-width="0.8" opacity=".32"/>
+  <rect x="6" y="16" width="648" height="153" filter="url(#maple-fibre)"/>
+</svg>

@@ -17,7 +17,7 @@ if (localServer) {
 
 const config: CapacitorConfig = {
   appId: "com.table121.cribbage",
-  appName: "Table121",
+  appName: "ClubHouse",
   webDir: "dist",
   android: {
     backgroundColor: "#0e0d0c",
@@ -29,8 +29,8 @@ const config: CapacitorConfig = {
   plugins: {
     Table121Local: { enabled: localTesting, defaultOrigin: localUrl?.origin ?? "" },
     SystemBars: {
-      insetsHandling: "native",
-      initialViewportFitValueHint: "cover",
+      // Table121Window fits the WebView itself on every supported Android version.
+      insetsHandling: "disable",
       style: "DARK",
     },
   },

@@ -2,9 +2,32 @@ import { MemoryStore } from "../../server/store";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameService } from "../../server/service";
+import { createTableDeck } from "../../server/table-setup";
+import { createGameDeck } from "../../src/game/deck-shuffle";
+import { collectDeck, createGame } from "../../src/game/engine";
 import type { MessageDoc, TableDoc } from "../../server/model";
 import { registerConformance } from "./conformance";
 registerConformance("memory", async () => new MemoryStore());
+
+test("live shuffle gathers casual hands and starts competitive hands from an independent pack", () => {
+  const previous = createGame();
+  const draw = (limit: number) => Math.floor(limit / 3);
+  const casual = { tournamentId: null };
+  assert.deepEqual(createTableDeck(casual, undefined, draw), createGameDeck({ randomInt: draw }));
+  assert.deepEqual(
+    createTableDeck(casual, previous, draw),
+    createGameDeck({ previous: collectDeck(previous), randomInt: draw }),
+  );
+  const freshCompetitive = createGameDeck({ competitive: true, randomInt: draw });
+  for (const table of [
+    { tournamentId: "bracket" },
+    { tournamentId: null, rules: { muggins: false, manualPegging: false } },
+    { tournamentId: null, matchType: "rated" as const },
+  ]) {
+    assert.deepEqual(createTableDeck(table, undefined, draw), freshCompetitive);
+    assert.deepEqual(createTableDeck(table, previous, draw), freshCompetitive);
+  }
+});
 
 test("lobby and chat read each member once per request and observe subsequent privacy changes", async () => {
   class CountingStore extends MemoryStore {

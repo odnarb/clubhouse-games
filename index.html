@@ -5,13 +5,34 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0e0d0c" />
-    <meta name="description" content="Table 121 — offline cribbage against a bot, with a demo clubhouse." />
-    <title>Table 121</title>
+    <link rel="icon" href="/clubhouse-launch.webp" />
+    <link rel="stylesheet" href="/launch.css" />
+    <script>
+      try {
+        if (JSON.parse(localStorage.getItem("table121.deviceTablePreferences"))?.motion === "reduced")
+          document.documentElement.dataset.tableMotion = "reduced";
+      } catch { /* Preferences are optional on a first launch. */ }
+    </script>
+    <meta name="description" content="Play Table 121 cribbage or Brasswick Poker with friends on Wi-Fi or against bots offline." />
+    <title>ClubHouse</title>
     <!-- figma:head-end -->
   </head>
   <body>
     <!-- figma:body-start -->
     <div id="root"></div>
+    <!-- Stays in place through bundle, session and profile loading. React's first screen hides it. -->
+    <div class="club-launch">
+      <div class="club-launch-mark">
+        <img src="/clubhouse-launch.webp" width="384" height="384" alt="ClubHouse" fetchpriority="high" />
+        <div class="club-launch-progress" role="progressbar" aria-label="Loading">
+          <span aria-hidden="true">Loading</span>
+          <div class="club-launch-track" aria-hidden="true">
+            <i class="club-launch-peg club-launch-peg-red"></i>
+            <i class="club-launch-peg club-launch-peg-blue"></i>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
     <!-- figma:body-end -->
   </body>

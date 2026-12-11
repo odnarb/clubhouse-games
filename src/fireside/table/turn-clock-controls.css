@@ -1,0 +1,20 @@
+.fs-clock-fields label { display: flex; flex-direction: column; gap: 4px; }
+.fs-clock-fields select {
+  width: 100%; min-height: 44px; padding: 6px 12px;
+  background: var(--theme-canvas); color: #f5e6c8; border: 1px solid #a88b56; border-radius: 6px;
+}
+.fs-clock-agreement { padding: 10px 0; border-top: 1px solid #a88b5644; }
+.fs-clock-agreement h3 { font-size: 18px; font-weight: 600; }
+.fs-clock-agreement p { margin: 3px 0; font-size: 15px; }
+.fs-clock-editor summary, .fs-clock-offer button:not(.fs-btn) {
+  color: #edcf91; min-height: 44px; padding: 12px 0; font-weight: 600; cursor: pointer;
+}
+.fs-clock-offer > div { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.fs-clock-editor > .fs-btn { margin-top: 8px; }
+.fs-clock-invitation { flex: none; align-self: center; padding: 8px 12px; color: #f6db9e; text-decoration: underline; min-height: 44px; }
+.fs-ping-notice {
+  position: absolute; z-index: 12; top: 14%; left: 50%; transform: translateX(-50%);
+  max-width: 90%; width: max-content; padding: 8px 14px; border-radius: 8px;
+  text-align: center; background: var(--theme-surface); color: var(--theme-ink);
+  border: 1px solid var(--theme-line); pointer-events: none;
+}

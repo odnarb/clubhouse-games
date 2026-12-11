@@ -1,0 +1,51 @@
+.fs-turn-name {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 7px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-weight: 600;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.fs-turn-name[data-turn="local"] {
+  color: #2c1a09;
+  background: linear-gradient(155deg, #fbe9b7, #e8c47b 54%, #cf9f50);
+  border-color: #f4d69a;
+  box-shadow: inset 0 0 0 1px #79521e88, 0 1px 3px #100c08bb;
+}
+
+.fs-turn-name[data-turn="other"] {
+  color: #f7dca6;
+  background: var(--theme-canvas);
+  border-color: #b69562;
+}
+.fs-turn-player { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-style: normal; }
+.fs-turn-name[data-local] { flex: none; max-width: none; }
+.fs-turn-name[data-local] .fs-turn-player { flex: none; overflow: visible; }
+.fs-turn-clock {
+  flex: none;
+  padding-left: 4px;
+  border-left: 1px solid currentColor;
+  font: 600 11px/1.1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.club-game-header .fs-turn-name { font-size: 16px; }
+.club-game-header .club-score.is-you { min-width: 80px; }
+.fs-game-header .fs-turn-name { font-size: 18px; }
+.fs-game-header .fs-watch-seat .fs-turn-name { font-size: 16px; }
+.fs-watch-seat .fs-turn-name { padding-inline: 4px; }
+
+@media (orientation: portrait) and (max-width: 380px) {
+  .club-game .club-game-header { gap: 3px; }
+  .club-game-header .club-score.is-you { min-width: 72px; }
+}

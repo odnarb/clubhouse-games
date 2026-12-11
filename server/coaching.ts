@@ -1,4 +1,5 @@
 import { advisePosition, type CoachPosition } from "../src/game/coach";
+import { dailyDeal, reviewDiscard, validDiscard } from "../src/game/discard-review";
 import type { GameState, Player } from "../src/game/engine";
 import { MONTHLY_COACH_ALLOWANCE } from "../shared/membership-plans";
 import type {
@@ -40,12 +41,57 @@ export function coachDecisionId(actor: string, table: TableDoc, position: CoachP
   return `${actor}_${hash(JSON.stringify({ tableId: table.id, gameNo: table.gameNo, hand: table.game!.hand, position }))}`;
 }
 
+export function casualDiscardRecord(record: RecordDoc, table: TableDoc | undefined | null) {
+  if (record.casualForReview === false || (record.matchType ?? "casual") !== "casual") return false;
+  if (table && (table.rules || table.tournamentId || (table.matchType ?? "casual") !== "casual")) return false;
+  return record.casualForReview === true || table?.gameNo === record.gameNo;
+}
+
 export class ClubCoaching {
   constructor(
     private readonly store: Store,
     private readonly access: ClubAccess,
     private readonly now: () => string,
   ) {}
+
+  async dailyStatus(actor: string) {
+    const member = await this.access.active(this.store, actor);
+    const day = this.now().slice(0, 10);
+    return { day, cardIds: member.dailyDiscard?.day === day ? member.dailyDiscard.cardIds : null };
+  }
+
+  async submitDaily(actor: string, input: { day?: unknown; cardIds?: unknown }) {
+    return this.store.transact(async tx => {
+      const member = await this.access.active(tx, actor);
+      const day = this.now().slice(0, 10);
+      requireThat(input.day === day, 409, "DAILY_CHANGED", "A new daily hand is ready. Reopen Daily discard.");
+      requireThat(validDiscard(dailyDeal(day).cards, input.cardIds), 400, "INVALID_INPUT", "Choose two of today's six cards.");
+      if (member.dailyDiscard?.day === day) return member.dailyDiscard;
+      const answer = { day, cardIds: [...input.cardIds].sort() };
+      tx.set<MemberDoc>("members", actor, { ...member, dailyDiscard: answer });
+      return answer;
+    });
+  }
+
+  async discardReview(actor: string, recordId: string, handNumber: unknown) {
+    if (!/^[\w-]{1,250}$/.test(recordId)) throw notFound();
+    const number = Number(handNumber);
+    requireThat(Number.isSafeInteger(number) && number >= 1, 400, "INVALID_INPUT", "Choose a saved hand.");
+    const position = await this.store.transact(async tx => {
+      await this.requireNotebook(tx, actor);
+      const record = await tx.get<RecordDoc>("matchRecords", recordId);
+      if (!record || record.memberId !== actor) throw notFound();
+      const table = await tx.get<TableDoc>("tables", record.tableId);
+      requireThat(casualDiscardRecord(record, table), 403, "COACH_CASUAL_ONLY", "Discard review is available for completed casual games.");
+      const row = record.scorecard?.find(hand => hand.number === number);
+      const dealt = row?.cards?.dealt;
+      const discard = row?.cards?.discarded?.map(card => card.id);
+      requireThat(row && dealt?.length === 6 && validDiscard(dealt, discard), 404, "REVIEW_UNAVAILABLE", "This hand has no saved discard.");
+      await this.access.rate(tx, actor, "discard-review", 30);
+      return { dealt, discard, ownCrib: row.dealer === "you" };
+    });
+    return reviewDiscard(position.dealt, position.discard, position.ownCrib);
+  }
 
   private usageFor(member: MemberDoc, used: number, at: string): CoachUsage {
     const date = new Date(at),
@@ -88,7 +134,7 @@ export class ClubCoaching {
         "The coach is available only to a player seated at this table.",
       );
       requireThat(
-        !table.tournamentId,
+        !table.tournamentId && !table.rules,
         403,
         "COACH_TOURNAMENT_DISABLED",
         "AI coaching is unavailable in every tournament game.",
@@ -211,7 +257,7 @@ export class ClubCoaching {
     if (doc.actorId !== actor) return null;
     const table = await reader.get<TableDoc>("tables", doc.response.tableId);
     // Defense in depth: a cached record can never turn a tournament/rated table into advice.
-    if (table && (table.tournamentId || (table.matchType ?? "casual") !== "casual")) return null;
+    if (table && (table.tournamentId || table.rules || (table.matchType ?? "casual") !== "casual")) return null;
     const [decision, record] = await Promise.all([
       doc.decisionId ? reader.get<CoachDecisionDoc>("coachDecisions", doc.decisionId) : null,
       doc.gameNo
@@ -393,7 +439,7 @@ export class ClubCoaching {
       "Review is available after you finish this game.",
     );
     requireThat(
-      !table?.tournamentId &&
+      !table?.tournamentId && !table?.rules &&
         (record.matchType ?? "casual") === "casual" &&
         (!table || (table.matchType ?? "casual") === "casual"),
       403,

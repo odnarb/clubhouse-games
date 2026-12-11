@@ -1,0 +1,120 @@
+/* The lobby and its Wi-Fi forms share one scroll surface on phones. A wide
+   landscape window leaves the room artwork beside the controls. */
+.bw-lounge {
+  --bw-gutter: clamp(16px, 4.8vw, 48px);
+  --bw-serif: 'Cormorant Garamond', Georgia, serif;
+  height: 100%; min-width: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column;
+  background: linear-gradient(150deg, var(--theme-surface), var(--theme-canvas));
+}
+.bw-app[data-felt=red] .bw-lounge { --bw-venue-image: url('./assets/oxblood-library.webp'); }
+.bw-lounge-hero {
+  flex: 0 0 auto; display: flex; flex-direction: column; justify-content: space-between;
+  gap: 20px; padding: max(12px, env(safe-area-inset-top, 0px)) var(--bw-gutter) 18px;
+  border-bottom: 1px solid var(--theme-line);
+  background: linear-gradient(0deg, rgb(var(--theme-shadow-rgb) / .96), rgb(17 12 9 / .32) 43%, rgb(14 9 8 / .30)),
+    var(--bw-venue-image) center 43% / cover, var(--theme-canvas);
+}
+.bw-lounge[data-view=lobby] .bw-lounge-hero { flex: 1 0 clamp(190px, 36vh, 390px); padding-bottom: 46px; }
+@media (orientation: portrait) {
+  .bw-app[data-felt=red] .bw-lounge[data-view=lobby] .bw-lounge-hero {
+    background-size: auto, auto 150%;
+    background-position: center, 4% 12%;
+  }
+}
+.bw-lounge-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bw-lounge-nav .bw-home {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: rgb(var(--theme-shadow-rgb) / .94); color: var(--theme-ink);
+  border-color: var(--theme-line); padding: 6px 12px; font-size: 14px;
+}
+.bw-lounge-nav .bw-settings-trigger { width: 48px; padding: 0; border-radius: 50%; }
+.bw-lounge-nav svg { width: 20px; height: 20px; color: var(--theme-accent); }
+.bw-lounge-nav img { width: 27px; height: 27px; border-radius: 22%; }
+.bw-lounge-brand { display: flex; align-items: center; gap: clamp(10px, 2vw, 20px); min-width: 0; }
+.bw-lounge-brand img { flex: none; width: clamp(46px, 11vw, 86px); height: auto; filter: drop-shadow(0 2px 3px #170f0a); }
+.bw-lounge-brand h1 { color: #fff3dc; font: 650 clamp(29px, 7.7vw, 68px)/1.02 var(--bw-heading); text-shadow: 0 2px 5px #21160f; }
+.bw-lounge-brand p { margin-top: 4px; color: #f6deaf; font: italic 600 clamp(18px, 3vw, 26px)/1.15 var(--bw-serif); }
+.bw-lounge-menu {
+  flex: 1 0 auto; min-width: 0; display: flex; flex-direction: column; gap: 14px;
+  padding: 18px var(--bw-gutter) max(20px, env(safe-area-inset-bottom, 0px));
+}
+.bw-lounge[data-view=lobby] .bw-lounge-menu { flex: 0 0 auto; padding-top: 0; padding-bottom: clamp(20px, 6vh, 58px); }
+.bw-lounge-menu > .ch-game-switch { flex: none; margin: -24px 0 2px; position: relative; }
+.bw-lounge-menu h2 { color: var(--theme-ink); font-size: clamp(28px, 5vw, 40px); }
+.bw-lounge-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.bw-lounge-heading p { font-size: 14px; }
+.bw-mode-choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.bw-mode-choices button {
+  min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px;
+  padding: clamp(12px, 2.7vw, 22px); min-height: 130px; text-align: left; border-radius: 12px;
+  background: url('../assets/rooms/baize.webp') center / 270px, linear-gradient(145deg, var(--theme-raised), var(--theme-surface));
+  background-blend-mode: soft-light;
+}
+.bw-mode-choices button:active { background: var(--theme-selected); }
+.bw-mode-icon {
+  flex: none; display: grid; place-items: center; width: 39px; height: 39px; border-radius: 50%;
+  border: 1px solid #f5dba0; color: #3c2a11;
+  background: radial-gradient(ellipse at 32% 22%, #fce6ab, #d2ab61 62%, #b69350);
+  box-shadow: 0 2px 4px rgb(var(--theme-shadow-rgb) / .65);
+}
+.bw-mode-icon svg { width: 57%; height: 57%; }
+.bw-mode-choices strong { display: block; color: var(--theme-ink); font: 700 clamp(21px, 4.2vw, 31px)/1.07 var(--bw-serif); }
+.bw-mode-choices small { display: block; margin-top: 4px; color: var(--theme-muted); font-size: 13px; line-height: 1.28; font-weight: 500; }
+.bw-app:is([data-felt=midnight], [data-felt=prairie], [data-felt=celadon]) .bw-mode-icon {
+  background: var(--bw-button-face); color: var(--bw-button-ink); border-color: var(--theme-accent);
+}
+.bw-app[data-felt=midnight] .bw-mode-icon { border-radius: 2px; }
+.bw-app[data-felt=prairie] .bw-mode-icon { border-radius: 4px; }
+.bw-app[data-felt=celadon] .bw-mode-icon { border-radius: 11px 3px; }
+
+.bw-lounge-menu label { display: grid; gap: 5px; color: var(--theme-ink); font: 600 15px/1.35 'Geist Variable', sans-serif; }
+.bw-lounge-menu input::placeholder { color: var(--theme-muted); opacity: 1; }
+.bw-lounge-menu button:disabled { opacity: 1; color: var(--theme-muted); background: var(--theme-canvas); border: 1px dashed var(--theme-line); font-weight: 500; }
+.bw-section-head, .bw-lounge-menu .bw-inline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bw-lounge-menu .bw-inline select { width: 76px; }
+.bw-join { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 8px; padding-top: 16px; border-top: 1px solid var(--theme-line); }
+.bw-invite-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-block: 1px solid var(--theme-line); }
+.bw-invite-code p { flex: 1 1 120px; font-size: 13px; }
+.bw-code { color: var(--theme-accent); letter-spacing: .15em; line-height: 1; font-size: clamp(24px, 5vh, 34px); user-select: all; }
+.bw-players { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 0; padding: 0; }
+.bw-players li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 15px; }
+.bw-player-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--theme-line); border-radius: 50%; color: var(--theme-accent); background: var(--theme-raised); font: 700 17px/1 var(--bw-serif); }
+.bw-player-name, .bw-spectator-list { overflow-wrap: anywhere; }
+.bw-players small { color: var(--theme-muted); }
+
+.bw-play-preferences > summary { display: list-item; padding: 12px; border-block: 1px solid var(--theme-line); }
+.bw-settings .bw-play-preferences .table-rule-switch { background: transparent; border: 0; border-radius: 0; padding-inline: 0; }
+.bw-play-preferences .fs-motion-choice select { width: auto; }
+.bw-settings .fs-volume-control input[type=range] { min-height: 44px; }
+
+@media (max-width: 349px) {
+  .bw-mode-choices { grid-template-columns: 1fr; }
+  .bw-mode-choices button { flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; min-height: 64px; }
+}
+@media (min-width: 560px) and (orientation: landscape) {
+  .bw-lounge {
+    --bw-gutter: clamp(14px, 2.5vw, 48px);
+    display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); overflow: hidden;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  .bw-lounge .bw-lounge-hero { min-height: 0; border-bottom: 0; border-right: 1px solid var(--theme-line); padding-bottom: clamp(16px, 5vh, 42px); }
+  .bw-lounge-brand h1 { font-size: clamp(28px, 4.8vw, 74px); }
+  .bw-lounge-brand img { width: clamp(42px, 7vw, 82px); }
+  .bw-lounge .bw-lounge-menu { overflow-y: auto; min-height: 0; padding-block: 14px; }
+  .bw-lounge-menu > :first-child { margin-top: auto; }
+  .bw-lounge-menu > :last-child { margin-bottom: auto; }
+  .bw-lounge-menu > * { flex-shrink: 0; }
+  .bw-mode-choices { grid-template-columns: 1fr; }
+  .bw-mode-choices button { flex-direction: row; align-items: center; justify-content: flex-start; min-height: 60px; padding: 8px 12px; gap: 12px; }
+}
+@media (min-width: 1000px) and (min-height: 450px) and (orientation: landscape) {
+  .bw-mode-choices { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .bw-mode-choices button { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 145px; padding: 16px; }
+}
+@media (max-height: 370px) and (orientation: landscape) {
+  .bw-lounge-menu { gap: 8px; }
+  .bw-lounge-heading h2 { font-size: 26px; }
+  .bw-mode-choices { gap: 7px; }
+  .bw-mode-choices strong { font-size: 22px; }
+}
