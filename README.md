@@ -2,6 +2,8 @@
 
 A smartphone card room built with React, Capacitor, Express and Firestore. Table 121 offers cribbage and Brasswick Poker offers Texas Hold’em. Both games have offline and local Wi-Fi play. Android 12/API 31 is the minimum OS.
 
+[Apache 2.0 for original source code](#license) · Original artwork and branding reserved.
+
 Build **0.3.9-mvp (56)** has one app-drawer icon, **ClubHouse**. Open it to choose **Table 121 Cribbage** or **Brasswick Poker**, or switch games from either lobby. Each game’s settings let you add an optional Home screen shortcut on supported Android launchers. [Poker and local hosting](docs/BRASSWICK-POKER.md) · [Android download](http://192.168.1.243:5173/download)
 
 In cribbage, use **You → Settings → Check for updates** to get newer APKs from your Wi-Fi clubhouse. Tap either seated player's portrait during a game to open their profile. Completed games earn experience and board finishes. The lodge also offers the daily discard and private pass and play. [Android updates](ANDROID.md) · [Table, notification and design changes](docs/CLUBHOUSE-BUILD-38.md)
@@ -95,3 +97,11 @@ The November 21 selected screen pack is integrated into the connected clubhouse.
 | `android/` | Capacitor Android host, launcher/splash and deep-link callback |
 
 Generated caches, APKs and device captures stay local. Source artwork is checked into ordinary Git so a fresh clone does not need Git LFS.
+
+## License
+
+ClubHouse’s original source code, including the Table 121 and Brasswick Poker rules engines, bots, client and server code, tests and build tools, is licensed under the [Apache License, Version 2.0](LICENSE) (`Apache-2.0`).
+
+**Creative assets.** All rights reserved in the project’s original artwork, illustrations, card and table designs, audio, design documents, logos and branding. These materials are outside the Apache license, including when embedded in source files. If you redistribute a fork, replace them with your own assets or obtain separate permission unless another right or license already permits your use.
+
+**Third-party materials.** Third-party code, fonts, data and other assets retain their respective licenses and attribution requirements. See the [component and font notices](public/THIRD-PARTY-NOTICES.txt) and [photograph credits](design/research/patterns/photograph-credits.md).
